@@ -1039,6 +1039,8 @@
   .bestats-matrix td, .bestats-matrix th { padding: 10px 8px; }
   .bestats-order td, .bestats-order th { padding: 10px 8px; }
   .bestats-legend { margin: 8px 0 0; }
+  .bestats-card-name { display: flex; flex-wrap: wrap; align-items: center; column-gap: .45em; }
+  .bestats-card-word { white-space: nowrap; }
   .bestats-hint { margin: 0 0 10px; }
   .bestats-facts { margin: 0 0 14px; padding-left: 18px; display: grid; gap: 6px; }
   .bestats-songpick { display: grid; gap: 10px; }
@@ -7700,6 +7702,62 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       unknownTv: unknownTv, tvNoSongs: tvNoSongs, unknownLive: unknownLive, liveNoSetlist: liveNoSetlist, songsNoVideo: songsNoVideo};
   }
 
+  // Shorts で一緒にタグが付いたメンバーの組み合わせ。[{a, b, count, videos}] 多い順（0 件の組み合わせは出さない）
+  function bsMemberPairs(videos, members) {
+    const names = (members || []).filter(function (n) { return BS_HIDDEN_TAGS.indexOf(String(n).toUpperCase()) < 0; });
+    const map = {};
+    videos.forEach(function (v) {
+      if (v.type !== 'shorts') return;
+      const keys = bsExtractTags(v.title).map(function (x) { return x.toUpperCase(); });
+      const here = names.filter(function (n) { return keys.indexOf(String(n).toUpperCase()) >= 0; });
+      for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
+        const k = here[i] + '|' + here[j];
+        const e = map[k] || (map[k] = {a: here[i], b: here[j], count: 0, videos: []});
+        e.count++; e.videos.push(v);
+      }
+    });
+    const order = {}; names.forEach(function (n, i) { order[n] = i; });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (x, y) { return y.count - x.count || order[x.a] - order[y.a] || order[x.b] - order[y.b]; });
+  }
+
+  // 記念日（今日は何の日）。today から ahead 日先までに来る「n 周年」。
+  //  元になる日：リリース（events.json の release）、曲ごとの MV 公開・TV 初披露・ライブ初披露。1 年未満は出さない。
+  //  [{date（今年の記念日）, from（元の日）, years, days（あと何日。0＝今日）, kind, label}] 近い順
+  function bsAnniversaries(data, today, ahead) {
+    const songs = (data.songs && data.songs.songs) || [];
+    const title = {}; songs.forEach(function (s) { title[String(s.SongID)] = s.Title; });
+    const src = [];
+    ((data.events && data.events.events) || []).forEach(function (e) { if (e.kind === 'release') src.push({from: e.date, kind: 'リリース', label: e.name}); });
+    const firstOf = function (list, kind, suffix) {
+      const seen = {};
+      list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (r) {
+        if (seen[r.songId] || !title[r.songId]) return;
+        seen[r.songId] = true; src.push({from: r.date, kind: kind, label: '「' + title[r.songId] + '」' + suffix + (r.where ? '（' + r.where + '）' : '')});
+      });
+    };
+    firstOf(((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス' && v.songId; })
+      .map(function (v) { return {date: v.date, songId: String(v.songId)}; }), 'MV', 'MV公開');
+    const programName = {}; ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
+    const tv = []; ((data.tv && data.tv.appearances) || []).forEach(function (a) { (a.songs || []).forEach(function (sg) { tv.push({date: a.date, songId: String(sg.songId), where: programName[a.programId] || ''}); }); });
+    firstOf(tv, 'TV', 'TV初披露');
+    const live = []; ((data.live && data.live.shows) || []).forEach(function (sh) { (sh.setlist || []).forEach(function (sg) { if (sg.counted) live.push({date: sh.date, songId: String(sg.songId), where: sh.title}); }); });
+    firstOf(live, 'ライブ', 'ライブ初披露');
+    const leap = function (y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; };
+    const on = function (y, md) { return md === '02-29' && !leap(y) ? y + '-02-28' : y + '-' + md; };
+    const ty = Number(today.slice(0, 4)), out = [];
+    src.forEach(function (s) {
+      if (!s.from) return;
+      const md = s.from.slice(5);
+      let date = on(ty, md);
+      if (date < today) date = on(ty + 1, md);
+      const years = Number(date.slice(0, 4)) - Number(s.from.slice(0, 4));
+      const days = bsDaysBetween(today, date);
+      if (years >= 1 && days <= ahead) out.push({date: date, from: s.from, years: years, days: days, kind: s.kind, label: s.label});
+    });
+    return out.sort(function (a, b) { return a.days - b.days || (a.label < b.label ? -1 : 1); });
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }
@@ -7980,7 +8038,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
 <!-- BeStatsHome.html -->
 <script>
-  // BE:STATS ホーム：注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
+  // BE:STATS ホーム：今日は何の日 → 注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
   const BS_HOME_CARD_IDS = ['spotify_monthly_listeners', 'youtube_total_views', 'spotify_followers', 'youtube_subscribers', 'instagram_followers_official', 'x_followers_official'];
   const BS_ACTIVITY_STEP = 5;
 
@@ -8003,6 +8061,20 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return '<svg class="ui-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="' + points + '"/></svg>';
   }
 
+  // 今日は何の日：今日の記念日。無ければ 30 日以内に来る記念日（近い順に 5 件）
+  function renderBeStatsAnniversary_() {
+    const today = bsTodayJst();
+    const list = bsAnniversaries(beStatsState.data, today, 30);
+    const todays = list.filter(function (a) { return a.days === 0; });
+    const show = todays.length ? todays : list.slice(0, 5);
+    if (!show.length) return '';
+    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + (todays.length ? '今日は何の日' : 'もうすぐ記念日') + '</h2><div class="ui-list">'
+      + show.map(function (a) {
+        return '<div class="ui-row ui-row-plain bestats-act"><span class="ui-badge">' + escapeHtml(a.kind) + '</span><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(a.label) + ' から ' + a.years + ' 年</strong>'
+          + '<span class="ui-muted">' + (a.days === 0 ? '今日' : 'あと ' + a.days + ' 日（' + bsSlashDate(a.date) + '）') + '　元の日 ' + bsSlashDate(a.from) + '</span></span></div>';
+      }).join('') + '</div></section>';
+  }
+
   function renderBeStatsNotable_(metrics, daily, dataEnd) {
     const moves = bsNotableMoves(metrics, daily, dataEnd, 5);
     if (!moves.length) return '';
@@ -8015,6 +8087,11 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       }).join('') + '</div></section>';
   }
 
+  // 指標名は「サービス名」と「中身」で区切り、単語の途中では折り返さない（例：Spotify ／ 月間リスナー）
+  function bsNameParts_(name) {
+    return String(name || '').split(/\s+/).filter(Boolean).map(function (w) { return '<span class="bestats-card-word">' + escapeHtml(w) + '</span>'; }).join('');
+  }
+
   function renderBeStatsCards_(metrics, daily) {
     const byId = {}; metrics.forEach(function (m) { byId[m.id] = m; });
     const cards = BS_HOME_CARD_IDS.filter(function (id) { return byId[id]; }).map(function (id) {
@@ -8022,7 +8099,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const last = series.length ? series[series.length - 1] : null;
       const change = bsDayChange(series);
       return '<article class="ui-panel bestats-card" style="--accent:' + bsMetricAccent(m.id) + '">'
-        + '<span class="ui-label bestats-card-name"><span class="ui-dot"></span> ' + escapeHtml(m.name) + '</span>'
+        + '<span class="ui-label bestats-card-name"><span class="ui-dot"></span>' + bsNameParts_(m.name) + '</span>'
         + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '<span class="ui-num-unit">' + escapeHtml(m.unit) + '</span></p>'
         + '<span class="ui-muted">前日比 ' + (change === null ? '—' : escapeHtml(bsFormatPercent(change))) + '</span>'
         + (last ? bsSparkline(series, last.date) : '')
@@ -8057,7 +8134,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function renderBeStatsHome(panel) {
     const d = beStatsState.data, m = beStatsState.manifest || {};
     const metrics = d.metrics.metrics, daily = d.metrics.daily;
-    panel.innerHTML = renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
+    panel.innerHTML = renderBeStatsAnniversary_() + renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
       + renderBeStatsCards_(metrics, daily)
       + renderBeStatsActivity_();
   }
@@ -8449,12 +8526,17 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const members = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">メンバー別（タグが付いた Shorts の本数）</h2><div class="ui-list">' + memberRows.map(function (m) {
       return bsAccordion_('ym-' + m.name, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(m.name) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (m.count / memberTop * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + m.count + '</span>', bsVideoLinks_(m.videos, 30));
     }).join('') + '</div></section>';
+    const pairList = bsMemberPairs(shorts, d.members || []);
+    const pairTop = pairList[0] ? pairList[0].count : 1;
+    const pairs = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">一緒にタグが付いた組み合わせ</h2>' + (pairList.length ? '<div class="ui-list">' + pairList.map(function (p) {
+      return bsAccordion_('yp-' + p.a + '-' + p.b, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(p.a) + ' × ' + escapeHtml(p.b) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (p.count / pairTop * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + p.count + '</span>', bsVideoLinks_(p.videos, 30));
+    }).join('') + '</div>' : '<p class="ui-muted">この期間はありません</p>') + '</section>';
     const topCount = st.tags[0] ? st.tags[0].count : 1;
     const ranking = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">タグのランキング</h2><div class="ui-list">' + st.tags.slice(0, 30).map(function (t) {
       return bsAccordion_('yt-' + t.key, '<span class="bestats-row-main"><span class="bestats-rank-label">#' + escapeHtml(t.tag) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (t.count / topCount * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + t.count + '</span>', bsVideoLinks_(t.videos, 30));
     }).join('') + '</div></section>';
     return '<p class="ui-muted bestats-hint">Shorts ' + shorts.length + ' 本のタイトルの # を数えています（通常動画は対象外）。</p>'
-      + members + bsPickChips_('tag', options, picks) + chart + ranking;
+      + members + pairs + bsPickChips_('tag', options, picks) + chart + ranking;
   }
 
   // 曲別：曲を選ぶと、その曲の動画の動きが出る

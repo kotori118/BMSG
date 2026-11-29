@@ -578,6 +578,62 @@
       unknownTv: unknownTv, tvNoSongs: tvNoSongs, unknownLive: unknownLive, liveNoSetlist: liveNoSetlist, songsNoVideo: songsNoVideo};
   }
 
+  // Shorts で一緒にタグが付いたメンバーの組み合わせ。[{a, b, count, videos}] 多い順（0 件の組み合わせは出さない）
+  function bsMemberPairs(videos, members) {
+    const names = (members || []).filter(function (n) { return BS_HIDDEN_TAGS.indexOf(String(n).toUpperCase()) < 0; });
+    const map = {};
+    videos.forEach(function (v) {
+      if (v.type !== 'shorts') return;
+      const keys = bsExtractTags(v.title).map(function (x) { return x.toUpperCase(); });
+      const here = names.filter(function (n) { return keys.indexOf(String(n).toUpperCase()) >= 0; });
+      for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
+        const k = here[i] + '|' + here[j];
+        const e = map[k] || (map[k] = {a: here[i], b: here[j], count: 0, videos: []});
+        e.count++; e.videos.push(v);
+      }
+    });
+    const order = {}; names.forEach(function (n, i) { order[n] = i; });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (x, y) { return y.count - x.count || order[x.a] - order[y.a] || order[x.b] - order[y.b]; });
+  }
+
+  // 記念日（今日は何の日）。today から ahead 日先までに来る「n 周年」。
+  //  元になる日：リリース（events.json の release）、曲ごとの MV 公開・TV 初披露・ライブ初披露。1 年未満は出さない。
+  //  [{date（今年の記念日）, from（元の日）, years, days（あと何日。0＝今日）, kind, label}] 近い順
+  function bsAnniversaries(data, today, ahead) {
+    const songs = (data.songs && data.songs.songs) || [];
+    const title = {}; songs.forEach(function (s) { title[String(s.SongID)] = s.Title; });
+    const src = [];
+    ((data.events && data.events.events) || []).forEach(function (e) { if (e.kind === 'release') src.push({from: e.date, kind: 'リリース', label: e.name}); });
+    const firstOf = function (list, kind, suffix) {
+      const seen = {};
+      list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (r) {
+        if (seen[r.songId] || !title[r.songId]) return;
+        seen[r.songId] = true; src.push({from: r.date, kind: kind, label: '「' + title[r.songId] + '」' + suffix + (r.where ? '（' + r.where + '）' : '')});
+      });
+    };
+    firstOf(((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス' && v.songId; })
+      .map(function (v) { return {date: v.date, songId: String(v.songId)}; }), 'MV', 'MV公開');
+    const programName = {}; ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
+    const tv = []; ((data.tv && data.tv.appearances) || []).forEach(function (a) { (a.songs || []).forEach(function (sg) { tv.push({date: a.date, songId: String(sg.songId), where: programName[a.programId] || ''}); }); });
+    firstOf(tv, 'TV', 'TV初披露');
+    const live = []; ((data.live && data.live.shows) || []).forEach(function (sh) { (sh.setlist || []).forEach(function (sg) { if (sg.counted) live.push({date: sh.date, songId: String(sg.songId), where: sh.title}); }); });
+    firstOf(live, 'ライブ', 'ライブ初披露');
+    const leap = function (y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; };
+    const on = function (y, md) { return md === '02-29' && !leap(y) ? y + '-02-28' : y + '-' + md; };
+    const ty = Number(today.slice(0, 4)), out = [];
+    src.forEach(function (s) {
+      if (!s.from) return;
+      const md = s.from.slice(5);
+      let date = on(ty, md);
+      if (date < today) date = on(ty + 1, md);
+      const years = Number(date.slice(0, 4)) - Number(s.from.slice(0, 4));
+      const days = bsDaysBetween(today, date);
+      if (years >= 1 && days <= ahead) out.push({date: date, from: s.from, years: years, days: days, kind: s.kind, label: s.label});
+    });
+    return out.sort(function (a, b) { return a.days - b.days || (a.label < b.label ? -1 : 1); });
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }

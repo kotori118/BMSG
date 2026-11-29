@@ -287,12 +287,17 @@
     const members = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">メンバー別（タグが付いた Shorts の本数）</h2><div class="ui-list">' + memberRows.map(function (m) {
       return bsAccordion_('ym-' + m.name, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(m.name) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (m.count / memberTop * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + m.count + '</span>', bsVideoLinks_(m.videos, 30));
     }).join('') + '</div></section>';
+    const pairList = bsMemberPairs(shorts, d.members || []);
+    const pairTop = pairList[0] ? pairList[0].count : 1;
+    const pairs = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">一緒にタグが付いた組み合わせ</h2>' + (pairList.length ? '<div class="ui-list">' + pairList.map(function (p) {
+      return bsAccordion_('yp-' + p.a + '-' + p.b, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(p.a) + ' × ' + escapeHtml(p.b) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (p.count / pairTop * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + p.count + '</span>', bsVideoLinks_(p.videos, 30));
+    }).join('') + '</div>' : '<p class="ui-muted">この期間はありません</p>') + '</section>';
     const topCount = st.tags[0] ? st.tags[0].count : 1;
     const ranking = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">タグのランキング</h2><div class="ui-list">' + st.tags.slice(0, 30).map(function (t) {
       return bsAccordion_('yt-' + t.key, '<span class="bestats-row-main"><span class="bestats-rank-label">#' + escapeHtml(t.tag) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (t.count / topCount * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + t.count + '</span>', bsVideoLinks_(t.videos, 30));
     }).join('') + '</div></section>';
     return '<p class="ui-muted bestats-hint">Shorts ' + shorts.length + ' 本のタイトルの # を数えています（通常動画は対象外）。</p>'
-      + members + bsPickChips_('tag', options, picks) + chart + ranking;
+      + members + pairs + bsPickChips_('tag', options, picks) + chart + ranking;
   }
 
   // 曲別：曲を選ぶと、その曲の動画の動きが出る

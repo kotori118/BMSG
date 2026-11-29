@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversaries'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -347,4 +347,28 @@ test('楽曲：曲とのつながりチェック', () => {
   assert.deepEqual(r.unknownLive.map((x) => x.songId), ['55']);
   assert.deepEqual(r.liveNoSetlist.map((x) => x.detail), ['V']);
   assert.deepEqual(r.songsNoVideo.map((s) => s.SongID), ['2']);
+});
+
+test('ハッシュタグ：一緒にタグが付いたメンバーの組み合わせ（隠す名前は数えない）', () => {
+  const v = (title, type = 'shorts') => ({title, type, date: '2026-01-01'});
+  const r = JSON.parse(JSON.stringify(api.bsMemberPairs([
+    v('a #SOTA #LEO'), v('b #leo #sota #JUNON'), v('c #SOTA #RYOKI'), v('d #SOTA #LEO', 'normal'), v('e #MANATO')
+  ], ['SOTA', 'SHUNTO', 'MANATO', 'RYUHEI', 'JUNON', 'LEO', 'RYOKI'])));
+  assert.deepEqual(r.map((p) => [p.a, p.b, p.count]), [['SOTA', 'LEO', 2], ['SOTA', 'JUNON', 1], ['JUNON', 'LEO', 1]]);
+});
+
+test('ホーム：今日は何の日（n 周年、1 年未満は出さない、うるう日）', () => {
+  const data = {
+    songs: {songs: [{SongID: '1', Title: 'A'}, {SongID: '2', Title: 'B'}]},
+    events: {events: [{date: '2024-11-29', kind: 'release', name: 'CD1'}, {date: '2026-11-29', kind: 'release', name: '新しいCD'}, {date: '2025-12-01', kind: 'tv', name: 'x'}, {date: '2024-02-29', kind: 'release', name: 'うるう'}]},
+    youtube: {videos: [{date: '2023-12-05', type: 'normal', genre: 'MV・パフォーマンス', songId: '1'}, {date: '2024-12-05', type: 'normal', genre: 'MV・パフォーマンス', songId: '1'}, {date: '2023-12-06', type: 'shorts', genre: 'MV・パフォーマンス', songId: '2'}]},
+    tv: {programs: [{programId: 'P', name: '番組'}], appearances: [{date: '2025-11-30', programId: 'P', songs: [{songId: '2'}]}, {date: '2025-11-20', programId: 'P', songs: [{songId: '9'}]}]},
+    live: {shows: [{date: '2022-11-29', title: 'L', setlist: [{songId: '1', counted: true}, {songId: '2', counted: false}]}]}
+  };
+  const r = JSON.parse(JSON.stringify(api.bsAnniversaries(data, '2026-11-29', 7)));
+  assert.deepEqual(r.map((x) => [x.days, x.years, x.label]), [
+    [0, 2, 'CD1'], [0, 4, '「A」ライブ初披露（L）'], [1, 1, '「B」TV初披露（番組）'], [6, 3, '「A」MV公開']
+  ]);
+  const leap = JSON.parse(JSON.stringify(api.bsAnniversaries(data, '2027-02-27', 2)));
+  assert.deepEqual(leap.map((x) => [x.date, x.label]), [['2027-02-28', 'うるう']]);
 });
