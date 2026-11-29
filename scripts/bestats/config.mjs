@@ -1,0 +1,31 @@
+// BE:STATS の配信：読む正本のシートと、置き先（R2）の設定。
+// シートの ID は「BE:STATS 実装指示書」2-3。シート名・列名を変えたときは、ここと transform.mjs を直す。
+export const SOURCES = {
+  metrics: {id: '1a-ueC2ucNf_kUBd8flv0gVc__oIo4KuKDDgXSg5x4mw', label: 'BE:FIRST｜指標データDB', sheets: ['指標_日次']},
+  youtube: {id: '1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU', label: 'BE:FIRST｜YouTube', sheets: ['動画', 'short']},
+  tv: {id: '1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY', label: 'BE:FIRST｜TV番組', sheets: ['出演明細', '披露曲明細', '番組マスター', 'マトリクス']},
+  live: {id: '1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM', label: 'BE:FIRST｜ライブ', sheets: ['ツアー一覧', '公演一覧', '公演別セトリ']},
+  songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）', sheets: ['06_Songs']},
+};
+
+export const BUCKET = 'bmsg-bestats-json';
+export const PUBLIC_URL = 'https://pub-8a6efe7a6b2148ea98d189fb30dce283.r2.dev';
+export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json'];
+export const BEFIRST_ARTIST_ID = 'G1';
+
+// 指標（この7つだけ使う。ほかが出てきたら無視して、ログに出す）
+export const METRICS = [
+  {id: 'spotify_monthly_listeners', name: 'Spotify 月間リスナー', media: 'spotify', unit: '人'},
+  {id: 'youtube_total_views', name: 'YouTube 総再生', media: 'youtube', unit: '回'},
+  {id: 'spotify_followers', name: 'Spotify フォロワー', media: 'spotify', unit: '人'},
+  {id: 'youtube_subscribers', name: 'YouTube 登録者', media: 'youtube', unit: '人'},
+  {id: 'instagram_followers_official', name: 'Instagram フォロワー', media: 'instagram', unit: '人'},
+  {id: 'x_followers_official', name: 'X フォロワー', media: 'x', unit: '人'},
+  {id: 'tiktok_followers_official', name: 'TikTok フォロワー', media: 'tiktok', unit: '人'},
+];
+
+// 出来事（年末・夏）の期間（固定）
+export const SEASONS = {
+  year_end: {start: '11-10', end: '01-05', label: '年末'},
+  summer: {start: '07-20', end: '08-31', label: '夏'},
+};

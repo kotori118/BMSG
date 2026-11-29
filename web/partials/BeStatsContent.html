@@ -44,9 +44,15 @@
       + (open ? '<div class="bestats-acc-body">' + bodyHtml + '</div>' : '') + '</div>';
   }
 
+  // 曲名：BE:FIRST の曲は songs.json、ほかの曲は TV の披露曲に付いている title（配信側が 06_Songs から入れる）
   function bsSongTitleOf_(songId) {
     const hit = (beStatsState.data.songs.songs || []).find(function (s) { return String(s.SongID) === String(songId); });
-    return hit ? hit.Title : String(songId);
+    if (hit) return hit.Title;
+    if (!beStatsState.tvTitles) {
+      beStatsState.tvTitles = {};
+      (beStatsState.data.tv.appearances || []).forEach(function (a) { (a.songs || []).forEach(function (sg) { if (sg.title) beStatsState.tvTitles[String(sg.songId)] = sg.title; }); });
+    }
+    return beStatsState.tvTitles[String(songId)] || String(songId);
   }
 
   function renderBeStatsContent(panel) {

@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+/**
+ * BE:STATS のデータ配信：正本のスプレッドシートを読み、6つの JSON と manifest.json を作って R2 に置く。
+ *
+ *   node scripts/bestats/build.mjs --dry-run      … 作るだけ（bestats-out/ に書く。何も送らない）
+ *   node scripts/bestats/build.mjs --upload       … 作って R2 に置く（GitHub Actions はこれ）
+ *
+ * 必要な環境変数（GitHub の Secrets）：
+ *   GOOGLE_SERVICE_ACCOUNT_JSON  サービスアカウントの鍵（JSON の中身そのまま）
+ *   R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY  （--upload のときだけ）
+ * 失敗したら何も上書きしない（manifest.json は一番最後に置くので、途中で止まっても前日の版が見える）。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {SOURCES, BUCKET, PUBLIC_URL, FILES} from './config.mjs';
+import {getAccessToken, readSheets} from './lib/sheets.mjs';
+import {putObject} from './lib/sigv4.mjs';
+import {buildAll, checkBuild} from './lib/transform.mjs';
+
+const args = new Set(process.argv.slice(2));
+const upload = args.has('--upload');
+const outDir = path.resolve(process.env.BESTATS_OUT_DIR || 'bestats-out');
+
+function need(name) {
+  const v = process.env[name];
+  if (!v) throw new Error(`環境変数 ${name} がありません（GitHub の Secrets に入れてください）`);
+  return v;
+}
+
+async function readAll(token) {
+  const get = async (source) => readSheets(token, SOURCES[source].id, SOURCES[source].sheets);
+  const [metrics, youtube, tv, live, songs] = await Promise.all(['metrics', 'youtube', 'tv', 'live', 'songs'].map(get));
+  return {
+    metrics: metrics['指標_日次'], youtubeNormal: youtube['動画'], youtubeShorts: youtube['short'],
+    tvAppearances: tv['出演明細'], tvSongs: tv['披露曲明細'], tvPrograms: tv['番組マスター'], tvMatrix: tv['マトリクス'],
+    liveTours: live['ツアー一覧'], liveShows: live['公演一覧'], liveSetlist: live['公演別セトリ'], songs: songs['06_Songs'],
+  };
+}
+
+// 今 R2 にある manifest と比べて、件数が極端に減っていたら止める（空のシートで上書きしてしまう事故を防ぐ）
+async function checkAgainstCurrent(manifest) {
+  let current;
+  try {
+    const res = await fetch(`${process.env.R2_PUBLIC_URL || PUBLIC_URL}/manifest.json`, {cache: 'no-store'});
+    if (!res.ok) return [];
+    current = await res.json();
+  } catch { return []; }
+  const problems = [];
+  for (const [name, info] of Object.entries(current.files || {})) {
+    const now = manifest.files[name]?.rows ?? 0;
+    if (info.rows >= 10 && now < info.rows * 0.5) problems.push(`${name}: 前回 ${info.rows} 件 → 今回 ${now} 件（半分未満）`);
+  }
+  if (current.dataEnd && manifest.dataEnd && manifest.dataEnd < current.dataEnd) problems.push(`dataEnd が戻っている: ${current.dataEnd} → ${manifest.dataEnd}`);
+  return problems;
+}
+
+async function main() {
+  const serviceAccount = JSON.parse(need('GOOGLE_SERVICE_ACCOUNT_JSON'));
+  const token = await getAccessToken(serviceAccount);
+  const sheets = await readAll(token);
+  const result = buildAll(sheets);
+  for (const w of result.warnings) console.warn(`注意: ${w}`);
+
+  const problems = checkBuild(result);
+  if (problems.length) throw new Error(`配信しません: ${problems.join(' / ')}`);
+
+  fs.mkdirSync(outDir, {recursive: true});
+  const bodies = {};
+  for (const name of FILES) bodies[name] = JSON.stringify(result.files[name]) + '\n';
+  bodies['manifest.json'] = JSON.stringify(result.manifest, null, 2) + '\n';
+  for (const [name, body] of Object.entries(bodies)) fs.writeFileSync(path.join(outDir, name), body);
+  console.log(`作りました（${outDir}）。データの最終日 ${result.manifest.dataEnd}`);
+  for (const [name, info] of Object.entries(result.manifest.files)) console.log(`  ${name}: ${info.rows} 件, ${Buffer.byteLength(bodies[name])} バイト`);
+
+  if (!upload) { console.log('--upload が無いので、R2 には送っていません。'); return; }
+
+  const guard = await checkAgainstCurrent(result.manifest);
+  if (guard.length) throw new Error(`前回と比べて不自然なので、上書きしません: ${guard.join(' / ')}`);
+
+  const common = {accountId: need('R2_ACCOUNT_ID'), bucket: BUCKET, accessKeyId: need('R2_ACCESS_KEY_ID'), secretAccessKey: need('R2_SECRET_ACCESS_KEY'),
+    contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300'};
+  // 先に6つのデータ、最後に manifest（揃ってから切り替える）
+  for (const name of [...FILES, 'manifest.json']) {
+    await putObject({...common, key: name, body: bodies[name]});
+    console.log(`置きました: ${name}`);
+  }
+  console.log('完了');
+}
+
+main().catch((error) => { console.error(`失敗: ${error.message}`); process.exit(1); });

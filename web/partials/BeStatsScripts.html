@@ -50,7 +50,7 @@
       return Promise.all(BESTATS_FILES.map(function (name) { return getJson(base + '/' + name + '?v=' + v); })).then(function (list) {
         const data = {};
         BESTATS_FILES.forEach(function (name, i) { data[name.replace('.json', '')] = list[i]; });
-        beStatsState.manifest = manifest; beStatsState.data = data; beStatsState.dataSample = beStatsState.sample;
+        beStatsState.manifest = manifest; beStatsState.data = data; beStatsState.dataSample = beStatsState.sample; beStatsState.exposures = null; beStatsState.tvTitles = null;
       });
     }).catch(function (error) {
       console.error(error);

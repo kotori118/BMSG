@@ -70,7 +70,7 @@ for (let i = 0; i < 46; i++) {
   const prog = pick(programs);
   const count = 1 + Math.floor(rand() * 3);
   appearances.push({appearanceId: 'AP' + String(i + 1).padStart(4, '0'), programId: prog.programId, date,
-    songs: Array.from({length: count}, (_, k) => ({order: k + 1, songId: pick(songs).SongID}))});
+    songs: Array.from({length: count}, (_, k) => { const sg = pick(songs); return {order: k + 1, songId: sg.SongID, title: sg.Title}; })});
 }
 appearances.sort((a, b) => a.date.localeCompare(b.date));
 const years = [2023, 2024, 2025, 2026];

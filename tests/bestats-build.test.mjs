@@ -1,0 +1,228 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import {normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild} from '../scripts/bestats/lib/transform.mjs';
+import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
+import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
+
+// 実物のシートの先頭の行（2026-11-29 に確認したもの）と、壊れやすい場合を足した小さな表
+const songs06 = [
+  ['SongID', 'Title', 'ArtistID', 'ReleaseDate', 'Form', 'CDTitle', 'IsTitleTrack'],
+  ['1001', 'Shining One', 'G1', '2021-08-16', 'シングル', 'Shining One', 'TRUE'],
+  ['2036', 'Touch', 'G2', '2026/10/21'],
+  [],
+  ['1061', 'NOW U KNOW', 'G1', '2026/11/02'],
+  ['5032', 'To The First', 'M501'],
+  ['1075', 'Royal', 'G1', '', 'シングル', '', 'FALSE'],
+];
+const metricsValues = [
+  ['date', 'metric', 'value'],
+  ['2021-08-17', 'spotify_monthly_listeners', '10,300'],
+  ['2021-08-18', 'spotify_monthly_listeners', '10,300'],
+  ['2021-08-18', 'youtube_total_views', '1805124481'],
+  ['2021-08-19', 'youtube_subscribers', ''],
+  ['2021-08-19', 'unknown_metric', '5'],
+];
+const ytNormal = [
+  ['動画ID', 'タイトル', '公開日', '分類', 'SongID', 'ライブID', '出演ID'],
+  ['VkX3oC6g3h4', 'BE:FIRST / NOW U KNOW -from TBS系「CDTVライブ！ライブ！」-', '2026-11-10', 'テレビ歌唱', '1061', '', 'AP0185'],
+  ['FZPAd4q63ps', 'Vlog #29', '2026-11-06', 'Vlog', '', 'TR013'],
+  ['XXXXXXXXXXX', '要確認の動画', '2026-11-01', ''],
+];
+const ytShort = [
+  ['動画ID', 'タイトル', '公開日', '分類', 'SongID', 'ライブID', '出演ID'],
+  ['VUJDBi5PyBA', 'NOW U KNOW #SOTA', '2026-11-17', '楽曲関連Short', '1061'],
+];
+const tvAppearances = [['ID', '番組ID', '放送日'], ['AP0005', 'PG001', '2021-11-11'], ['AP0006', 'PG002', '2021/11/17']];
+const tvSongs = [['出演ID', '披露順', '楽曲ID'], ['AP0005', '2', '1061'], ['AP0005', '1', '1001'], ['AP0006', '1', '1001']];
+const tvPrograms = [['番組ID', '番組名', '放送局', '区分'], ['PG001', 'ベストヒット歌謡祭', '読売テレビ・日本テレビ系', '年末特番'], ['PG002', 'ベストアーティスト', '日本テレビ系', '年末特番']];
+const tvMatrix = [['番組ID', '2021', '2022', '2026'], ['PG001', '○', '×', '予'], ['PG002', '○', '？', '？']];
+const liveTours = [['TourID', 'ツアー・公演名', 'タイプ', '開始日', '終了日', '既定時刻', 'ReleaseIDs(JSON)', 'Revision', '公演数', 'セトリ済公演数'], ['TR001', '"FIRST" One Man Show', 'SPECIAL', '2021-11-05', '2021-11-05', '', '[]', '0', '2', '2']];
+const liveShows = [
+  ['EventID', '公演日', '開演日時', 'TourID', '公演名', 'タイプ', '会場形式', '会場', '地域', '区分'],
+  ['EVT001', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', 'SPECIAL', 'OTHER', 'TACHIKAWA STAGE GARDEN', '東京都', '昼公演'],
+  ['EVT002', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', 'SPECIAL', 'OTHER', 'TACHIKAWA STAGE GARDEN', '東京都', '夜公演'],
+];
+const liveSetlist = [
+  ['EventID', '曲順', 'SongID', 'セクション', 'バージョン', 'アレンジ', '披露集計対象', '披露種類', 'メドレーGroup', '注記'],
+  ['EVT001', '3', '5032', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'COVER'],
+  ['EVT001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
+  ['EVT001', '9', '1075', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'ORIGINAL'],
+  ['EVT001', '10', '7777', 'ENCORE', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
+];
+
+test('日付と数の読み取り：スラッシュ区切り・カンマ・空', () => {
+  assert.equal(normDate('2026/6/5'), '2026-06-05');
+  assert.equal(normDate('2026-11-10'), '2026-11-10');
+  assert.equal(normDate(''), null);
+  assert.equal(normDate('abc'), null);
+  assert.equal(toNumber('10,300'), 10300);
+  assert.equal(toNumber(' 1805124481 '), 1805124481);
+  assert.equal(toNumber(''), null);
+  assert.equal(toNumber('x'), null);
+  assert.deepEqual(rowsToObjects([['a', 'b'], ['1'], [], ['', '']]), [{a: '1', b: ''}]);
+});
+
+test('指標：日ごとに横に並べる。カンマを取る。欠測は null。7つの外は無視', () => {
+  const r = buildMetrics(metricsValues);
+  assert.deepEqual(r.json.daily.map((d) => d.date), ['2021-08-17', '2021-08-18', '2021-08-19']);
+  assert.equal(r.json.daily[0].spotify_monthly_listeners, 10300);
+  assert.equal(r.json.daily[0].youtube_total_views, null);
+  assert.equal(r.json.daily[1].youtube_total_views, 1805124481);
+  assert.equal(r.json.daily[2].youtube_subscribers, null);
+  assert.equal(r.json.metrics.length, 7);
+  assert.deepEqual(r.unknownMetrics, ['unknown_metric']);
+  assert.equal(r.dataEnd, '2021-08-19');
+});
+
+test('YouTube：分類が空欄の行は入れない。通常動画と Shorts を区別。末尾が空で短い行も読める', () => {
+  const r = buildYoutube(ytNormal, ytShort);
+  assert.equal(r.rows, 3);
+  assert.equal(r.skippedUnclassified, 1);
+  const byId = Object.fromEntries(r.json.videos.map((v) => [v.videoId, v]));
+  assert.equal(byId.VkX3oC6g3h4.type, 'normal');
+  assert.equal(byId.VkX3oC6g3h4.tvRef, 'AP0185');
+  assert.equal(byId.FZPAd4q63ps.songId, null);
+  assert.equal(byId.FZPAd4q63ps.liveRef, 'TR013');
+  assert.equal(byId.VUJDBi5PyBA.type, 'shorts');
+  assert.equal(r.json.videos[0].date >= r.json.videos[1].date, true);
+});
+
+test('楽曲：BE:FIRST（G1）だけ。発売日を直す。空行は飛ばす。曲名は全曲ぶん引ける', () => {
+  const r = buildSongs(songs06);
+  assert.deepEqual(r.json.songs.map((s) => s.SongID), ['1001', '1061', '1075']);
+  assert.equal(r.json.songs[1].ReleaseDate, '2026-11-02');
+  assert.equal(r.json.songs[2].ReleaseDate, null);
+  assert.equal(r.json.songs[0].IsTitleTrack, true);
+  assert.equal(r.json.songs[2].IsTitleTrack, false);
+  assert.equal(r.titleMap.get('5032'), 'To The First');
+  assert.equal(r.titleMap.get('2036'), 'Touch');
+});
+
+test('TV：披露順に並べ、曲名を付ける。マトリクスの記号はそのまま', () => {
+  const titleMap = buildSongs(songs06).titleMap;
+  const r = buildTv(tvAppearances, tvSongs, tvPrograms, tvMatrix, titleMap);
+  assert.equal(r.rows, 2);
+  assert.deepEqual(r.json.appearances[0].songs.map((s) => [s.order, s.songId, s.title]), [[1, '1001', 'Shining One'], [2, '1061', 'NOW U KNOW']]);
+  assert.equal(r.json.appearances[1].date, '2021-11-17');
+  assert.deepEqual(r.json.matrix[1].years, {2021: '○', 2022: '？', 2026: '？'});
+  assert.equal(r.json.programs[0].category, '年末特番');
+});
+
+test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名はカバー曲も。公演種別・会場形式は入れない', () => {
+  const titleMap = buildSongs(songs06).titleMap;
+  const r = buildLive(liveTours, liveShows, liveSetlist, titleMap);
+  const show = r.json.shows[0];
+  assert.deepEqual(show.setlist.map((s) => [s.order, s.songId, s.title, s.section, s.counted]), [
+    [1, '1001', 'Shining One', 'MAIN', true], [3, '5032', 'To The First', 'MAIN', true], [9, '1075', 'Royal', 'ENCORE', false], [10, '7777', '', 'ENCORE', true],
+  ]);
+  assert.deepEqual(r.songsWithoutTitle, ['7777']);
+  assert.equal(r.json.shows[1].setlist.length, 0);
+  assert.equal(r.json.tours[0].shows, 2);
+  assert.equal(r.json.tours[0].showsWithSetlist, 2);
+  const keys = new Set([...Object.keys(show), ...Object.keys(r.json.tours[0]), ...Object.keys(show.setlist[0])]);
+  for (const banned of ['タイプ', 'type', 'format', 'kind', 'version', 'arrangement']) assert.equal(keys.has(banned), false, banned);
+});
+
+test('出来事：リリース・TV出演（同じ日はまとめる）・年末と夏を毎年', () => {
+  const songs = buildSongs(songs06);
+  const tv = buildTv([['ID', '番組ID', '放送日'], ['AP1', 'PG001', '2025-12-31'], ['AP2', 'PG002', '2025-12-31']], [['出演ID', '披露順', '楽曲ID']], tvPrograms, tvMatrix, songs.titleMap);
+  const r = buildEvents(songs.json, tv.json, '2024-03-01', '2026-11-29');
+  const byKind = (k) => r.json.events.filter((e) => e.kind === k);
+  assert.deepEqual(byKind('tv').map((e) => [e.date, e.name]), [['2025-12-31', 'ベストヒット歌謡祭・ベストアーティスト']]);
+  assert.deepEqual(byKind('release').map((e) => e.name), ['Shining One', 'NOW U KNOW']);
+  assert.deepEqual(byKind('year_end').map((e) => [e.date, e.end, e.name]), [['2024-11-10', '2025-01-05', '年末 2024'], ['2025-11-10', '2026-01-05', '年末 2025'], ['2026-11-10', '2027-01-05', '年末 2026']]);
+  assert.deepEqual(byKind('summer').map((e) => [e.date, e.end]), [['2024-07-20', '2024-08-31'], ['2025-07-20', '2025-08-31'], ['2026-07-20', '2026-08-31']]);
+  const dates = r.json.events.map((e) => e.date);
+  assert.deepEqual(dates, [...dates].sort());
+});
+
+function fakeSheets() {
+  const many = [['date', 'metric', 'value']];
+  for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, songs: songs06};
+}
+
+test('全部：manifest（日本時間の version・dataEnd・件数）と、配信してよいかの確認', () => {
+  const r = buildAll(fakeSheets(), new Date('2026-11-29T13:30:12Z'));
+  assert.equal(r.manifest.version, '2026-11-29T22:30:12+09:00');
+  assert.equal(r.manifest.dataEnd, '2026-11-09');
+  assert.equal(r.manifest.files['metrics.json'].rows, 40);
+  assert.equal(r.manifest.files['songs.json'].rows, 3);
+  assert.deepEqual(Object.keys(r.files), ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json']);
+  assert.deepEqual(checkBuild(r), []);
+  assert.equal(r.warnings.length >= 1, true);
+  const broken = buildAll({...fakeSheets(), metrics: [['date', 'metric', 'value']]});
+  assert.equal(checkBuild(broken).length > 0, true);
+});
+
+test('出力は画面（BE:STATS）が読む形：サンプルと同じキー', () => {
+  const r = buildAll(fakeSheets());
+  const sample = (name) => JSON.parse(fs.readFileSync(new URL(`../web/bestats-sample/${name}`, import.meta.url), 'utf8'));
+  for (const name of ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json']) {
+    assert.deepEqual(Object.keys(r.files[name]).sort(), Object.keys(sample(name)).sort(), name);
+  }
+  assert.deepEqual(Object.keys(r.files['metrics.json'].daily[0]).sort(), Object.keys(sample('metrics.json').daily[0]).sort());
+  assert.deepEqual(Object.keys(r.files['youtube.json'].videos[0]).sort(), Object.keys(sample('youtube.json').videos[0]).sort());
+  assert.deepEqual(Object.keys(r.files['live.json'].shows[0]).sort(), Object.keys(sample('live.json').shows[0]).sort());
+  assert.deepEqual(Object.keys(r.files['songs.json'].songs[0]).sort(), Object.keys(sample('songs.json').songs[0]).sort());
+});
+
+// ---- R2 の署名（AWS の公開されている例と同じ結果になるか） ----
+test('署名：AWS ドキュメントの署名キーの例と一致する', () => {
+  const key = signingKey('wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', '20120215', 'us-east-1', 'iam');
+  assert.equal(key.toString('hex'), 'f4780e2d9f65fa895f9c67b32ce1baf0b0d8a43505a000a1a9e090d414db404d');
+});
+
+test('署名：AWS S3 ドキュメントの GET の例（Range つき）と一致する', () => {
+  const r = signRequest({
+    method: 'GET', path: '/test.txt', query: '',
+    headers: {host: 'examplebucket.s3.amazonaws.com', range: 'bytes=0-9', 'x-amz-content-sha256': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'x-amz-date': '20130524T000000Z'},
+    payloadHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    accessKeyId: 'AKIAIOSFODNN7EXAMPLE', secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', region: 'us-east-1', service: 's3', amzDate: '20130524T000000Z',
+  });
+  assert.equal(r.signature, 'f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41');
+});
+
+test('R2 に置く：PUT・署名つき・正しい場所とヘッダー', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push({url, init}); return {ok: true, text: async () => ''}; };
+  await putObject({accountId: 'acct123', bucket: 'bmsg-bestats-json', key: 'metrics.json', body: '{"a":1}\n', accessKeyId: 'AK', secretAccessKey: 'SK',
+    contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300', fetchImpl, now: new Date('2026-11-29T13:30:00Z')});
+  assert.equal(calls[0].url, 'https://acct123.r2.cloudflarestorage.com/bmsg-bestats-json/metrics.json');
+  assert.equal(calls[0].init.method, 'PUT');
+  assert.match(calls[0].init.headers.authorization, /^AWS4-HMAC-SHA256 Credential=AK\/20261129\/auto\/s3\/aws4_request, SignedHeaders=cache-control;content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/);
+  assert.equal(calls[0].init.headers['x-amz-date'], '20261129T133000Z');
+  assert.equal(calls[0].init.headers['cache-control'], 'public, max-age=300');
+  await assert.rejects(putObject({accountId: 'a', bucket: 'b', key: 'k', body: 'x', accessKeyId: 'AK', secretAccessKey: 'SK', contentType: 'x', cacheControl: 'y', fetchImpl: async () => ({ok: false, status: 403, text: async () => 'denied'})}), /403/);
+});
+
+test('Google：サービスアカウントの署名つきトークン要求と、シートの読み取り', async () => {
+  const {publicKey, privateKey} = crypto.generateKeyPairSync('rsa', {modulusLength: 2048});
+  const account = {client_email: 'bot@example.iam.gserviceaccount.com', private_key: privateKey.export({type: 'pkcs8', format: 'pem'}), token_uri: 'https://oauth2.googleapis.com/token'};
+  let sent;
+  const token = await getAccessToken(account, async (url, init) => { sent = {url, init}; return {ok: true, status: 200, json: async () => ({access_token: 'TOKEN'})}; }, 1700000000);
+  assert.equal(token, 'TOKEN');
+  const form = new URLSearchParams(sent.init.body);
+  assert.equal(form.get('grant_type'), 'urn:ietf:params:oauth:grant-type:jwt-bearer');
+  const [h, c, s] = form.get('assertion').split('.');
+  assert.equal(JSON.parse(Buffer.from(c, 'base64url')).scope, 'https://www.googleapis.com/auth/spreadsheets.readonly');
+  assert.equal(JSON.parse(Buffer.from(c, 'base64url')).iss, account.client_email);
+  assert.equal(crypto.createVerify('RSA-SHA256').update(`${h}.${c}`).verify(publicKey, Buffer.from(s, 'base64url')), true);
+  await assert.rejects(getAccessToken(account, async () => ({ok: false, status: 400, json: async () => ({error: 'invalid_grant'})})), /認証に失敗/);
+
+  let urlSeen;
+  const out = await readSheets('TOKEN', 'SHEETID', ['指標_日次', '動画'], async (url, init) => { urlSeen = {url, init}; return {ok: true, status: 200, json: async () => ({valueRanges: [{values: [['a']]}, {}]})}; });
+  assert.deepEqual(out, {'指標_日次': [['a']], '動画': []});
+  assert.match(urlSeen.url, /spreadsheets\/SHEETID\/values:batchGet\?ranges='%E6%8C%87%E6%A8%99_%E6%97%A5%E6%AC%A1'&ranges='/);
+  assert.equal(urlSeen.init.headers.authorization, 'Bearer TOKEN');
+  await assert.rejects(readSheets('T', 'ID', ['x'], async () => ({ok: false, status: 403, json: async () => ({error: {message: 'forbidden'}})})), /閲覧者/);
+});
+
+test('ワークフロー：毎日 22:30 JST（13:30 UTC）と手動実行、秘密情報の名前', () => {
+  const yml = fs.readFileSync(new URL('../.github/workflows/bestats.yml', import.meta.url), 'utf8');
+  assert.match(yml, /cron: '30 13 \* \* \*'/);
+  assert.match(yml, /workflow_dispatch:/);
+  for (const name of ['GOOGLE_SERVICE_ACCOUNT_JSON', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']) assert.match(yml, new RegExp(`secrets\\.${name}`));
+});

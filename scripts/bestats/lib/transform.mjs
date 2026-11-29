@@ -1,0 +1,206 @@
+// シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
+// ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
+import {METRICS, SEASONS, BEFIRST_ARTIST_ID} from '../config.mjs';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** 日付を 'YYYY-MM-DD' にする（2026-11-10 / 2026/11/10 / 2026/1/5 に対応）。読めなければ null */
+export function normDate(value) {
+  const m = String(value ?? '').trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  return m ? `${m[1]}-${pad2(m[2])}-${pad2(m[3])}` : null;
+}
+
+/** 数値にする（「10,300」のカンマを取る）。空・数でないものは null */
+export function toNumber(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const s = String(value ?? '').replace(/[,\s]/g, '');
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+const text = (v) => String(v ?? '').trim();
+const orNull = (v) => (text(v) === '' ? null : text(v));
+const isTrue = (v) => v === true || ['true', '1', 'yes'].includes(text(v).toLowerCase());
+
+/** 2次元配列 → 見出しをキーにした行（末尾が空で短い行も扱える。全部空の行は捨てる） */
+export function rowsToObjects(values) {
+  const [head = [], ...rest] = values || [];
+  const headers = head.map((h) => text(h));
+  return rest.map((row) => {
+    const o = {};
+    headers.forEach((h, i) => { if (h) o[h] = row[i] === undefined || row[i] === null ? '' : row[i]; });
+    return o;
+  }).filter((o) => Object.values(o).some((v) => text(v) !== ''));
+}
+
+// ---- 指標 ----
+export function buildMetrics(values) {
+  const known = new Map(METRICS.map((m) => [m.id, m]));
+  const byDate = new Map();
+  const unknown = new Set();
+  for (const row of rowsToObjects(values)) {
+    const date = normDate(row.date);
+    const id = text(row.metric);
+    if (!date || !id) continue;
+    if (!known.has(id)) { unknown.add(id); continue; }
+    const value = toNumber(row.value);
+    if (!byDate.has(date)) byDate.set(date, {});
+    byDate.get(date)[id] = value;
+  }
+  const dates = [...byDate.keys()].sort();
+  const daily = dates.map((date) => {
+    const row = {date};
+    for (const m of METRICS) row[m.id] = byDate.get(date)[m.id] ?? null;
+    return row;
+  });
+  return {
+    json: {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
+    rows: daily.length, dataEnd: dates.length ? dates[dates.length - 1] : null, firstDate: dates[0] ?? null, unknownMetrics: [...unknown],
+  };
+}
+
+// ---- YouTube ----
+function youtubeRows(values, type) {
+  return rowsToObjects(values).map((r) => ({
+    videoId: text(r['動画ID']), date: normDate(r['公開日']), title: text(r['タイトル']), type, genre: text(r['分類']),
+    songId: orNull(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
+  })).filter((v) => v.videoId && v.date && v.genre); // 分類が空欄の行は「要確認」なので入れない
+}
+
+export function buildYoutube(normalValues, shortValues) {
+  const videos = [...youtubeRows(normalValues, 'normal'), ...youtubeRows(shortValues, 'shorts')]
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const skipped = rowsToObjects(normalValues).length + rowsToObjects(shortValues).length - videos.length;
+  return {json: {videos}, rows: videos.length, skippedUnclassified: skipped};
+}
+
+// ---- 楽曲 ----
+export function buildSongs(values) {
+  const titleMap = new Map();
+  const songs = [];
+  for (const r of rowsToObjects(values)) {
+    const id = text(r.SongID);
+    if (!id) continue;
+    titleMap.set(id, text(r.Title));
+    if (text(r.ArtistID) !== BEFIRST_ARTIST_ID) continue;
+    songs.push({
+      SongID: id, Title: text(r.Title), ArtistID: BEFIRST_ARTIST_ID, ReleaseDate: normDate(r.ReleaseDate),
+      Form: text(r.Form), CDTitle: text(r.CDTitle), IsTitleTrack: isTrue(r.IsTitleTrack),
+    });
+  }
+  return {json: {songs}, rows: songs.length, titleMap};
+}
+
+// ---- TV ----
+export function buildTv(appearanceValues, songValues, programValues, matrixValues, titleMap) {
+  const programs = rowsToObjects(programValues).map((r) => ({programId: text(r['番組ID']), name: text(r['番組名']), station: text(r['放送局']), category: text(r['区分'])})).filter((p) => p.programId);
+  const songsByAppearance = new Map();
+  for (const r of rowsToObjects(songValues)) {
+    const aid = text(r['出演ID']);
+    if (!aid) continue;
+    if (!songsByAppearance.has(aid)) songsByAppearance.set(aid, []);
+    const songId = text(r['楽曲ID']);
+    songsByAppearance.get(aid).push({order: toNumber(r['披露順']) ?? 0, songId, title: titleMap?.get(songId) ?? ''});
+  }
+  const appearances = rowsToObjects(appearanceValues).map((r) => {
+    const appearanceId = text(r.ID);
+    return {appearanceId, programId: text(r['番組ID']), date: normDate(r['放送日']),
+      songs: (songsByAppearance.get(appearanceId) || []).slice().sort((a, b) => a.order - b.order)};
+  }).filter((a) => a.appearanceId && a.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const matrix = rowsToObjects(matrixValues).map((r) => {
+    const years = {};
+    for (const [k, v] of Object.entries(r)) if (/^\d{4}$/.test(k)) years[k] = text(v);
+    return {programId: text(r['番組ID']), years};
+  }).filter((m) => m.programId);
+  return {json: {programs, appearances, matrix}, rows: appearances.length};
+}
+
+// ---- ライブ ----
+export function buildLive(tourValues, showValues, setlistValues, titleMap) {
+  const warnings = new Set();
+  const setlistByEvent = new Map();
+  for (const r of rowsToObjects(setlistValues)) {
+    const eventId = text(r.EventID);
+    if (!eventId) continue;
+    if (!setlistByEvent.has(eventId)) setlistByEvent.set(eventId, []);
+    const songId = text(r.SongID);
+    const title = titleMap?.get(songId) ?? '';
+    if (songId && !title) warnings.add(songId);
+    setlistByEvent.get(eventId).push({order: toNumber(r['曲順']) ?? 0, songId, title, section: text(r['セクション']) || 'MAIN', counted: isTrue(r['披露集計対象'])});
+  }
+  const shows = rowsToObjects(showValues).map((r) => ({
+    eventId: text(r.EventID), date: normDate(r['公演日']), tourId: text(r.TourID), title: text(r['公演名']),
+    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']),
+    setlist: (setlistByEvent.get(text(r.EventID)) || []).slice().sort((a, b) => a.order - b.order),
+  })).filter((s) => s.eventId && s.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const tours = rowsToObjects(tourValues).map((r) => ({
+    tourId: text(r.TourID), name: text(r['ツアー・公演名']), start: normDate(r['開始日']), end: normDate(r['終了日']),
+    shows: toNumber(r['公演数']) ?? 0, showsWithSetlist: toNumber(r['セトリ済公演数']) ?? 0,
+  })).filter((t) => t.tourId);
+  return {json: {tours, shows}, rows: shows.length, songsWithoutTitle: [...warnings]};
+}
+
+// ---- 出来事 ----
+const addYears = (iso, n) => `${Number(iso.slice(0, 4)) + n}${iso.slice(4)}`;
+
+export function buildEvents(songsJson, tvJson, firstDate, dataEnd) {
+  const events = [];
+  for (const s of songsJson.songs) if (s.ReleaseDate) events.push({date: s.ReleaseDate, kind: 'release', name: s.Title});
+  const programName = new Map(tvJson.programs.map((p) => [p.programId, p.name]));
+  const tvByDate = new Map();
+  for (const a of tvJson.appearances) {
+    const name = programName.get(a.programId) || a.programId;
+    if (!tvByDate.has(a.date)) tvByDate.set(a.date, []);
+    if (!tvByDate.get(a.date).includes(name)) tvByDate.get(a.date).push(name);
+  }
+  for (const [date, names] of tvByDate) events.push({date, kind: 'tv', name: names.join('・')});
+  if (firstDate && dataEnd) {
+    for (let y = Number(firstDate.slice(0, 4)); y <= Number(dataEnd.slice(0, 4)); y++) {
+      for (const [kind, s] of Object.entries(SEASONS)) {
+        const start = `${y}-${s.start}`;
+        if (start > dataEnd) continue;
+        const end = s.end < s.start ? `${y + 1}-${s.end}` : `${y}-${s.end}`;
+        events.push({date: start, end, kind, name: `${s.label} ${y}`});
+      }
+    }
+  }
+  events.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.kind < b.kind ? -1 : 1));
+  return {json: {events}, rows: events.length};
+}
+
+// ---- 全部 ----
+const jstIso = (date) => {
+  const j = new Date(date.getTime() + 9 * 3600 * 1000);
+  return `${j.toISOString().slice(0, 19)}+09:00`;
+};
+
+/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, songs} それぞれ2次元配列 */
+export function buildAll(sheets, now = new Date()) {
+  const songs = buildSongs(sheets.songs);
+  const metrics = buildMetrics(sheets.metrics);
+  const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts);
+  const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
+  const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
+  const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd);
+  const files = {'metrics.json': metrics.json, 'youtube.json': youtube.json, 'tv.json': tv.json, 'live.json': live.json, 'songs.json': songs.json, 'events.json': events.json};
+  const rows = {'metrics.json': metrics.rows, 'youtube.json': youtube.rows, 'tv.json': tv.rows, 'live.json': live.rows, 'songs.json': songs.rows, 'events.json': events.rows};
+  const manifest = {
+    version: jstIso(now), generatedAt: jstIso(now), dataEnd: metrics.dataEnd,
+    files: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, {rows: v}])),
+  };
+  const warnings = [];
+  if (metrics.unknownMetrics.length) warnings.push(`指標 ${metrics.unknownMetrics.join(', ')} は使わない（7つの外）`);
+  if (youtube.skippedUnclassified) warnings.push(`YouTube の分類が空欄の ${youtube.skippedUnclassified} 行は入れていない`);
+  if (live.songsWithoutTitle.length) warnings.push(`曲名が見つからない SongID（ライブ）: ${live.songsWithoutTitle.join(', ')}`);
+  return {files, manifest, warnings};
+}
+
+/** 配信してよい中身か。だめなら理由の配列を返す（空なら OK） */
+export function checkBuild({files, manifest}) {
+  const problems = [];
+  if (!manifest.dataEnd) problems.push('dataEnd が決まらない（指標_日次が空？）');
+  for (const [name, info] of Object.entries(manifest.files)) if (!info.rows) problems.push(`${name} の件数が0`);
+  if (files['metrics.json'].daily.length < 30) problems.push('指標の日数が少なすぎる');
+  return problems;
+}

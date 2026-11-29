@@ -80,4 +80,4 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 - DATA 画面の「04 活動分析」。上のタブ 5 つ（ホーム / 指標 / コンテンツ / つながり / 楽曲）。画面は `web/partials/BeStats*.html`、計算（画面に触らない関数）は `BeStatsCalc.html`（`tests/bestats-calc.test.mjs` が同じものを動かす）。
 - データは Cloudflare R2 の JSON（`manifest.json` と 6 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
-- 配信側（GitHub Actions が毎日、正本のシートから JSON を作って R2 に置く）は、まだ作っていない。
+- 配信側：`.github/workflows/bestats.yml` が毎日 22:30（日本時間）に `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
