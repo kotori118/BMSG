@@ -158,7 +158,7 @@ export function buildLive(tourValues, showValues, setlistValues, titleMap) {
 
 // ---- 出来事 ----
 // 年末特番・夏特番の番組は、個別の出来事にしない（「年末 ○○」「夏 ○○」の期間の中に含める）
-export const SEASON_PROGRAM_CATEGORIES = ['年末特番', '夏特番'];
+const SEASON_PROGRAM_CATEGORIES = ['年末特番', '夏特番'];
 
 /** 「リリース一覧」（CDタイトル・発売日）を読む。返り値 Map<CDタイトル, 発売日> */
 export function readReleaseDates(values) {
@@ -175,7 +175,7 @@ export function readReleaseDates(values) {
  * リリースの出来事：CD（CDタイトル）ごとに1つ。発売日は「リリース一覧」から。
  * CD の発売日より前に公開された曲は「曲名（先行）」として別に出す。CDタイトルが空の曲は、その曲1つで1リリース。
  */
-export function buildReleaseEvents(songs, releaseDates) {
+function buildReleaseEvents(songs, releaseDates) {
   const events = [];
   const warnings = [];
   const groups = new Map();

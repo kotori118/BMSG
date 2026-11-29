@@ -6,7 +6,6 @@
   .app-shell:has(#pageContent > .cover-page) .utility-actions { z-index: 40; }
   .cover-app { max-width: 760px; margin: 0 auto; }
   .cover-header { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin: 0 0 28px; }
-  .cover-page.is-cover-editor .cover-header { margin-bottom: 16px; }
   .cover-title { max-width: 100%; margin: 0; line-height: .96; }
   .cover-section-title { margin: 0 0 16px; }
   .cover-group-tiles { margin-bottom: 14px; }
@@ -42,9 +41,9 @@
   /* 歌唱者：歌詞と同じ「点＋名前」。編集中は「変更」を添える */
   .cover-assignee { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 4px; }
   .cover-register-song { margin-top: 14px; }
-  .cover-view-actions { display: flex; justify-content: center; gap: 10px; margin: 14px 0; }
+  .cover-view-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
   .cover-page.is-cover-saved-view .cover-view-actions { margin: 14px 0 18px; }
-  .cover-view-actions .ui-btn { width: auto; min-width: 128px; min-height: 48px; }
+  .cover-view-actions .ui-btn { width: 100%; min-width: 0; min-height: 48px; }
   .cover-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   .cover-save-inner { display: flex; justify-content: center; max-width: 760px; margin: 0 auto; }
   .cover-save-inner .ui-btn { width: min(360px, 100%); min-height: 50px; }

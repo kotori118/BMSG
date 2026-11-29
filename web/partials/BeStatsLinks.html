@@ -29,12 +29,6 @@
     renderBeStatsView();
   }
 
-  function bsSongs_() { return beStatsState.data.songs.songs; }
-  function bsExposures_() {
-    if (!beStatsState.exposures) beStatsState.exposures = bsSongExposures(bsSongs_(), beStatsState.data);
-    return beStatsState.exposures;
-  }
-
   function renderBeStatsLinks(panel) {
     const s = bsLinksState_();
     const chips = '<div class="bestats-tags" role="group" aria-label="内訳">' + BS_LINK_TAGS.map(function (t) {
@@ -99,11 +93,11 @@
     destroyBeStatsChart();
     const canvas = document.getElementById('beStatsTrendChart');
     if (!canvas || typeof Chart === 'undefined') return;
-    const sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
+    const sub = uiCssVar('--ui-text-sub'), grid = uiCssVar('--ui-line');
     beStatsChart = new Chart(canvas, {
       type: 'line',
       data: {labels: c.labels, datasets: (function () { const list = c.datasets.map(function (ds) {
-        return {label: ds.label, data: ds.data, borderColor: bsCssVar_(bsMetricColorVar(ds.id)), borderWidth: 2, spanGaps: true, segment: bsGapSegment, pointRadius: 0, pointHoverRadius: 3, tension: 0.15};
+        return {label: ds.label, data: ds.data, borderColor: uiCssVar(bsMetricColorVar(ds.id)), borderWidth: 2, spanGaps: true, segment: bsGapSegment, pointRadius: 0, pointHoverRadius: 3, tension: 0.15};
       }); return list.concat([bsTooltipHelper(list)]); })()},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,

@@ -5,6 +5,9 @@
       if (searchOverlay.classList.contains('open')) return closeSearch();
     });
 
+    // デザイントークン（UniverseTokens の --ui-*）の今の値。Chart.js など CSS の効かない所の色に使う
+    function uiCssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
     function escapeHtml(value) {
       return String(value)
         .replaceAll('&', '&amp;')

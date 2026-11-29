@@ -111,7 +111,7 @@
   function drawPie(id,data){
     if(typeof Chart==='undefined')return;
     const el=document.getElementById(id);if(!el)return;
-    analysisCharts.push(new Chart(el,{type:'pie',data:{labels:analysisData.members.map(m=>m.name),datasets:[{data:data,backgroundColor:analysisData.members.map(m=>m.color),borderColor:'#07101a',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+Number(c.raw).toFixed(1)+'%'}},datalabels:{display:false}},onClick:function(event,elements,chart){if(elements&&elements.length){renderAnalysisSongLyrics(chart.data.labels[elements[0].index]);}else{renderAnalysisSongLyrics('ALL');}}}}));
+    analysisCharts.push(new Chart(el,{type:'pie',data:{labels:analysisData.members.map(m=>m.name),datasets:[{data:data,backgroundColor:analysisData.members.map(m=>m.color),borderColor:uiCssVar('--ui-bg'),borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+Number(c.raw).toFixed(1)+'%'}},datalabels:{display:false}},onClick:function(event,elements,chart){if(elements&&elements.length){renderAnalysisSongLyrics(chart.data.labels[elements[0].index]);}else{renderAnalysisSongLyrics('ALL');}}}}));
   }
 
   function analysisClearTooltip(chart){
@@ -136,13 +136,13 @@
         else analysisClearTooltip(chart);
       },
       plugins:{
-        legend:{labels:{color:'#c9d4df',usePointStyle:true,boxWidth:9,boxHeight:9,padding:14}},
+        legend:{labels:{color:uiCssVar('--ui-text-sub'),usePointStyle:true,boxWidth:9,boxHeight:9,padding:14}},
         tooltip:{
           displayColors:true,
-          backgroundColor:'rgba(5,9,15,.94)',
-          titleColor:'#fff',
-          bodyColor:'#dce5ee',
-          borderColor:'rgba(156,236,255,.18)',
+          backgroundColor:uiCssVar('--ui-panel-2'),
+          titleColor:uiCssVar('--ui-text'),
+          bodyColor:uiCssVar('--ui-text'),
+          borderColor:uiCssVar('--ui-line'),
           borderWidth:1,
           padding:10,
           callbacks:{label:function(c){const v=c.parsed&&c.parsed.y!=null?c.parsed.y:c.raw;return (c.dataset.label?c.dataset.label+': ':'')+Number(v).toFixed(1)+'%';}}
@@ -150,8 +150,8 @@
         datalabels:{display:false}
       },
       scales:{
-        x:{border:{display:false},ticks:{color:'#94a1af',maxRotation:45,minRotation:45},grid:{display:false}},
-        y:{beginAtZero:true,border:{display:false},ticks:{color:'#94a1af',callback:function(v){return v+'%';}},grid:{color:'rgba(156,236,255,.065)',lineWidth:1}}
+        x:{border:{display:false},ticks:{color:uiCssVar('--ui-text-sub'),maxRotation:45,minRotation:45},grid:{display:false}},
+        y:{beginAtZero:true,border:{display:false},ticks:{color:uiCssVar('--ui-text-sub'),callback:function(v){return v+'%';}},grid:{color:uiCssVar('--ui-line'),lineWidth:1}}
       }
     };
   }
@@ -173,10 +173,10 @@
     const m=analysisData.members.find(x=>x.name===name)||{};
     const ctx=document.getElementById('analysisMemberChart');if(!ctx)return;
     const visibleRows=rows.filter(function(r){return typeof r.singRatio==='number'||typeof r.centerRatio==='number';});
-    const singColor=m.color||'#9cecff';
+    const singColor=m.color||uiCssVar('--ui-series-1');
     analysisCharts.push(new Chart(ctx,{type:'line',data:{labels:visibleRows.map(r=>r.songName),datasets:[
       analysisLineDataset('歌唱割合(%)',visibleRows.map(r=>typeof r.singRatio==='number'?r.singRatio:null),singColor),
-      analysisLineDataset('センター割合(%)',visibleRows.map(r=>typeof r.centerRatio==='number'?r.centerRatio:null),'#9cecff')
+      analysisLineDataset('センター割合(%)',visibleRows.map(r=>typeof r.centerRatio==='number'?r.centerRatio:null),uiCssVar('--ui-series-2'))
     ]},options:chartOptions()}));
   }
 

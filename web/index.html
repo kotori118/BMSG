@@ -1015,8 +1015,6 @@
   .bestats-controls { display: grid; gap: 10px; margin: 0 0 22px; }
   .bestats-periods { overflow: hidden; }
   .bestats-big { margin: 0 0 4px; }
-  .bestats-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
-  .bestats-chart-head .bestats-section-title { margin: 0; }
   .bestats-chart { position: relative; height: 260px; padding: 12px; }
   .bestats-yearly { display: grid; gap: 12px; }
   .bestats-yearly-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 72px; align-items: center; gap: 12px; }
@@ -1047,7 +1045,7 @@
   .bestats-track-axis { display: flex; justify-content: space-between; }
   .bestats-track-row { display: grid; grid-template-columns: 38% 1fr; gap: 10px; align-items: center; }
   .bestats-track { position: relative; display: block; height: 10px; }
-  .bestats-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+  .bestats-dot { position: absolute; top: 50%; margin: -5px 0 0 -5px; }
 
   /* つながり */
   .bestats-add { margin-top: 10px; }
@@ -1621,6 +1619,7 @@
   @media (max-width: 480px) { .poker-confirm-actions { grid-template-columns: 1fr; } }
 
   @keyframes pokerRealFlip { 0% { transform: rotateY(0deg) scale(.985); } 44% { transform: rotateY(88deg) scale(.97); } 56% { transform: rotateY(102deg) scale(.97); } 100% { transform: rotateY(180deg) scale(1); } }
+  .poker-vote-hand { margin-top: 12px; }
 </style>
 <style data-content>
   /* 中身の見た目（カードの絵柄・レア度の枠色）。ボタン・入力欄はここに書かない */
@@ -1781,7 +1780,6 @@
   .app-shell:has(#pageContent > .cover-page) .utility-actions { z-index: 40; }
   .cover-app { max-width: 760px; margin: 0 auto; }
   .cover-header { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin: 0 0 28px; }
-  .cover-page.is-cover-editor .cover-header { margin-bottom: 16px; }
   .cover-title { max-width: 100%; margin: 0; line-height: .96; }
   .cover-section-title { margin: 0 0 16px; }
   .cover-group-tiles { margin-bottom: 14px; }
@@ -1817,9 +1815,9 @@
   /* 歌唱者：歌詞と同じ「点＋名前」。編集中は「変更」を添える */
   .cover-assignee { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 4px; }
   .cover-register-song { margin-top: 14px; }
-  .cover-view-actions { display: flex; justify-content: center; gap: 10px; margin: 14px 0; }
+  .cover-view-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
   .cover-page.is-cover-saved-view .cover-view-actions { margin: 14px 0 18px; }
-  .cover-view-actions .ui-btn { width: auto; min-width: 128px; min-height: 48px; }
+  .cover-view-actions .ui-btn { width: 100%; min-width: 0; min-height: 48px; }
   .cover-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   .cover-save-inner { display: flex; justify-content: center; max-width: 760px; margin: 0 auto; }
   .cover-save-inner .ui-btn { width: min(360px, 100%); min-height: 50px; }
@@ -4262,6 +4260,9 @@
       if (settingsOverlay.classList.contains('open')) return closeSettings();
       if (searchOverlay.classList.contains('open')) return closeSearch();
     });
+
+    // デザイントークン（UniverseTokens の --ui-*）の今の値。Chart.js など CSS の効かない所の色に使う
+    function uiCssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
     function escapeHtml(value) {
       return String(value)
@@ -6876,7 +6877,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         const selected=karaokeFavoriteState.editAssignments[member.memberId]===user.userId;
         return '<button type="button" class="ui-btn'+(selected?' is-selected':'')+'" onclick="setKaraokeFavoriteMember(\''+escapeLyrics(member.memberId)+'\',\''+escapeLyrics(user.userId)+'\')">'+escapeLyrics(user.displayName)+'</button>';
       }).join('');
-      return '<div class="ui-divider karaoke-favorite-member-row"><div class="ui-strong karaoke-favorite-member-name" style="color:'+escapeLyrics(member.color||'#777777')+'">'+escapeLyrics(member.name)+'</div><div class="karaoke-favorite-user-options">'+buttons+'</div></div>';
+      return '<div class="ui-divider karaoke-favorite-member-row"><div class="ui-strong karaoke-favorite-member-name" style="color:'+escapeLyrics(member.color||'var(--ui-text-sub)')+'">'+escapeLyrics(member.name)+'</div><div class="karaoke-favorite-user-options">'+buttons+'</div></div>';
     }).join('');
     const complete=(category.members||[]).length>0&&(category.members||[]).every(function(member){return !!karaokeFavoriteState.editAssignments[member.memberId];});
     body.innerHTML='<div class="karaoke-favorite-category-row"><label class="ui-label">GROUP</label><select class="karaoke-favorite-category-select" onchange="loadKaraokeFavoriteEditGroup(this.value)">'+options+'</select></div><div class="ui-list karaoke-favorite-member-list">'+members+'</div><button class="ui-btn ui-btn-solid karaoke-favorite-save" type="button" onclick="saveKaraokeFavoriteSettings()"'+(complete?'':' disabled')+'>保存</button>';
@@ -7013,7 +7014,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function drawPie(id,data){
     if(typeof Chart==='undefined')return;
     const el=document.getElementById(id);if(!el)return;
-    analysisCharts.push(new Chart(el,{type:'pie',data:{labels:analysisData.members.map(m=>m.name),datasets:[{data:data,backgroundColor:analysisData.members.map(m=>m.color),borderColor:'#07101a',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+Number(c.raw).toFixed(1)+'%'}},datalabels:{display:false}},onClick:function(event,elements,chart){if(elements&&elements.length){renderAnalysisSongLyrics(chart.data.labels[elements[0].index]);}else{renderAnalysisSongLyrics('ALL');}}}}));
+    analysisCharts.push(new Chart(el,{type:'pie',data:{labels:analysisData.members.map(m=>m.name),datasets:[{data:data,backgroundColor:analysisData.members.map(m=>m.color),borderColor:uiCssVar('--ui-bg'),borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+Number(c.raw).toFixed(1)+'%'}},datalabels:{display:false}},onClick:function(event,elements,chart){if(elements&&elements.length){renderAnalysisSongLyrics(chart.data.labels[elements[0].index]);}else{renderAnalysisSongLyrics('ALL');}}}}));
   }
 
   function analysisClearTooltip(chart){
@@ -7038,13 +7039,13 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         else analysisClearTooltip(chart);
       },
       plugins:{
-        legend:{labels:{color:'#c9d4df',usePointStyle:true,boxWidth:9,boxHeight:9,padding:14}},
+        legend:{labels:{color:uiCssVar('--ui-text-sub'),usePointStyle:true,boxWidth:9,boxHeight:9,padding:14}},
         tooltip:{
           displayColors:true,
-          backgroundColor:'rgba(5,9,15,.94)',
-          titleColor:'#fff',
-          bodyColor:'#dce5ee',
-          borderColor:'rgba(156,236,255,.18)',
+          backgroundColor:uiCssVar('--ui-panel-2'),
+          titleColor:uiCssVar('--ui-text'),
+          bodyColor:uiCssVar('--ui-text'),
+          borderColor:uiCssVar('--ui-line'),
           borderWidth:1,
           padding:10,
           callbacks:{label:function(c){const v=c.parsed&&c.parsed.y!=null?c.parsed.y:c.raw;return (c.dataset.label?c.dataset.label+': ':'')+Number(v).toFixed(1)+'%';}}
@@ -7052,8 +7053,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         datalabels:{display:false}
       },
       scales:{
-        x:{border:{display:false},ticks:{color:'#94a1af',maxRotation:45,minRotation:45},grid:{display:false}},
-        y:{beginAtZero:true,border:{display:false},ticks:{color:'#94a1af',callback:function(v){return v+'%';}},grid:{color:'rgba(156,236,255,.065)',lineWidth:1}}
+        x:{border:{display:false},ticks:{color:uiCssVar('--ui-text-sub'),maxRotation:45,minRotation:45},grid:{display:false}},
+        y:{beginAtZero:true,border:{display:false},ticks:{color:uiCssVar('--ui-text-sub'),callback:function(v){return v+'%';}},grid:{color:uiCssVar('--ui-line'),lineWidth:1}}
       }
     };
   }
@@ -7075,10 +7076,10 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const m=analysisData.members.find(x=>x.name===name)||{};
     const ctx=document.getElementById('analysisMemberChart');if(!ctx)return;
     const visibleRows=rows.filter(function(r){return typeof r.singRatio==='number'||typeof r.centerRatio==='number';});
-    const singColor=m.color||'#9cecff';
+    const singColor=m.color||uiCssVar('--ui-series-1');
     analysisCharts.push(new Chart(ctx,{type:'line',data:{labels:visibleRows.map(r=>r.songName),datasets:[
       analysisLineDataset('歌唱割合(%)',visibleRows.map(r=>typeof r.singRatio==='number'?r.singRatio:null),singColor),
-      analysisLineDataset('センター割合(%)',visibleRows.map(r=>typeof r.centerRatio==='number'?r.centerRatio:null),'#9cecff')
+      analysisLineDataset('センター割合(%)',visibleRows.map(r=>typeof r.centerRatio==='number'?r.centerRatio:null),uiCssVar('--ui-series-2'))
     ]},options:chartOptions()}));
   }
 
@@ -7455,16 +7456,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     });
   }
 
-  // 年末・夏など期間のある出来事の数字：V(終わりの日) − V(始まりの前日)。換算しない。終わりが最終日を超えるときは最終日まで
-  function bsDeltaBetween(series, startDate, endDate) {
-    if (!series.length) return null;
-    const before = bsValueOn(series, bsAddDays(startDate, -1));
-    const lastDate = series[series.length - 1].date;
-    const after = bsValueOn(series, endDate > lastDate ? lastDate : endDate);
-    if (before === null || after === null) return null;
-    return {delta: after - before, rate: before > 0 ? (after - before) / before : null};
-  }
-
   // 曲ごとの露出の日付。TV＝披露曲明細、ライブ＝披露集計対象（同じ公演の同じ曲は1回）、通常動画・Shorts＝SongID が一致する動画。
   // songs は対象の曲（BE:FIRST の曲）。返り値 {songId: {tv:[日付], live:[日付], normal:[日付], shorts:[日付]}}
   function bsSongExposures(songs, data) {
@@ -7641,11 +7632,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return {tags: all, memberTags: memberTags, memberKeys: memberKeys};
   }
 
-  // ジャンルごとの本数（期間内）。[{genre, count, normal, shorts}] 多い順
-  function bsGenreCounts(videos) {
-    return bsGenreStats(videos);
-  }
-
   // ひとつの曲の動画の動き。videos＝その曲の動画（通常動画＋Shorts）。
   //  baseDate＝日数の基準（MV 公開日。MV が無ければ最初の動画の日）。
   //  firsts＝ジャンルごとの最初の投稿（基準からの日数つき）、shorts＝Short の続いた期間と本数、topGenre＝一番多いジャンル、
@@ -7673,6 +7659,10 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return {baseDate: baseDate, hasMv: !!mv, firsts: firsts, shorts: shortInfo, topGenre: {genre: topGenre, count: countByGenre[topGenre], share: countByGenre[topGenre] / list.length}, order: order, gap: gap, total: list.length};
   }
 
+  // 日付の表示（2026/11/29）と、桁区切りの数
+  function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
+  function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }
+
   // 日数の言い方：0＝同日、正＝「3日後」、負＝「2日前」
   function bsDaysText(n) { return n === 0 ? '同日' : n > 0 ? n + '日後' : (-n) + '日前'; }
 
@@ -7685,96 +7675,9 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
 </script>
 
-<!-- BeStatsHome.html -->
+<!-- BeStatsShared.html -->
 <script>
-  // BE:STATS ホーム：注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
-  const BS_HOME_CARD_IDS = ['spotify_monthly_listeners', 'youtube_total_views', 'spotify_followers', 'youtube_subscribers', 'instagram_followers_official', 'x_followers_official'];
-  const BS_ACTIVITY_STEP = 5;
-
-  function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
-  function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }
-  function bsTodayJst() {
-    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  }
-
-  function bsSparkline(series, endDate) {
-    const from = bsAddDays(endDate, -29);
-    const pts = series.filter(function (p) { return p.date >= from; });
-    if (pts.length < 2) return '';
-    const vals = pts.map(function (p) { return p.value; });
-    const min = Math.min.apply(null, vals), max = Math.max.apply(null, vals), span = max - min || 1;
-    const total = bsDaysBetween(pts[0].date, pts[pts.length - 1].date) || 1;
-    const points = pts.map(function (p) {
-      const x = bsDaysBetween(pts[0].date, p.date) / total * 100;
-      const y = 26 - (p.value - min) / span * 24;
-      return x.toFixed(1) + ',' + y.toFixed(1);
-    }).join(' ');
-    return '<svg class="ui-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="' + points + '"/></svg>';
-  }
-
-  function renderBeStatsNotable_(metrics, daily, dataEnd) {
-    const moves = bsNotableMoves(metrics, daily, dataEnd, 5);
-    if (!moves.length) return '';
-    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">注目の動き</h2><div class="ui-list">'
-      + moves.map(function (mv) {
-        return '<div class="ui-row ui-row-plain bestats-move" style="--accent:' + bsMetricAccent(mv.metric.id) + '"><span class="bestats-row-main">'
-          + '<strong class="ui-heading">' + escapeHtml(mv.headline) + '</strong>'
-          + '<span class="ui-muted"><span class="ui-dot"></span> ' + escapeHtml(mv.metric.name) + '　' + bsSlashDate(mv.date) + '　' + escapeHtml(bsFullNumber(mv.value, mv.metric.unit)) + '</span>'
-          + '</span></div>';
-      }).join('') + '</div></section>';
-  }
-
-  function renderBeStatsCards_(metrics, daily) {
-    const byId = {}; metrics.forEach(function (m) { byId[m.id] = m; });
-    const cards = BS_HOME_CARD_IDS.filter(function (id) { return byId[id]; }).map(function (id) {
-      const m = byId[id], series = bsSeries(daily, id);
-      const last = series.length ? series[series.length - 1] : null;
-      const change = bsDayChange(series);
-      return '<article class="ui-panel bestats-card" style="--accent:' + bsMetricAccent(m.id) + '">'
-        + '<span class="ui-label bestats-card-name"><span class="ui-dot"></span> ' + escapeHtml(m.name) + '</span>'
-        + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '<span class="ui-num-unit">' + escapeHtml(m.unit) + '</span></p>'
-        + '<span class="ui-muted">前日比 ' + (change === null ? '—' : escapeHtml(bsFormatPercent(change))) + '</span>'
-        + (last ? bsSparkline(series, last.date) : '')
-        + '</article>';
-    }).join('');
-    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">数字の図鑑</h2><div class="bestats-cards">' + cards + '</div></section>';
-  }
-
-  function renderBeStatsActivity_() {
-    const act = bsActivityItems(beStatsState.data, bsTodayJst());
-    const shown = beStatsState.activityShown || BS_ACTIVITY_STEP;
-    const rows = function (list) {
-      return list.map(function (i) {
-        return '<div class="ui-row ui-row-plain bestats-act"><span class="ui-badge">' + escapeHtml(i.type) + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(i.date) + '</span><span>' + escapeHtml(i.title) + '</span></span></div>';
-      }).join('');
-    };
-    const planned = act.planned.slice(0, shown), done = act.done.slice(0, shown);
-    const hasMore = act.planned.length > shown || act.done.length > shown;
-    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">直近の活動</h2>'
-      + (planned.length ? '<p class="ui-muted bestats-sub-title">予定</p><div class="ui-list">' + rows(planned) + '</div>' : '')
-      + '<p class="ui-muted bestats-sub-title">実績</p>'
-      + (done.length ? '<div class="ui-list">' + rows(done) + '</div>' : '<div class="ui-empty">まだありません。</div>')
-      + (hasMore ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsActivity()">もっと見る</button>' : '')
-      + '</section>';
-  }
-
-  function showMoreBeStatsActivity() {
-    beStatsState.activityShown = (beStatsState.activityShown || BS_ACTIVITY_STEP) + BS_ACTIVITY_STEP;
-    renderBeStatsView();
-  }
-
-  function renderBeStatsHome(panel) {
-    const d = beStatsState.data, m = beStatsState.manifest || {};
-    const metrics = d.metrics.metrics, daily = d.metrics.daily;
-    panel.innerHTML = renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
-      + renderBeStatsCards_(metrics, daily)
-      + renderBeStatsActivity_();
-  }
-</script>
-
-<!-- BeStatsMetrics.html -->
-<script>
-  // BE:STATS 指標：1つの指標を選んで推移を見る（出来事の描き方・一覧の作り方は、つながりでも使う）
+  // BE:STATS の画面どうしで共通の部品（グラフ・出来事・開閉する行・動画の一覧・曲の動画の動き）
   const BS_PERIODS = [['7', '7日'], ['30', '30日'], ['90', '90日'], ['365', '直近1年'], ['all', '全期間']];
   const BS_EVENT_KINDS = ['release', 'tv', 'year_end', 'summer'];
   // 指標ごとの線の色（値は UniverseTokens の --ui-metric-*）
@@ -7788,19 +7691,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function bsMetricColorVar(id) { return BS_METRIC_COLOR_VARS[id] || '--ui-text'; }
   function bsMetricAccent(id) { return 'var(' + bsMetricColorVar(id) + ')'; }
 
-  function bsMetricsState_() {
-    if (!beStatsState.metricsView) beStatsState.metricsView = {id: '', period: '90', year: '', kinds: {release: false, tv: false, year_end: true, summer: true}};
-    return beStatsState.metricsView;
-  }
-
-  function setBeStatsMetric(id) { bsMetricsState_().id = id; renderBeStatsView(); }
-  function setBeStatsPeriod(period) { const s = bsMetricsState_(); s.period = period; s.year = ''; renderBeStatsView(); }
-  function setBeStatsYear(year) { const s = bsMetricsState_(); s.year = year; renderBeStatsView(); }
-  function toggleBeStatsMetricKind(kind) { const s = bsMetricsState_(); s.kinds[kind] = !s.kinds[kind]; renderBeStatsView(); }
-
   function destroyBeStatsChart() { if (beStatsChart) { try { beStatsChart.destroy(); } catch (e) {} beStatsChart = null; } }
 
-  function bsCssVar_(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
   // ---- 出来事（指標・つながりで共通） ----
   function bsEventKey(e) { return e.date + '|' + e.kind + '|' + e.name; }
@@ -7921,7 +7813,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         while (i < labels.length && labels[i] < date) i++;
         return Math.min(i, labels.length - 1);
       };
-      const text = bsCssVar_('--ui-text'), sub = bsCssVar_('--ui-text-sub'), line = bsCssVar_('--ui-line-strong'), band = bsCssVar_('--ui-line');
+      const text = uiCssVar('--ui-text'), sub = uiCssVar('--ui-text-sub'), line = uiCssVar('--ui-line-strong'), band = uiCssVar('--ui-line');
       ctx.save();
       ctx.font = '11px sans-serif';
       ctx.textBaseline = 'top';
@@ -7959,6 +7851,190 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       ctx.restore();
     }
   };
+
+  function bsAccordion_(key, headHtml, bodyHtml) {
+    const s = bsContentState_(), open = !!s.open[key];
+    return '<div class="bestats-acc"><button type="button" class="ui-row bestats-acc-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBeStatsOpen(\'' + escapeHtml(key) + '\')">' + headHtml + '</button>'
+      + (open ? '<div class="bestats-acc-body">' + bodyHtml + '</div>' : '') + '</div>';
+  }
+
+  function drawBeStatsBarChart_(c) {
+    destroyBeStatsChart();
+    const canvas = document.getElementById('beStatsBarChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const text = uiCssVar('--ui-text'), sub = uiCssVar('--ui-text-sub'), grid = uiCssVar('--ui-line');
+    const colors = c.colors ? c.colors.map(uiCssVar) : (c.keys.length > 1 ? [uiCssVar('--ui-series-3'), sub] : [text]);
+    beStatsChart = new Chart(canvas, {
+      type: 'bar',
+      data: {labels: c.labels, datasets: c.keys.map(function (k, i) { return {label: c.keyLabels[k] || '', data: c.counts[k], backgroundColor: colors[i % colors.length], borderWidth: 0}; })},
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: {legend: {display: c.stacked, labels: {color: sub, boxWidth: 10}}},
+        scales: {
+          x: {stacked: true, grid: {display: false}, ticks: {color: sub, maxRotation: 0, autoSkip: c.labels.length > 12, maxTicksLimit: 8}},
+          y: {stacked: true, beginAtZero: true, grid: {color: grid}, ticks: {color: sub, precision: 0, maxTicksLimit: 5}}
+        }
+      }
+    });
+  }
+
+  // ---- YouTube の動画（コンテンツと楽曲で共通） ----
+  // ---- YouTube（Shorts を含める） ----
+  const BS_SERIES_VARS = ['--ui-series-1', '--ui-series-2', '--ui-series-3', '--ui-series-4'];
+
+  function bsVideoUrl_(v) { return (v.type === 'shorts' ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.videoId); }
+
+  // 押すと YouTube が開く動画の一覧（新しい順）
+  function bsVideoLinks_(videos, limit) {
+    const list = videos.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    if (!list.length) return '<p class="ui-muted">この期間の記録はありません</p>';
+    return list.slice(0, limit || 30).map(function (v) {
+      return '<a class="ui-row ui-row-plain bestats-act" href="' + bsVideoUrl_(v) + '" target="_blank" rel="noopener"><span class="ui-badge">' + (v.type === 'shorts' ? 'Shorts' : '動画') + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(v.date) + '</span><span>' + escapeHtml(v.title) + '</span></span></a>';
+    }).join('') + (list.length > (limit || 30) ? '<p class="ui-muted">ほか ' + (list.length - (limit || 30)) + ' 本（新しい順に ' + (limit || 30) + ' 本まで）</p>' : '');
+  }
+
+  // 1曲ぶんの「動画の動き」（YouTube の曲別と、楽曲の詳細で共通）
+  function bsSongMotionHtml_(songId, dataEnd) {
+    const videos = beStatsState.data.youtube.videos.filter(function (v) { return String(v.songId) === String(songId) && v.date <= dataEnd; });
+    const m = bsSongMotion(videos, 30);
+    if (!m) return '<div class="ui-empty">この曲に結びついた動画はまだありません</div>';
+    const base = m.hasMv ? 'MV公開' : '最初の動画';
+    const facts = [];
+    m.firsts.forEach(function (f) {
+      if (m.hasMv && f.genre === 'MV・パフォーマンス') { facts.push('MV公開は ' + bsSlashDate(m.baseDate)); return; }
+      facts.push(escapeHtml(f.genre) + 'は' + (f.days === 0 ? base + 'と同じ日' : base + 'の' + bsDaysText(f.days)) + 'から（' + f.count + '本）');
+    });
+    if (m.shorts) {
+      const ended = bsDaysBetween(m.shorts.to, dataEnd) > 90;
+      facts.push(m.shorts.count === 1 ? 'Shortは1本あります（' + bsSlashDate(m.shorts.from) + '）' : 'Shortは' + bsSpanText(m.shorts.days) + (ended ? 'の間、投稿されました' : '続いています') + '（' + m.shorts.count + '本）');
+    }
+    facts.push('いちばん多いのは「' + escapeHtml(m.topGenre.genre) + '」で ' + m.topGenre.count + ' 本（' + (m.topGenre.share * 100).toFixed(0) + '%）');
+    if (m.order.length > 1) facts.push('出た順：' + m.order.map(escapeHtml).join(' → '));
+    if (m.gap) facts.push('いちばん長い空白は ' + bsSpanText(m.gap.days) + '（' + bsSlashDate(m.gap.from) + '〜' + bsSlashDate(m.gap.to) + '）');
+    const start = videos.reduce(function (a, v) { return v.date < a ? v.date : a; }, '9999');
+    const end = videos.reduce(function (a, v) { return v.date > a ? v.date : a; }, '0000');
+    const span = Math.max(1, bsDaysBetween(start, end));
+    const rows = m.order.map(function (g, i) {
+      const color = 'var(' + BS_SERIES_VARS[i % BS_SERIES_VARS.length] + ')';
+      const dots = videos.filter(function (v) { return v.genre === g; }).map(function (v) {
+        return '<span class="ui-dot bestats-dot" style="left:' + (2 + bsDaysBetween(start, v.date) / span * 96).toFixed(2) + '%;--accent:' + color + '" title="' + bsSlashDate(v.date) + '"></span>';
+      }).join('');
+      return '<div class="bestats-track-row"><span class="ui-muted bestats-track-label">' + escapeHtml(g) + '</span><span class="ui-progress bestats-track">' + dots + '</span></div>';
+    }).join('');
+    const timeline = '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>';
+    const lists = '<div class="ui-list">' + m.order.map(function (g) {
+      const list = videos.filter(function (v) { return v.genre === g; });
+      return bsAccordion_('sm-' + songId + '-' + g, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g) + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', bsVideoLinks_(list, 30));
+    }).join('') + '</div>';
+    return '<ul class="bestats-facts">' + facts.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul>' + timeline + lists;
+  }
+
+  // ---- 曲ごとの露出（つながりと楽曲で共通） ----
+  function bsSongs_() { return beStatsState.data.songs.songs; }
+  function bsExposures_() {
+    if (!beStatsState.exposures) beStatsState.exposures = bsSongExposures(bsSongs_(), beStatsState.data);
+    return beStatsState.exposures;
+  }
+</script>
+
+<!-- BeStatsHome.html -->
+<script>
+  // BE:STATS ホーム：注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
+  const BS_HOME_CARD_IDS = ['spotify_monthly_listeners', 'youtube_total_views', 'spotify_followers', 'youtube_subscribers', 'instagram_followers_official', 'x_followers_official'];
+  const BS_ACTIVITY_STEP = 5;
+
+  function bsTodayJst() {
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function bsSparkline(series, endDate) {
+    const from = bsAddDays(endDate, -29);
+    const pts = series.filter(function (p) { return p.date >= from; });
+    if (pts.length < 2) return '';
+    const vals = pts.map(function (p) { return p.value; });
+    const min = Math.min.apply(null, vals), max = Math.max.apply(null, vals), span = max - min || 1;
+    const total = bsDaysBetween(pts[0].date, pts[pts.length - 1].date) || 1;
+    const points = pts.map(function (p) {
+      const x = bsDaysBetween(pts[0].date, p.date) / total * 100;
+      const y = 26 - (p.value - min) / span * 24;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    return '<svg class="ui-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="' + points + '"/></svg>';
+  }
+
+  function renderBeStatsNotable_(metrics, daily, dataEnd) {
+    const moves = bsNotableMoves(metrics, daily, dataEnd, 5);
+    if (!moves.length) return '';
+    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">注目の動き</h2><div class="ui-list">'
+      + moves.map(function (mv) {
+        return '<div class="ui-row ui-row-plain bestats-move" style="--accent:' + bsMetricAccent(mv.metric.id) + '"><span class="bestats-row-main">'
+          + '<strong class="ui-heading">' + escapeHtml(mv.headline) + '</strong>'
+          + '<span class="ui-muted"><span class="ui-dot"></span> ' + escapeHtml(mv.metric.name) + '　' + bsSlashDate(mv.date) + '　' + escapeHtml(bsFullNumber(mv.value, mv.metric.unit)) + '</span>'
+          + '</span></div>';
+      }).join('') + '</div></section>';
+  }
+
+  function renderBeStatsCards_(metrics, daily) {
+    const byId = {}; metrics.forEach(function (m) { byId[m.id] = m; });
+    const cards = BS_HOME_CARD_IDS.filter(function (id) { return byId[id]; }).map(function (id) {
+      const m = byId[id], series = bsSeries(daily, id);
+      const last = series.length ? series[series.length - 1] : null;
+      const change = bsDayChange(series);
+      return '<article class="ui-panel bestats-card" style="--accent:' + bsMetricAccent(m.id) + '">'
+        + '<span class="ui-label bestats-card-name"><span class="ui-dot"></span> ' + escapeHtml(m.name) + '</span>'
+        + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '<span class="ui-num-unit">' + escapeHtml(m.unit) + '</span></p>'
+        + '<span class="ui-muted">前日比 ' + (change === null ? '—' : escapeHtml(bsFormatPercent(change))) + '</span>'
+        + (last ? bsSparkline(series, last.date) : '')
+        + '</article>';
+    }).join('');
+    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">数字の図鑑</h2><div class="bestats-cards">' + cards + '</div></section>';
+  }
+
+  function renderBeStatsActivity_() {
+    const act = bsActivityItems(beStatsState.data, bsTodayJst());
+    const shown = beStatsState.activityShown || BS_ACTIVITY_STEP;
+    const rows = function (list) {
+      return list.map(function (i) {
+        return '<div class="ui-row ui-row-plain bestats-act"><span class="ui-badge">' + escapeHtml(i.type) + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(i.date) + '</span><span>' + escapeHtml(i.title) + '</span></span></div>';
+      }).join('');
+    };
+    const planned = act.planned.slice(0, shown), done = act.done.slice(0, shown);
+    const hasMore = act.planned.length > shown || act.done.length > shown;
+    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">直近の活動</h2>'
+      + (planned.length ? '<p class="ui-muted bestats-sub-title">予定</p><div class="ui-list">' + rows(planned) + '</div>' : '')
+      + '<p class="ui-muted bestats-sub-title">実績</p>'
+      + (done.length ? '<div class="ui-list">' + rows(done) + '</div>' : '<div class="ui-empty">まだありません。</div>')
+      + (hasMore ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsActivity()">もっと見る</button>' : '')
+      + '</section>';
+  }
+
+  function showMoreBeStatsActivity() {
+    beStatsState.activityShown = (beStatsState.activityShown || BS_ACTIVITY_STEP) + BS_ACTIVITY_STEP;
+    renderBeStatsView();
+  }
+
+  function renderBeStatsHome(panel) {
+    const d = beStatsState.data, m = beStatsState.manifest || {};
+    const metrics = d.metrics.metrics, daily = d.metrics.daily;
+    panel.innerHTML = renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
+      + renderBeStatsCards_(metrics, daily)
+      + renderBeStatsActivity_();
+  }
+</script>
+
+<!-- BeStatsMetrics.html -->
+<script>
+  // BE:STATS 指標：1つの指標を選んで推移を見る（グラフ・出来事の共通部品は BeStatsShared）
+
+  function bsMetricsState_() {
+    if (!beStatsState.metricsView) beStatsState.metricsView = {id: '', period: '90', year: '', kinds: {release: false, tv: false, year_end: true, summer: true}};
+    return beStatsState.metricsView;
+  }
+
+  function setBeStatsMetric(id) { bsMetricsState_().id = id; renderBeStatsView(); }
+  function setBeStatsPeriod(period) { const s = bsMetricsState_(); s.period = period; s.year = ''; renderBeStatsView(); }
+  function setBeStatsYear(year) { const s = bsMetricsState_(); s.year = year; renderBeStatsView(); }
+  function toggleBeStatsMetricKind(kind) { const s = bsMetricsState_(); s.kinds[kind] = !s.kinds[kind]; renderBeStatsView(); }
 
   function renderBeStatsMetrics(panel) {
     const d = beStatsState.data, dataEnd = (beStatsState.manifest || {}).dataEnd;
@@ -8012,8 +8088,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     destroyBeStatsChart();
     const canvas = document.getElementById('beStatsMetricChart');
     if (!canvas || typeof Chart === 'undefined') return;
-    const color = bsCssVar_(bsMetricColorVar(metric.id)) || bsCssVar_('--ui-text');
-    const sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
+    const color = uiCssVar(bsMetricColorVar(metric.id)) || uiCssVar('--ui-text');
+    const sub = uiCssVar('--ui-text-sub'), grid = uiCssVar('--ui-line');
     beStatsChart = new Chart(canvas, {
       type: 'line',
       data: {
@@ -8051,10 +8127,9 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     live: [['count', '公演回数'], ['history', '公演履歴'], ['region', '開催地域'], ['songs', '披露曲'], ['tour', 'ツアー'], ['order', '曲順']],
     youtube: [['count', '投稿本数'], ['genre', 'ジャンル'], ['hashtag', 'ハッシュタグ'], ['song', '曲別']]
   };
-  const BS_YT_STEP = 20;
 
   function bsContentState_() {
-    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, song: '', ytShown: BS_YT_STEP};
+    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, song: ''};
     return beStatsState.contentView;
   }
 
@@ -8107,12 +8182,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (song.title) return song.title;
     const t = bsSongTitleOf_(song.songId);
     return t === String(song.songId) ? '' : t;
-  }
-
-  function bsAccordion_(key, headHtml, bodyHtml) {
-    const s = bsContentState_(), open = !!s.open[key];
-    return '<div class="bestats-acc"><button type="button" class="ui-row bestats-acc-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBeStatsOpen(\'' + escapeHtml(key) + '\')">' + headHtml + '</button>'
-      + (open ? '<div class="bestats-acc-body">' + bodyHtml + '</div>' : '') + '</div>';
   }
 
   // 曲名：BE:FIRST の曲は songs.json、ほかの曲は TV の披露曲に付いている title（配信側が 06_Songs から入れる）
@@ -8170,26 +8239,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     };
     return '<section class="bestats-section"><p class="ui-label bestats-total-label">' + escapeHtml(totalLabel) + '</p><p class="ui-num ui-num-xl bestats-big">' + b.total + '</p>'
       + '<h2 class="ui-label bestats-section-title">' + escapeHtml(title) + '</h2><div class="ui-panel bestats-chart"><canvas id="beStatsBarChart" aria-label="' + escapeHtml(title) + '"></canvas></div></section>';
-  }
-
-  function drawBeStatsBarChart_(c) {
-    destroyBeStatsChart();
-    const canvas = document.getElementById('beStatsBarChart');
-    if (!canvas || typeof Chart === 'undefined') return;
-    const text = bsCssVar_('--ui-text'), sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
-    const colors = c.colors ? c.colors.map(bsCssVar_) : (c.keys.length > 1 ? [bsCssVar_('--ui-series-3'), sub] : [text]);
-    beStatsChart = new Chart(canvas, {
-      type: 'bar',
-      data: {labels: c.labels, datasets: c.keys.map(function (k, i) { return {label: c.keyLabels[k] || '', data: c.counts[k], backgroundColor: colors[i % colors.length], borderWidth: 0}; })},
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: {legend: {display: c.stacked, labels: {color: sub, boxWidth: 10}}},
-        scales: {
-          x: {stacked: true, grid: {display: false}, ticks: {color: sub, maxRotation: 0, autoSkip: c.labels.length > 12, maxTicksLimit: 8}},
-          y: {stacked: true, beginAtZero: true, grid: {color: grid}, ticks: {color: sub, precision: 0, maxTicksLimit: 5}}
-        }
-      }
-    });
   }
 
   // ---- TV出演 ----
@@ -8272,20 +8321,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
           + (m ? '<td>' + escapeHtml(m.op) + '</td><td>' + escapeHtml(m.mainLast || '—') + '</td><td>' + (m.encore.length ? m.encore.map(escapeHtml).join('<br>') : 'なし') + '</td>' : '<td colspan="3" class="ui-muted">セトリ未登録</td>')
           + '</tr>';
       }).join('') + '</tbody></table></div>';
-  }
-
-  // ---- YouTube（Shorts を含める） ----
-  const BS_SERIES_VARS = ['--ui-series-1', '--ui-series-2', '--ui-series-3', '--ui-series-4'];
-
-  function bsVideoUrl_(v) { return (v.type === 'shorts' ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.videoId); }
-
-  // 押すと YouTube が開く動画の一覧（新しい順）
-  function bsVideoLinks_(videos, limit) {
-    const list = videos.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
-    if (!list.length) return '<p class="ui-muted">この期間の記録はありません</p>';
-    return list.slice(0, limit || 30).map(function (v) {
-      return '<a class="ui-row ui-row-plain bestats-act" href="' + bsVideoUrl_(v) + '" target="_blank" rel="noopener"><span class="ui-badge">' + (v.type === 'shorts' ? 'Shorts' : '動画') + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(v.date) + '</span><span>' + escapeHtml(v.title) + '</span></span></a>';
-    }).join('') + (list.length > (limit || 30) ? '<p class="ui-muted">ほか ' + (list.length - (limit || 30)) + ' 本（新しい順に ' + (limit || 30) + ' 本まで）</p>' : '');
   }
 
   // 選べる項目のチップ（最大4つ）。pickKeys＝選択中
@@ -8399,41 +8434,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       }).join('') + '</div></div>';
   }
 
-  // 1曲ぶんの「動画の動き」（YouTube の曲別と、楽曲の詳細で共通）
-  function bsSongMotionHtml_(songId, dataEnd) {
-    const videos = beStatsState.data.youtube.videos.filter(function (v) { return String(v.songId) === String(songId) && v.date <= dataEnd; });
-    const m = bsSongMotion(videos, 30);
-    if (!m) return '<div class="ui-empty">この曲に結びついた動画はまだありません</div>';
-    const base = m.hasMv ? 'MV公開' : '最初の動画';
-    const facts = [];
-    m.firsts.forEach(function (f) {
-      if (m.hasMv && f.genre === 'MV・パフォーマンス') { facts.push('MV公開は ' + bsSlashDate(m.baseDate)); return; }
-      facts.push(escapeHtml(f.genre) + 'は' + (f.days === 0 ? base + 'と同じ日' : base + 'の' + bsDaysText(f.days)) + 'から（' + f.count + '本）');
-    });
-    if (m.shorts) {
-      const ended = bsDaysBetween(m.shorts.to, dataEnd) > 90;
-      facts.push(m.shorts.count === 1 ? 'Shortは1本あります（' + bsSlashDate(m.shorts.from) + '）' : 'Shortは' + bsSpanText(m.shorts.days) + (ended ? 'の間、投稿されました' : '続いています') + '（' + m.shorts.count + '本）');
-    }
-    facts.push('いちばん多いのは「' + escapeHtml(m.topGenre.genre) + '」で ' + m.topGenre.count + ' 本（' + (m.topGenre.share * 100).toFixed(0) + '%）');
-    if (m.order.length > 1) facts.push('出た順：' + m.order.map(escapeHtml).join(' → '));
-    if (m.gap) facts.push('いちばん長い空白は ' + bsSpanText(m.gap.days) + '（' + bsSlashDate(m.gap.from) + '〜' + bsSlashDate(m.gap.to) + '）');
-    const start = videos.reduce(function (a, v) { return v.date < a ? v.date : a; }, '9999');
-    const end = videos.reduce(function (a, v) { return v.date > a ? v.date : a; }, '0000');
-    const span = Math.max(1, bsDaysBetween(start, end));
-    const rows = m.order.map(function (g, i) {
-      const color = 'var(' + BS_SERIES_VARS[i % BS_SERIES_VARS.length] + ')';
-      const dots = videos.filter(function (v) { return v.genre === g; }).map(function (v) {
-        return '<span class="ui-dot bestats-dot" style="left:' + (2 + bsDaysBetween(start, v.date) / span * 96).toFixed(2) + '%;background:' + color + '" title="' + bsSlashDate(v.date) + '"></span>';
-      }).join('');
-      return '<div class="bestats-track-row"><span class="ui-muted bestats-track-label">' + escapeHtml(g) + '</span><span class="ui-progress bestats-track">' + dots + '</span></div>';
-    }).join('');
-    const timeline = '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>';
-    const lists = '<div class="ui-list">' + m.order.map(function (g) {
-      const list = videos.filter(function (v) { return v.genre === g; });
-      return bsAccordion_('sm-' + songId + '-' + g, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g) + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', bsVideoLinks_(list, 30));
-    }).join('') + '</div>';
-    return '<ul class="bestats-facts">' + facts.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul>' + timeline + lists;
-  }
 </script>
 
 <!-- BeStatsLinks.html -->
@@ -8466,12 +8466,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const hit = beStatsState.data.songs.songs.find(function (x) { return String(x.Title).trim().toLowerCase() === want; });
     s.song = hit ? String(hit.SongID) : '';
     renderBeStatsView();
-  }
-
-  function bsSongs_() { return beStatsState.data.songs.songs; }
-  function bsExposures_() {
-    if (!beStatsState.exposures) beStatsState.exposures = bsSongExposures(bsSongs_(), beStatsState.data);
-    return beStatsState.exposures;
   }
 
   function renderBeStatsLinks(panel) {
@@ -8538,11 +8532,11 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     destroyBeStatsChart();
     const canvas = document.getElementById('beStatsTrendChart');
     if (!canvas || typeof Chart === 'undefined') return;
-    const sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
+    const sub = uiCssVar('--ui-text-sub'), grid = uiCssVar('--ui-line');
     beStatsChart = new Chart(canvas, {
       type: 'line',
       data: {labels: c.labels, datasets: (function () { const list = c.datasets.map(function (ds) {
-        return {label: ds.label, data: ds.data, borderColor: bsCssVar_(bsMetricColorVar(ds.id)), borderWidth: 2, spanGaps: true, segment: bsGapSegment, pointRadius: 0, pointHoverRadius: 3, tension: 0.15};
+        return {label: ds.label, data: ds.data, borderColor: uiCssVar(bsMetricColorVar(ds.id)), borderWidth: 2, spanGaps: true, segment: bsGapSegment, pointRadius: 0, pointHoverRadius: 3, tension: 0.15};
       }); return list.concat([bsTooltipHelper(list)]); })()},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
@@ -8859,7 +8853,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function closeCardReveal(){const overlay=document.getElementById('cardReveal');if(!overlay)return;overlay.className='card-reveal';overlay.setAttribute('aria-hidden','true');if(currentRoute==='cards')renderCardGacha();}
   function openCardCollection(){if(!cardState.ready)return;const overlay=document.getElementById('cardCollectionOverlay');if(!overlay)return;renderCardCollection();overlay.classList.add('is-open');overlay.setAttribute('aria-hidden','false');overlay.scrollTop=0;}
   function closeCardCollection(){const overlay=document.getElementById('cardCollectionOverlay');if(!overlay)return;overlay.classList.remove('is-open');overlay.setAttribute('aria-hidden','true');}
-  function renderCardCollection(){const body=document.getElementById('cardCollectionBody');const progress=document.getElementById('cardCollectionProgress');const meter=document.getElementById('cardCollectionMeterFill');if(!body||!progress)return;const cards=getCardGroupCards(cardState.currentGroup||'ALL');const collected=cards.filter(function(card){return card.isDrawn;}).length;const percent=cards.length?Math.round(collected/cards.length*100):0;progress.textContent=(cardState.currentGroup||'ALL')+'  '+collected+' / '+cards.length+'  ('+percent+'%)';if(meter)meter.style.width=percent+'%';const byMember={};cards.forEach(function(card){if(!byMember[card.memberId])byMember[card.memberId]=[];byMember[card.memberId].push(card);});body.innerHTML=Object.keys(byMember).map(function(memberId){const memberCards=byMember[memberId];const first=memberCards[0];const order={N:0,R:1,SR:2,SSR:3};memberCards.sort(function(a,b){return order[a.rarity]-order[b.rarity];});const owned=memberCards.filter(function(card){return card.isDrawn;}).length;return '<section class="card-collection-member" style="--member-color:'+escapeHtml(first.memberColor||'#9cecff')+'"><div class="card-collection-member-title-row"><div class="ui-heading card-collection-member-title">'+escapeHtml(first.memberName)+'</div><div class="ui-muted card-collection-member-count">'+owned+' / '+memberCards.length+'</div></div><div class="card-collection-grid">'+memberCards.map(function(card){const rarity=String(card.rarity||'N').toLowerCase();return '<div class="ui-thumb card-collection-item rarity-'+rarity+(card.isDrawn?' is-owned':'')+'">'+(card.isDrawn?'<img src="'+universeImageUrl(card.driveFileId,320)+'" alt="'+escapeHtml(card.memberName)+' '+escapeHtml(card.rarity)+'">':'<div class="ui-thumb card-collection-locked">?</div>')+'<span class="card-collection-rarity">'+escapeHtml(card.rarity)+'</span></div>';}).join('')+'</div></section>';}).join('')||'<div class="placeholder"><p>カードがありません。</p></div>';const reset=document.getElementById('cardResetCollectionBtn');if(reset)reset.hidden=!(cardState.totalCount>0&&cardState.collectedCount>=cardState.totalCount);if(typeof syncUniverseCrossLinks==='function')syncUniverseCrossLinks();}
+  function renderCardCollection(){const body=document.getElementById('cardCollectionBody');const progress=document.getElementById('cardCollectionProgress');const meter=document.getElementById('cardCollectionMeterFill');if(!body||!progress)return;const cards=getCardGroupCards(cardState.currentGroup||'ALL');const collected=cards.filter(function(card){return card.isDrawn;}).length;const percent=cards.length?Math.round(collected/cards.length*100):0;progress.textContent=(cardState.currentGroup||'ALL')+'  '+collected+' / '+cards.length+'  ('+percent+'%)';if(meter)meter.style.width=percent+'%';const byMember={};cards.forEach(function(card){if(!byMember[card.memberId])byMember[card.memberId]=[];byMember[card.memberId].push(card);});body.innerHTML=Object.keys(byMember).map(function(memberId){const memberCards=byMember[memberId];const first=memberCards[0];const order={N:0,R:1,SR:2,SSR:3};memberCards.sort(function(a,b){return order[a.rarity]-order[b.rarity];});const owned=memberCards.filter(function(card){return card.isDrawn;}).length;return '<section class="card-collection-member" style="--member-color:'+escapeHtml(first.memberColor||'var(--ui-text)')+'"><div class="card-collection-member-title-row"><div class="ui-heading card-collection-member-title">'+escapeHtml(first.memberName)+'</div><div class="ui-muted card-collection-member-count">'+owned+' / '+memberCards.length+'</div></div><div class="card-collection-grid">'+memberCards.map(function(card){const rarity=String(card.rarity||'N').toLowerCase();return '<div class="ui-thumb card-collection-item rarity-'+rarity+(card.isDrawn?' is-owned':'')+'">'+(card.isDrawn?'<img src="'+universeImageUrl(card.driveFileId,320)+'" alt="'+escapeHtml(card.memberName)+' '+escapeHtml(card.rarity)+'">':'<div class="ui-thumb card-collection-locked">?</div>')+'<span class="card-collection-rarity">'+escapeHtml(card.rarity)+'</span></div>';}).join('')+'</div></section>';}).join('')||'<div class="placeholder"><p>カードがありません。</p></div>';const reset=document.getElementById('cardResetCollectionBtn');if(reset)reset.hidden=!(cardState.totalCount>0&&cardState.collectedCount>=cardState.totalCount);if(typeof syncUniverseCrossLinks==='function')syncUniverseCrossLinks();}
   function resetCardCollection(){if(!(cardState.totalCount>0&&cardState.collectedCount>=cardState.totalCount))return;if(!window.confirm('コレクションを0%へリセットしますか？'))return;google.script.run.withSuccessHandler(function(){cardState.cards.forEach(function(card){card.isDrawn=false;});cardState.collectedCount=0;renderCardCollection();cardNotify('コレクションをリセットしました。');}).withFailureHandler(cardFailure).resetTradingCardCollection(cardState.userId);}
   function cardFailure(error){const message=error&&error.message?error.message:String(error||'エラーが発生しました。');cardNotify(message);}function cardNotify(message){if(typeof showToast==='function'){showToast(message);return;}window.alert(message);}
 
@@ -8903,7 +8897,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function renderPokerOnlinePlay(){const room=pokerState.room,player=room.currentPlayer;if(player.isFinalized)return renderPokerWaitingFinal();const hand=player.hand||[];if(pokerState.onlineRevealCount>hand.length)pokerState.onlineRevealCount=hand.length;const revealed=Math.min(pokerState.onlineRevealCount,hand.length);let actions='';if(revealed<5){actions='<div class="poker-actions"><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="revealNextOnlinePokerCard()">カードを引く</button></div>';}else if(pokerState.interaction==='exchange'){actions='<div class="poker-actions"><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="executeOnlineExchange()">交換する</button><button type="button" class="ui-btn" onclick="cancelPokerExchange()">キャンセル</button></div>';}else{const canExchange=room.ruleType==='A'||player.exchangeCount<1;actions='<div class="poker-actions"><button type="button" class="ui-btn" '+(canExchange?'onclick="enterPokerExchange()"':'disabled')+'>交換する</button><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="finalizeOnlinePoker()">確定する</button></div>';}const status=revealed<5?'カードを引く':(pokerState.interaction==='exchange'?'交換するカードを選ぶ':'手札を並べ替える');const host=document.getElementById('pokerApp');host.innerHTML=pokerSectionHead('みんなで','','leaveOnlinePokerRoom()')+'<span class="ui-badge poker-mode-badge">'+pokerRuleLabel(room.ruleType)+'</span><div class="poker-status"><strong class="ui-heading">'+status+'</strong></div>'+renderPokerHand(hand,revealed,'online')+actions;}
   function revealNextOnlinePokerCard(){const index=pokerState.onlineRevealCount;pokerState.onlineRevealCount=Math.min(5,pokerState.onlineRevealCount+1);markPokerFlip(index);renderPokerOnlinePlay();}
   function renderPokerWaitingFinal(){const room=pokerState.room;const rows=room.players.map(function(player){return '<div class="ui-divider poker-player-row '+(player.isFinalized?'is-ready':'')+'"><strong class="ui-strong">'+escapeHtml(player.displayName)+'</strong><span class="ui-muted">'+(player.isFinalized?'確定済み':'プレイ中')+'</span></div>';}).join('');const host=document.getElementById('pokerApp');host.innerHTML=pokerSectionHead('みんなで','','leaveOnlinePokerRoom()')+'<div class="ui-panel poker-panel"><div class="poker-status"><strong class="ui-heading">全員の確定待ち</strong></div>'+renderPokerHand(room.currentPlayer.hand,5,'locked')+'<div class="poker-player-list">'+rows+'</div></div>';}
-  function renderPokerRevealAndVote(){const room=pokerState.room,completed=room.status==='COMPLETED';const cards=room.players.map(function(player){const canVote=!completed&&!room.hasVoted&&player.userId!==pokerState.userId;return '<article class="ui-panel poker-panel"><div class="ui-divider poker-player-row is-ready"><strong>'+escapeHtml(player.displayName)+'</strong><span>'+(completed?(room.voteCounts[player.userId]||0)+'票':'')+'</span></div><div style="margin-top:12px">'+renderPokerHand(player.hand,5,'locked')+'</div>'+(canVote?'<button type="button" class="ui-btn ui-btn-solid poker-primary poker-vote-btn" onclick="voteOnlinePoker(\''+escapeHtml(player.userId)+'\')">投票する</button>':'')+'</article>';}).join('');let result='';if(completed){const names=room.players.filter(function(player){return room.winnerUserIds.indexOf(player.userId)>=0;}).map(function(player){return player.displayName;});result='<div class="ui-panel poker-panel poker-status"><strong>'+(names.length>1?'同点':'勝者')+'</strong><div class="ui-num ui-num-xl poker-room-code" style="font-size:clamp(25px,8vw,46px)">'+escapeHtml(names.join(' / '))+'</div></div>';}else if(room.hasVoted){result='<div class="ui-panel poker-panel poker-status"><strong>投票済み</strong></div>';}const save='<div class="poker-actions is-stack"><button type="button" class="ui-btn ui-btn-solid poker-primary" '+(room.highlightSaved?'disabled':'onclick="saveOnlinePokerHighlight()"')+'>'+(room.highlightSaved?'保存済み':'保存する')+'</button><button type="button" class="ui-btn" onclick="leaveOnlinePokerRoom()">終了する</button></div>';const host=document.getElementById('pokerApp');host.innerHTML=pokerSectionHead('結果','','leaveOnlinePokerRoom()')+result+'<div class="poker-reveal-list">'+cards+'</div>'+save;}
+  function renderPokerRevealAndVote(){const room=pokerState.room,completed=room.status==='COMPLETED';const cards=room.players.map(function(player){const canVote=!completed&&!room.hasVoted&&player.userId!==pokerState.userId;return '<article class="ui-panel poker-panel"><div class="ui-divider poker-player-row is-ready"><strong>'+escapeHtml(player.displayName)+'</strong><span>'+(completed?(room.voteCounts[player.userId]||0)+'票':'')+'</span></div><div class="poker-vote-hand">'+renderPokerHand(player.hand,5,'locked')+'</div>'+(canVote?'<button type="button" class="ui-btn ui-btn-solid poker-primary poker-vote-btn" onclick="voteOnlinePoker(\''+escapeHtml(player.userId)+'\')">投票する</button>':'')+'</article>';}).join('');let result='';if(completed){const names=room.players.filter(function(player){return room.winnerUserIds.indexOf(player.userId)>=0;}).map(function(player){return player.displayName;});result='<div class="ui-panel poker-panel poker-status"><strong>'+(names.length>1?'同点':'勝者')+'</strong><div class="ui-title ui-title-sm ui-as-is poker-room-code">'+escapeHtml(names.join(' / '))+'</div></div>';}else if(room.hasVoted){result='<div class="ui-panel poker-panel poker-status"><strong>投票済み</strong></div>';}const save='<div class="poker-actions is-stack"><button type="button" class="ui-btn ui-btn-solid poker-primary" '+(room.highlightSaved?'disabled':'onclick="saveOnlinePokerHighlight()"')+'>'+(room.highlightSaved?'保存済み':'保存する')+'</button><button type="button" class="ui-btn" onclick="leaveOnlinePokerRoom()">終了する</button></div>';const host=document.getElementById('pokerApp');host.innerHTML=pokerSectionHead('結果','','leaveOnlinePokerRoom()')+result+'<div class="poker-reveal-list">'+cards+'</div>'+save;}
   function voteOnlinePoker(userId){if(pokerState.busy)return;setPokerBusy(true);google.script.run.withSuccessHandler(function(room){setPokerBusy(false);pokerState.room=room;renderPokerRoom();}).withFailureHandler(function(error){setPokerBusy(false);pokerFailure(error);}).votePokerWinner(pokerState.userId,pokerState.room.roomId,userId);}
 
   function openPokerHighlightConfirm(action){closePokerHighlightConfirm();pokerState.highlightConfirmAction=typeof action==='function'?action:null;const overlay=document.createElement('div');overlay.className='ui-modal poker-confirm-overlay';overlay.id='pokerHighlightConfirm';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','pokerHighlightConfirmTitle');overlay.innerHTML='<div class="ui-modal-card poker-confirm-panel"><h3 id="pokerHighlightConfirmTitle" class="ui-heading">神回を保存しますか？</h3><p class="ui-muted">このプレイ結果を神回として保存します。</p><div class="poker-confirm-actions"><button type="button" class="ui-btn" onclick="closePokerHighlightConfirm()">キャンセル</button><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="confirmPokerHighlightSave()">保存する</button></div></div>';overlay.addEventListener('click',function(event){if(event.target===overlay)closePokerHighlightConfirm();});document.body.appendChild(overlay);}
@@ -9801,7 +9795,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const data=coverState.editor;if(!data)return;coverState.screen=data.isSaved&&!data.isCreator?'view':(coverState.screen==='view'?'view':'editor');const editing=coverState.screen==='editor'&&data.isCreator;const app=document.getElementById('coverApp');const assignmentMap=coverAssignmentMap();const memberMap=coverMemberMap();const isSavedView=coverState.screen==='view';
     let html='<div class="ui-divider cover-editor-head"><button type="button" class="ui-back" aria-label="戻る" onclick="coverNavigateBack()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button><h2 class="ui-heading-lg cover-song-heading">'+escapeHtml(data.title||data.sourceSong.title)+'</h2><div class="ui-muted cover-song-context">'+escapeHtml(data.sourceSong.artist)+' → '+escapeHtml(data.coverGroup.groupName)+(data.creatorDisplayName?' / '+escapeHtml(data.creatorDisplayName):'')+'</div></div><div class="ui-surface ui-divider cover-toolbar"><div class="ui-tabs cover-tabs"><button type="button" class="ui-tab cover-tab '+(coverState.viewMode==='original'?'is-active':'')+'" onclick="setCoverViewMode(\'original\')">ORIGINAL</button><button type="button" class="ui-tab cover-tab '+(coverState.viewMode==='cover'?'is-active':'')+'" onclick="setCoverViewMode(\'cover\')">COVER</button></div>';
     if(editing)html+='<div class="cover-tools"><button type="button" class="ui-btn ui-btn-text" onclick="openCoverBulkChange()">パート変更</button><button type="button" class="ui-btn ui-btn-text" onclick="openCoverRatio()">割合確認</button></div>';html+='</div>';
-    if(data.isSaved&&coverState.screen==='view'&&data.isCreator){html+='<div class="cover-view-actions" style="display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button type="button" class="ui-btn" style="width:100%!important;min-width:0!important" onclick="editSavedCover()">編集</button><button type="button" class="ui-btn" style="width:100%!important;min-width:0!important" onclick="requestDeleteCover()">削除</button><button type="button" class="ui-btn" style="width:100%!important;min-width:0!important" onclick="setCurrentCoverSharing('+(!data.isShared)+')">'+(data.isShared?'共有解除':'共有')+'</button></div>';}
+    if(data.isSaved&&coverState.screen==='view'&&data.isCreator){html+='<div class="cover-view-actions"><button type="button" class="ui-btn" onclick="editSavedCover()">編集</button><button type="button" class="ui-btn" onclick="requestDeleteCover()">削除</button><button type="button" class="ui-btn" onclick="setCurrentCoverSharing('+(!data.isShared)+')">'+(data.isShared?'共有解除':'共有')+'</button></div>';}
     html+='<div class="cover-lyrics">'+data.parts.map(function(part){if(coverState.viewMode==='original')return '<div class="ui-divider cover-lyric-row"><div class="ui-label cover-original-label">'+escapeHtml(part.originalSingerLabel)+'</div><div class="ui-text cover-lyric-text">'+escapeHtml(part.lyrics)+'</div></div>';const memberId=assignmentMap[String(part.order)]||'';const member=memberMap[memberId];const label=member?member.name:(memberId===part.originalMemberId?part.originalSingerLabel:(memberId||'未設定'));const color=member?member.color:'#777777';return '<div class="ui-divider cover-lyric-row"><button type="button" class="ui-plain cover-assignee" style="--accent:'+escapeHtml(color)+'" '+(editing?'onclick="openCoverMemberSheet('+Number(part.order)+')"':'disabled')+'><span class="ui-dot"></span><span class="ui-name">'+escapeHtml(label)+'</span>'+(editing?'<span class="ui-label">変更</span>':'')+'</button><div class="ui-text cover-lyric-text">'+escapeHtml(part.lyrics)+'</div></div>';}).join('')+'</div>';
     if(editing)html+='<div class="ui-surface ui-divider-top cover-save-bar"><div class="cover-save-inner"><button type="button" class="ui-btn ui-btn-solid cover-save-button" onclick="saveCurrentCover(false)" '+(coverState.busy?'disabled':'')+'>'+(coverState.busy?'保存中…':'保存')+'</button></div></div>';html+=coverOverlayMarkup();app.innerHTML=html;
     setCanonicalCoverVisualMode('editor');const page=coverCanonicalPage();if(page){page.classList.toggle('is-cover-saved-view',isSavedView);page.classList.toggle('is-cover-live-editor',!isSavedView);}

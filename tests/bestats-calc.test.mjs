@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -195,15 +195,6 @@ test('つながり：範囲の最初の日を100にそろえる（最初が欠�
   assert.deepEqual(round(api.bsNormalizeRows(rows, 'a')), [100, 110, null]);
   assert.deepEqual(round(api.bsNormalizeRows(rows, 'b')), [null, 100, 200]);
   assert.deepEqual(Array.from(api.bsNormalizeRows([{a: null}], 'a')), [null]);
-});
-
-test('つながり：期間のある出来事の数字は最初と最後の差（換算しない）', () => {
-  const rows = [];
-  for (let i = 0; i <= 60; i++) rows.push({date: api.bsAddDays('2026-10-01', i), v: 1000 + i * 10});
-  const s = api.bsSeries(rows, 'v');
-  assert.deepEqual({...api.bsDeltaBetween(s, '2026-10-11', '2026-10-20')}, {delta: 100, rate: 100 / 1090});
-  assert.equal(api.bsDeltaBetween(s, '2026-11-25', '2027-01-05').delta, (1000 + 60 * 10) - (1000 + 54 * 10));
-  assert.equal(api.bsDeltaBetween(s, '2026-09-01', '2026-09-30'), null);
 });
 
 const songsList = [

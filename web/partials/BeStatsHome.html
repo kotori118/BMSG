@@ -3,8 +3,6 @@
   const BS_HOME_CARD_IDS = ['spotify_monthly_listeners', 'youtube_total_views', 'spotify_followers', 'youtube_subscribers', 'instagram_followers_official', 'x_followers_official'];
   const BS_ACTIVITY_STEP = 5;
 
-  function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
-  function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }
   function bsTodayJst() {
     return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   }

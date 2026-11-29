@@ -335,16 +335,6 @@
     });
   }
 
-  // 年末・夏など期間のある出来事の数字：V(終わりの日) − V(始まりの前日)。換算しない。終わりが最終日を超えるときは最終日まで
-  function bsDeltaBetween(series, startDate, endDate) {
-    if (!series.length) return null;
-    const before = bsValueOn(series, bsAddDays(startDate, -1));
-    const lastDate = series[series.length - 1].date;
-    const after = bsValueOn(series, endDate > lastDate ? lastDate : endDate);
-    if (before === null || after === null) return null;
-    return {delta: after - before, rate: before > 0 ? (after - before) / before : null};
-  }
-
   // 曲ごとの露出の日付。TV＝披露曲明細、ライブ＝披露集計対象（同じ公演の同じ曲は1回）、通常動画・Shorts＝SongID が一致する動画。
   // songs は対象の曲（BE:FIRST の曲）。返り値 {songId: {tv:[日付], live:[日付], normal:[日付], shorts:[日付]}}
   function bsSongExposures(songs, data) {
@@ -521,11 +511,6 @@
     return {tags: all, memberTags: memberTags, memberKeys: memberKeys};
   }
 
-  // ジャンルごとの本数（期間内）。[{genre, count, normal, shorts}] 多い順
-  function bsGenreCounts(videos) {
-    return bsGenreStats(videos);
-  }
-
   // ひとつの曲の動画の動き。videos＝その曲の動画（通常動画＋Shorts）。
   //  baseDate＝日数の基準（MV 公開日。MV が無ければ最初の動画の日）。
   //  firsts＝ジャンルごとの最初の投稿（基準からの日数つき）、shorts＝Short の続いた期間と本数、topGenre＝一番多いジャンル、
@@ -552,6 +537,10 @@
     }
     return {baseDate: baseDate, hasMv: !!mv, firsts: firsts, shorts: shortInfo, topGenre: {genre: topGenre, count: countByGenre[topGenre], share: countByGenre[topGenre] / list.length}, order: order, gap: gap, total: list.length};
   }
+
+  // 日付の表示（2026/11/29）と、桁区切りの数
+  function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
+  function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }
 
   // 日数の言い方：0＝同日、正＝「3日後」、負＝「2日前」
   function bsDaysText(n) { return n === 0 ? '同日' : n > 0 ? n + '日後' : (-n) + '日前'; }
