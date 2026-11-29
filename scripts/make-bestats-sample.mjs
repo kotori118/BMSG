@@ -109,15 +109,41 @@ tours.forEach((t) => {
   t.shows = own.length; t.showsWithSetlist = own.filter((x) => x.setlist.length).length;
 });
 
-const genres = ['MV・パフォーマンス', 'Vlog', 'Behind', 'ダンス', 'テレビ歌唱', 'ライブ本編', 'バラエティ'];
-const shortGenres = ['楽曲関連Short', 'その他Short'];
+const genres = ['MV・パフォーマンス', 'Vlog', 'Behind', 'ダンス', 'テレビ歌唱', 'ライブ本編', 'バラエティ', '告知・Teaser'];
+const shortGenres = ['楽曲関連Short', 'その他Short', 'ダンスShort', 'ライブ関連Short'];
+const members = ['SOTA', 'SHUNTO', 'MANATO', 'RYUHEI', 'JUNON', 'LEO'];
 const videos = [];
+let vn = 0;
+const addVideo = (v) => videos.push({videoId: 'SAMPLE' + String(++vn).padStart(6, '0'), liveRef: null, tvRef: null, ...v});
+// ふつうの動画（ジャンルは年によって偏らせる：バラエティは2024年に多い）
+for (let i = 0; i < 110; i++) {
+  const date = dateIn('2023-02-01', 1390);
+  if (date > DATA_END) continue;
+  const genre = date.startsWith('2024') && rand() < 0.4 ? 'バラエティ' : pick(genres);
+  addVideo({date, title: `サンプル動画 ${i + 1}`, type: 'normal', genre, songId: rand() < 0.5 ? pick(songs).SongID : null});
+}
+// 曲ごとの動画の動き：MV→ダンス（3日後）→Behind→Short が長く続く、を2曲ぶん
+for (const song of [songs[4], songs[10]]) {
+  const mv = song.ReleaseDate;
+  addVideo({date: mv, title: `${song.Title} -Music Video-`, type: 'normal', genre: 'MV・パフォーマンス', songId: song.SongID});
+  addVideo({date: addDays(mv, 3), title: `${song.Title} -Dance Practice-`, type: 'normal', genre: 'ダンス', songId: song.SongID});
+  addVideo({date: addDays(mv, 6), title: `${song.Title} -Behind The Scenes-`, type: 'normal', genre: 'Behind', songId: song.SongID});
+  addVideo({date: addDays(mv, 40), title: `${song.Title} -Behind The Scenes #2-`, type: 'normal', genre: 'Behind', songId: song.SongID});
+  for (let k = 0; k < 14; k++) {
+    const date = addDays(mv, 1 + k * 28);
+    if (date > DATA_END) break;
+    addVideo({date, title: `${song.Title} #${members[k % 6]} #BF_SAMPLE #BEFIRST`, type: 'shorts', genre: '楽曲関連Short', songId: song.SongID});
+  }
+}
+// ショート：必ずハッシュタグ付き（メンバー名・曲・共演者）。1本には隠す名前のタグも入れて、出ないことを確かめる
 for (let i = 0; i < 160; i++) {
   const date = dateIn('2023-02-01', 1390);
   if (date > DATA_END) continue;
-  const shorts = rand() < 0.4;
-  videos.push({videoId: 'SAMPLE' + String(i + 1).padStart(6, '0'), date, title: (shorts ? 'サンプル Short ' : 'サンプル動画 ') + (i + 1), type: shorts ? 'shorts' : 'normal',
-    genre: shorts ? pick(shortGenres) : pick(genres), songId: rand() < 0.5 ? pick(songs).SongID : null, liveRef: null, tvRef: null});
+  const m = members[Math.floor(rand() * 6)];
+  const m2 = rand() < 0.3 ? ` #${members[Math.floor(rand() * 6)]}` : '';
+  const hidden = i === 7 ? ' #RYOKI' : '';
+  const tags = date.startsWith('2025') && rand() < 0.5 ? `#${members[0]}` : `#${m}`;
+  addVideo({date, title: `サンプル Short ${i + 1} ${tags}${m2}${hidden} #BEFIRST`, type: 'shorts', genre: pick(shortGenres), songId: rand() < 0.5 ? pick(songs).SongID : null});
 }
 videos.sort((a, b) => b.date.localeCompare(a.date));
 
@@ -128,7 +154,7 @@ const events = buildEvents({songs}, {programs, appearances}, daily[0].date, DATA
 
 const files = {
   'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
-  'youtube.json': {videos},
+  'youtube.json': {videos, members},
   'tv.json': {programs, appearances, matrix},
   'live.json': {tours, shows},
   'songs.json': {songs},

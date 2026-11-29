@@ -1,6 +1,6 @@
 // シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
 // ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
-import {METRICS, SEASONS, BEFIRST_ARTIST_ID} from '../config.mjs';
+import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS} from '../config.mjs';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -61,18 +61,33 @@ export function buildMetrics(values) {
 }
 
 // ---- YouTube ----
+/** 題名に、隠す名前（表記ゆれも）が入っているか */
+export function isHiddenTitle(title) {
+  const t = String(title || '').toUpperCase();
+  return HIDDEN_TITLE_WORDS.some((w) => t.includes(w.toUpperCase()));
+}
+
 function youtubeRows(values, type) {
   return rowsToObjects(values).map((r) => ({
     videoId: text(r['動画ID']), date: normDate(r['公開日']), title: text(r['タイトル']), type, genre: text(r['分類']),
     songId: orNull(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
-  })).filter((v) => v.videoId && v.date && v.genre); // 分類が空欄の行は「要確認」なので入れない
+  })).filter((v) => v.videoId && v.date && v.genre && !isHiddenTitle(v.title)); // 分類が空欄の行は「要確認」なので入れない。隠す名前の動画も入れない
 }
 
-export function buildYoutube(normalValues, shortValues) {
+/** BE:FIRST のメンバー（02_Members の G1・ACTIVE）。DisplayOrder の順。隠す名前は入れない */
+export function buildMembers(memberValues) {
+  return rowsToObjects(memberValues)
+    .filter((r) => text(r.GroupID) === BEFIRST_ARTIST_ID && text(r.RecordStatus || 'ACTIVE') !== 'ARCHIVED')
+    .sort((a, b) => (toNumber(a.DisplayOrder) ?? 999) - (toNumber(b.DisplayOrder) ?? 999))
+    .map((r) => text(r.DisplayName))
+    .filter((name) => name && !HIDDEN_MEMBER_NAMES.includes(name.toUpperCase()));
+}
+
+export function buildYoutube(normalValues, shortValues, memberValues = []) {
   const videos = [...youtubeRows(normalValues, 'normal'), ...youtubeRows(shortValues, 'shorts')]
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const skipped = rowsToObjects(normalValues).length + rowsToObjects(shortValues).length - videos.length;
-  return {json: {videos}, rows: videos.length, skippedUnclassified: skipped};
+  const skipped = rowsToObjects(normalValues).length + rowsToObjects(shortValues).length - videos.length; // 分類が空欄・隠す名前の動画の数
+  return {json: {videos, members: buildMembers(memberValues)}, rows: videos.length, skippedUnclassified: skipped};
 }
 
 // ---- 楽曲 ----
@@ -228,7 +243,7 @@ export function buildAll(sheets, now = new Date()) {
   const releaseDates = readReleaseDates(sheets.liveReleases || []);
   const songs = buildSongs(sheets.songs);
   const metrics = buildMetrics(sheets.metrics);
-  const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts);
+  const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts, sheets.members || []);
   const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
   const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
   const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);

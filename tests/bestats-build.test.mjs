@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {buildMembers, isHiddenTitle, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -87,6 +87,24 @@ test('YouTube：分類が空欄の行は入れない。通常動画と Shorts �
   assert.equal(byId.FZPAd4q63ps.liveRef, 'TR013');
   assert.equal(byId.VUJDBi5PyBA.type, 'shorts');
   assert.equal(r.json.videos[0].date >= r.json.videos[1].date, true);
+});
+
+test('隠す名前の動画は、データから外す（表記ゆれも）', () => {
+  assert.equal(isHiddenTitle('x #RYOKI y'), true);
+  assert.equal(isHiddenTitle('ryoki'), true);
+  assert.equal(isHiddenTitle('リョウキの動画'), true);
+  assert.equal(isHiddenTitle('BE:FIRST / NOW U KNOW'), false);
+  const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
+  const r = buildYoutube([head, ['A1', '普通の動画', '2026-01-01', 'Vlog', ''], ['A2', 'RYOKI の動画', '2026-01-02', 'Vlog', '']], [head, ['S1', 'ショート #SOTA', '2026-01-03', '楽曲関連Short', ''], ['S2', 'ショート #RYOKI', '2026-01-04', '楽曲関連Short', '']]);
+  assert.deepEqual(r.json.videos.map((v) => v.videoId).sort(), ['A1', 'S1']);
+  assert.equal(JSON.stringify(r.json).toUpperCase().includes('RYOKI'), false);
+});
+
+test('メンバー：G1 の ACTIVE だけ。表示順。隠す名前は入れない', () => {
+  const values = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder', 'RecordStatus'],
+    ['M102', 'G1', 'SHUNTO', '', '2', 'ACTIVE'], ['M101', 'G1', 'SOTA', '', '1', 'ACTIVE'], ['M107', 'G1', 'RYOKI', '', '7', 'ACTIVE'], ['M108', 'G1', 'OLD', '', '8', 'ARCHIVED'], ['M201', 'G2', 'KAIRYU', '', '1', 'ACTIVE']];
+  assert.deepEqual(buildMembers(values), ['SOTA', 'SHUNTO']);
+  assert.deepEqual(buildMembers([]), []);
 });
 
 test('楽曲：BE:FIRST（G1）だけ。発売日を直す。空行は飛ばす。曲名は全曲ぶん引ける', () => {

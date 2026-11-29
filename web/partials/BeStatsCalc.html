@@ -471,4 +471,96 @@
       return {song: s, counts: c, sum: sum};
     }).sort(function (a, b) { return b.sum - a.sum || (a.song.Title < b.song.Title ? -1 : 1); });
   }
+
+  // ---- YouTube：ハッシュタグ・ジャンル・曲ごとの動画の動き ----
+
+  // 画面にも集計にも出さないタグ（大文字小文字は区別しない）。どんな場合も外す
+  const BS_HIDDEN_TAGS = ['RYOKI'];
+
+  // 題名に、隠す名前（表記ゆれも）が入っている動画。配信側で外してあるが、画面側でも外す（古いデータ対策）
+  function bsIsHiddenVideo(v) {
+    const t = String(v && v.title || '').toUpperCase();
+    return BS_HIDDEN_TAGS.concat(['リョウキ', 'りょうき', 'ﾘｮｳｷ']).some(function (w) { return t.indexOf(String(w).toUpperCase()) >= 0; });
+  }
+
+  // 題名のハッシュタグ（# のあとの文字。重複なし）。例：「…#SOTA w/ #K #BEFIRST」→ [SOTA, K, BEFIRST]
+  function bsExtractTags(title) {
+    const found = [], seen = {};
+    const re = /[#＃]([\p{L}\p{N}_]+)/gu;
+    let m;
+    while ((m = re.exec(String(title || ''))) !== null) {
+      const key = m[1].toUpperCase();
+      if (seen[key] || BS_HIDDEN_TAGS.indexOf(key) >= 0) continue;
+      seen[key] = true; found.push(m[1]);
+    }
+    return found;
+  }
+
+  // ショートのハッシュタグ集計（隠すタグは数えない）。members＝BE:FIRST のメンバー名。
+  // 返り値 {tags: [{tag, count, videos}], memberTags: [{name, count, videos}]}（多い順）。tag は一番多く使われた書き方
+  function bsShortTagStats(videos, members) {
+    const map = {};
+    videos.forEach(function (v) {
+      if (v.type !== 'shorts') return;
+      bsExtractTags(v.title).forEach(function (tag) {
+        const key = tag.toUpperCase();
+        const e = map[key] || (map[key] = {key: key, count: 0, videos: [], spellings: {}});
+        e.count++; e.videos.push(v); e.spellings[tag] = (e.spellings[tag] || 0) + 1;
+      });
+    });
+    const all = Object.keys(map).map(function (k) {
+      const e = map[k];
+      const tag = Object.keys(e.spellings).sort(function (a, b) { return e.spellings[b] - e.spellings[a] || (a < b ? -1 : 1); })[0];
+      return {tag: tag, key: k, count: e.count, videos: e.videos};
+    }).sort(function (a, b) { return b.count - a.count || (a.tag < b.tag ? -1 : 1); });
+    const memberKeys = (members || []).map(function (n) { return String(n).toUpperCase(); }).filter(function (k) { return BS_HIDDEN_TAGS.indexOf(k) < 0; });
+    const memberTags = (members || []).filter(function (n) { return BS_HIDDEN_TAGS.indexOf(String(n).toUpperCase()) < 0; }).map(function (name) {
+      const e = map[String(name).toUpperCase()];
+      return {name: name, count: e ? e.count : 0, videos: e ? e.videos : []};
+    });
+    return {tags: all, memberTags: memberTags, memberKeys: memberKeys};
+  }
+
+  // ジャンルごとの本数（期間内）。[{genre, count, normal, shorts}] 多い順
+  function bsGenreCounts(videos) {
+    return bsGenreStats(videos);
+  }
+
+  // ひとつの曲の動画の動き。videos＝その曲の動画（通常動画＋Shorts）。
+  //  baseDate＝日数の基準（MV 公開日。MV が無ければ最初の動画の日）。
+  //  firsts＝ジャンルごとの最初の投稿（基準からの日数つき）、shorts＝Short の続いた期間と本数、topGenre＝一番多いジャンル、
+  //  order＝動画が出た順（ジャンルの初出順）、gap＝一番長い空白（gapDays 日以上のとき）
+  function bsSongMotion(videos, gapDays) {
+    const list = videos.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    if (!list.length) return null;
+    const mv = list.find(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス'; });
+    const baseDate = mv ? mv.date : list[0].date;
+    const firstByGenre = {}, countByGenre = {};
+    list.forEach(function (v) {
+      if (!firstByGenre[v.genre]) firstByGenre[v.genre] = v.date;
+      countByGenre[v.genre] = (countByGenre[v.genre] || 0) + 1;
+    });
+    const order = Object.keys(firstByGenre).sort(function (a, b) { return firstByGenre[a] < firstByGenre[b] ? -1 : firstByGenre[a] > firstByGenre[b] ? 1 : 0; });
+    const firsts = order.map(function (g) { return {genre: g, date: firstByGenre[g], days: bsDaysBetween(baseDate, firstByGenre[g]), count: countByGenre[g]}; });
+    const shorts = list.filter(function (v) { return v.type === 'shorts'; });
+    const shortInfo = shorts.length ? {count: shorts.length, from: shorts[0].date, to: shorts[shorts.length - 1].date, days: bsDaysBetween(shorts[0].date, shorts[shorts.length - 1].date)} : null;
+    const topGenre = Object.keys(countByGenre).sort(function (a, b) { return countByGenre[b] - countByGenre[a] || (a < b ? -1 : 1); })[0];
+    let gap = null;
+    for (let i = 1; i < list.length; i++) {
+      const d = bsDaysBetween(list[i - 1].date, list[i].date);
+      if (d >= (gapDays || 30) && (!gap || d > gap.days)) gap = {from: list[i - 1].date, to: list[i].date, days: d};
+    }
+    return {baseDate: baseDate, hasMv: !!mv, firsts: firsts, shorts: shortInfo, topGenre: {genre: topGenre, count: countByGenre[topGenre], share: countByGenre[topGenre] / list.length}, order: order, gap: gap, total: list.length};
+  }
+
+  // 日数の言い方：0＝同日、正＝「3日後」、負＝「2日前」
+  function bsDaysText(n) { return n === 0 ? '同日' : n > 0 ? n + '日後' : (-n) + '日前'; }
+
+  // 期間の言い方：400日 → 1年1か月（おおよそ）。30日未満は日数
+  function bsSpanText(days) {
+    if (days < 30) return days + '日';
+    const months = Math.round(days / 30.4);
+    const y = Math.floor(months / 12), m = months % 12;
+    return (y ? y + '年' : '') + (m ? m + 'か月' : '');
+  }
 </script>

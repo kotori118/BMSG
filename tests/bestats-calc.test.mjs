@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -292,4 +292,41 @@ test('年末・夏：期間の合計（途中は最終日まで）と終了後30
   assert.equal(going.after.state, 'notyet');
   const halfAfter = api.bsSeasonStats(s, {date: '2026-01-01', end: '2026-02-20', kind: 'year_end'});
   assert.deepEqual({...halfAfter.after}, {state: 'ok', delta: 9, rate: 9 / 1111, partial: true, days: 9});
+});
+
+test('ハッシュタグ：取り出し・重複なし・隠すタグは出さない', () => {
+  assert.deepEqual(Array.from(api.bsExtractTags("BE:FIRST 'NOW U KNOW' #SOTA w/ #K #andTEAM #BF_NOWUKNOW #BEFIRST")), ['SOTA', 'K', 'andTEAM', 'BF_NOWUKNOW', 'BEFIRST']);
+  assert.deepEqual(Array.from(api.bsExtractTags('#BEFIRST #befirst ＃LEO #豆原一成 text')), ['BEFIRST', 'LEO', '豆原一成']);
+  assert.deepEqual(Array.from(api.bsExtractTags('x #RYOKI #ryoki #SOTA')), ['SOTA']);
+  assert.deepEqual(Array.from(api.bsExtractTags('')), []);
+});
+
+test('ハッシュタグ：ショートだけ数える。メンバー別は渡したメンバーだけ（隠す名前は渡されても出ない）', () => {
+  const videos = [
+    {type: 'shorts', date: '2025-01-01', title: 'a #SOTA #BEFIRST'}, {type: 'shorts', date: '2025-02-01', title: 'b #sota #BEFIRST'},
+    {type: 'shorts', date: '2026-01-01', title: 'c #LEO'}, {type: 'shorts', date: '2026-01-02', title: 'e #RYOKI #LEO'}, {type: 'normal', date: '2026-02-01', title: 'd #SOTA'},
+  ].filter((v) => !api.bsIsHiddenVideo(v));
+  assert.equal(videos.length, 4);
+  const r = api.bsShortTagStats(videos, ['SOTA', 'SHUNTO', 'LEO', 'RYOKI']);
+  assert.deepEqual(Array.from(r.tags, (t) => [t.tag, t.count]), [['BEFIRST', 2], ['SOTA', 2], ['LEO', 1]]);
+  assert.deepEqual(Array.from(r.memberTags, (m) => [m.name, m.count]), [['SOTA', 2], ['SHUNTO', 0], ['LEO', 1]]);
+  assert.equal(JSON.stringify(r).toUpperCase().includes('RYOKI'), false);
+});
+
+test('曲ごとの動画の動き：MV からの日数・Short の続いた期間・最多ジャンル・出た順・空白', () => {
+  const v = (date, genre, type = 'normal') => ({date, genre, type, title: genre});
+  const videos = [v('2025-01-10', 'MV・パフォーマンス'), v('2025-01-13', 'ダンス'), v('2025-01-16', 'Behind'), v('2025-03-20', 'Behind'),
+    v('2025-01-11', '楽曲関連Short', 'shorts'), v('2026-04-12', '楽曲関連Short', 'shorts')];
+  const m = api.bsSongMotion(videos, 30);
+  assert.equal(m.baseDate, '2025-01-10'); assert.equal(m.hasMv, true);
+  assert.deepEqual(Array.from(m.firsts, (f) => [f.genre, f.days]), [['MV・パフォーマンス', 0], ['楽曲関連Short', 1], ['ダンス', 3], ['Behind', 6]]);
+  assert.deepEqual(Array.from(m.order), ['MV・パフォーマンス', '楽曲関連Short', 'ダンス', 'Behind']);
+  assert.deepEqual({...m.shorts}, {count: 2, from: '2025-01-11', to: '2026-04-12', days: 456});
+  assert.equal(m.topGenre.genre, 'Behind'); assert.equal(m.topGenre.count, 2);
+  assert.deepEqual({...m.gap}, {from: '2025-03-20', to: '2026-04-12', days: 388});
+  const noMv = api.bsSongMotion([v('2025-05-01', 'Vlog')], 30);
+  assert.equal(noMv.hasMv, false); assert.equal(noMv.baseDate, '2025-05-01'); assert.equal(noMv.gap, null);
+  assert.equal(api.bsSongMotion([], 30), null);
+  assert.deepEqual([0, 3, -2].map(api.bsDaysText), ['同日', '3日後', '2日前']);
+  assert.deepEqual([12, 456, 400, 60].map(api.bsSpanText), ['12日', '1年3か月', '1年1か月', '2か月']);
 });
