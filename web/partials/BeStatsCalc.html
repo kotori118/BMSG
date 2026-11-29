@@ -538,6 +538,46 @@
     return {baseDate: baseDate, hasMv: !!mv, firsts: firsts, shorts: shortInfo, topGenre: {genre: topGenre, count: countByGenre[topGenre], share: countByGenre[topGenre] / list.length}, order: order, gap: gap, total: list.length};
   }
 
+  // 曲とのつながりチェック（シートの直し漏れ探し）。dataEnd までの記録だけを見る。
+  //  noSong＝曲が付いていない動画（ジャンルごと、曲なし本数の多い順）、unknownVideo＝BE:FIRST の曲一覧に無い曲IDの動画、
+  //  unknownTv / unknownLive＝曲IDから曲名が分からない披露、tvNoSongs＝披露曲の入っていない出演、liveNoSetlist＝セットリストの無い公演、
+  //  songsNoVideo＝動画が1本も結びついていない曲
+  function bsLinkCheck(data, dataEnd) {
+    const end = dataEnd || '9999-12-31';
+    const songs = (data.songs && data.songs.songs) || [];
+    const known = {}; songs.forEach(function (s) { known[String(s.SongID)] = true; });
+    const programName = {};
+    ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
+    const videos = ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.date <= end; });
+    const byGenre = {};
+    videos.forEach(function (v) {
+      const g = byGenre[v.genre] || (byGenre[v.genre] = {genre: v.genre, total: 0, videos: []});
+      g.total++; if (!v.songId) g.videos.push(v);
+    });
+    const noSong = Object.keys(byGenre).map(function (k) { return byGenre[k]; }).filter(function (g) { return g.videos.length; })
+      .sort(function (a, b) { return b.videos.length - a.videos.length || (a.genre < b.genre ? -1 : 1); });
+    const unknownVideo = videos.filter(function (v) { return v.songId && !known[String(v.songId)]; });
+    const unknownTv = [], tvNoSongs = [];
+    ((data.tv && data.tv.appearances) || []).forEach(function (a) {
+      if (a.date > end) return;
+      const title = programName[a.programId] || a.programId;
+      if (!(a.songs || []).length) tvNoSongs.push({date: a.date, title: title});
+      (a.songs || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownTv.push({date: a.date, title: title, songId: String(sg.songId)}); });
+    });
+    const unknownLive = [], liveNoSetlist = [];
+    ((data.live && data.live.shows) || []).forEach(function (sh) {
+      if (sh.date > end) return;
+      if (!(sh.setlist || []).length) liveNoSetlist.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join(' ')});
+      (sh.setlist || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownLive.push({date: sh.date, title: sh.title, songId: String(sg.songId)}); });
+    });
+    const hasVideo = {}; videos.forEach(function (v) { if (v.songId) hasVideo[String(v.songId)] = true; });
+    const songsNoVideo = songs.filter(function (s) { return !hasVideo[String(s.SongID)] && (!s.ReleaseDate || s.ReleaseDate <= end); });
+    const desc = function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; };
+    [unknownVideo, unknownTv, tvNoSongs, unknownLive, liveNoSetlist].forEach(function (l) { l.sort(desc); });
+    return {videoTotal: videos.length, noSongTotal: noSong.reduce(function (n, g) { return n + g.videos.length; }, 0), noSong: noSong, unknownVideo: unknownVideo,
+      unknownTv: unknownTv, tvNoSongs: tvNoSongs, unknownLive: unknownLive, liveNoSetlist: liveNoSetlist, songsNoVideo: songsNoVideo};
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }

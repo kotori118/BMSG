@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -320,4 +320,31 @@ test('曲ごとの動画の動き：MV からの日数・Short の続いた期�
   assert.equal(api.bsSongMotion([], 30), null);
   assert.deepEqual([0, 3, -2].map(api.bsDaysText), ['同日', '3日後', '2日前']);
   assert.deepEqual([12, 456, 400, 60].map(api.bsSpanText), ['12日', '1年3か月', '1年1か月', '2か月']);
+});
+
+test('楽曲：曲とのつながりチェック', () => {
+  const data = {
+    songs: {songs: [{SongID: '1', Title: 'A', ReleaseDate: '2025-01-01'}, {SongID: '2', Title: 'B', ReleaseDate: '2025-02-01'}, {SongID: '3', Title: 'C', ReleaseDate: '2027-01-01'}]},
+    youtube: {videos: [
+      {videoId: 'a', date: '2025-01-02', genre: 'MV', type: 'normal', songId: '1', title: 'x'},
+      {videoId: 'b', date: '2025-01-03', genre: 'MV', type: 'normal', songId: null, title: 'y'},
+      {videoId: 'c', date: '2025-01-04', genre: 'Vlog', type: 'normal', songId: null, title: 'z'},
+      {videoId: 'd', date: '2025-01-05', genre: 'Vlog', type: 'normal', songId: null, title: 'w'},
+      {videoId: 'e', date: '2025-01-06', genre: 'MV', type: 'shorts', songId: '99', title: 'v'},
+      {videoId: 'f', date: '2026-12-01', genre: 'MV', type: 'normal', songId: null, title: 'future'}]},
+    tv: {programs: [{programId: 'P', name: '番組'}], appearances: [
+      {date: '2025-03-01', programId: 'P', songs: []},
+      {date: '2025-03-02', programId: 'P', songs: [{songId: '1', title: 'A'}, {songId: '77', title: ''}, {songId: '88', title: '他の曲'}]}]},
+    live: {shows: [{date: '2025-04-01', title: 'L', venue: 'V', slot: '', setlist: []}, {date: '2025-04-02', title: 'L', venue: 'V', setlist: [{songId: '55', title: ''}, {songId: '2', title: 'B'}]}]}
+  };
+  const r = JSON.parse(JSON.stringify(api.bsLinkCheck(data, '2026-11-29')));
+  assert.equal(r.videoTotal, 5);
+  assert.equal(r.noSongTotal, 3);
+  assert.deepEqual(r.noSong.map((g) => [g.genre, g.videos.length, g.total]), [['Vlog', 2, 2], ['MV', 1, 3]]);
+  assert.deepEqual(r.unknownVideo.map((v) => v.videoId), ['e']);
+  assert.deepEqual(r.unknownTv.map((x) => x.songId), ['77']);
+  assert.deepEqual(r.tvNoSongs.map((x) => x.date), ['2025-03-01']);
+  assert.deepEqual(r.unknownLive.map((x) => x.songId), ['55']);
+  assert.deepEqual(r.liveNoSetlist.map((x) => x.detail), ['V']);
+  assert.deepEqual(r.songsNoVideo.map((s) => s.SongID), ['2']);
 });

@@ -4,7 +4,7 @@
   const BS_SONG_STEP = 30;
 
   function bsSongsState_() {
-    if (!beStatsState.songsView) beStatsState.songsView = {media: {tv: true, live: true, normal: true, shorts: true}, song: '', open: {}, flow: false, shown: BS_SONG_STEP};
+    if (!beStatsState.songsView) beStatsState.songsView = {media: {tv: true, live: true, normal: true, shorts: true}, song: '', open: {}, flow: false, check: false, shown: BS_SONG_STEP};
     return beStatsState.songsView;
   }
 
@@ -13,6 +13,7 @@
   function closeBeStatsSong() { bsSongsState_().song = ''; renderBeStatsView(); }
   function toggleBeStatsSongOpen(k) { const s = bsSongsState_(); s.open[k] = !s.open[k]; renderBeStatsView(); }
   function toggleBeStatsSongFlow() { const s = bsSongsState_(); s.flow = !s.flow; renderBeStatsView(); }
+  function toggleBeStatsLinkCheck() { const s = bsSongsState_(); s.check = !s.check; renderBeStatsView(); scrollAppToTop('auto'); }
   function showMoreBeStatsSongs() { const s = bsSongsState_(); s.shown += BS_SONG_STEP; renderBeStatsView(); }
 
   function renderBeStatsSongs(panel) {
@@ -22,6 +23,7 @@
     if (song) { panel.innerHTML = renderBeStatsSongDetail_(song, s); return; }
     s.song = '';
     const dataEnd = (beStatsState.manifest || {}).dataEnd || '';
+    if (s.check) { panel.innerHTML = renderBeStatsLinkCheck_(dataEnd); return; }
     const list = bsSongList(songs, bsExposures_(), s.media);
     const total = list.reduce(function (n, x) { return n + x.sum; }, 0);
     const top = list.length ? Math.max(1, list[0].sum) : 1;
@@ -34,7 +36,36 @@
     }).join('');
     panel.innerHTML = '<p class="ui-muted bestats-source">' + songs.length + '曲 ／ 選択媒体の合計 ' + total + '件 ／ 集計データ ' + bsSlashDate(dataEnd) + '</p><div class="bestats-controls">' + chips + '</div>'
       + '<div class="ui-list">' + rows + '</div>'
-      + (list.length > s.shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsSongs()">もっと見る</button>' : '');
+      + (list.length > s.shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsSongs()">もっと見る</button>' : '')
+      + '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" onclick="toggleBeStatsLinkCheck()">曲とのつながりチェック</button></section>';
+  }
+
+  // 曲とのつながりチェック：曲が付いていない記録・曲IDの分からない記録を並べる（シートの直し漏れ探し）
+  function renderBeStatsLinkCheck_(dataEnd) {
+    const r = bsLinkCheck(beStatsState.data, dataEnd);
+    const tile = function (label, n) { return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + n + '</p></article>'; };
+    const lines = function (list, fn) { return list.length ? list.map(function (x) { return '<p class="bestats-acc-line">' + fn(x) + '</p>'; }).join('') : '<p class="ui-muted">ありません</p>'; };
+    const group = function (key, label, list, body, note) {
+      return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + label + '</h2>' + (note ? '<p class="ui-muted bestats-hint">' + note + '</p>' : '')
+        + (list.length ? '<div class="ui-list">' + bsAccordion_('lc-' + key, '<span class="bestats-row-main"><span class="bestats-rank-label">一覧を開く</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', body) + '</div>' : '<p class="ui-muted">ありません</p>') + '</section>';
+    };
+    const top = r.noSong.length ? r.noSong[0].videos.length : 1;
+    const genres = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">曲が付いていない動画（ジャンル別）</h2>'
+      + '<p class="ui-muted bestats-hint">全 ' + r.videoTotal + ' 本のうち ' + r.noSongTotal + ' 本です。バラエティなど、曲が無いのが正しい動画も含みます。行を押すと動画が開きます。</p>'
+      + (r.noSong.length ? '<div class="ui-list">' + r.noSong.map(function (g) {
+        return bsAccordion_('lcg-' + g.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g.genre) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (g.videos.length / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">曲なし ' + g.videos.length + ' ／ 全 ' + g.total + '</span></span><span class="ui-strong bestats-rank-count">' + g.videos.length + '</span>', bsVideoLinks_(g.videos, 100));
+      }).join('') + '</div>' : '<p class="ui-muted">ありません</p>') + '</section>';
+    const idLine = function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + '　<span class="ui-muted">曲ID ' + escapeHtml(x.songId) + '</span>'; };
+    return '<div class="bestats-controls"><button type="button" class="ui-btn ui-btn-compact" onclick="toggleBeStatsLinkCheck()">楽曲一覧へ</button></div>'
+      + '<section class="bestats-section"><h2 class="ui-heading-lg">曲とのつながりチェック</h2><p class="ui-muted">集計データ ' + bsSlashDate(dataEnd) + ' まで。シートを直すと、次の日の更新で反映されます。</p></section>'
+      + '<section class="bestats-section"><div class="bestats-cards">' + tile('曲なしの動画', r.noSongTotal) + tile('曲IDが分からない', r.unknownVideo.length + r.unknownTv.length + r.unknownLive.length) + tile('披露曲なしの出演', r.tvNoSongs.length) + tile('動画が無い曲', r.songsNoVideo.length) + '</div></section>'
+      + genres
+      + group('uv', '動画：BE:FIRST の曲一覧に無い曲ID', r.unknownVideo, bsVideoLinks_(r.unknownVideo, 100), '他のアーティストの曲のこともあります。')
+      + group('ut', 'TV出演：曲名の分からない曲ID', r.unknownTv, lines(r.unknownTv, idLine), 'Universe の楽曲の表（06_Songs）に無い曲IDです。')
+      + group('ul', 'ライブ：曲名の分からない曲ID', r.unknownLive, lines(r.unknownLive, idLine), 'Universe の楽曲の表（06_Songs）に無い曲IDです。')
+      + group('tn', 'TV出演：披露曲が入っていない回', r.tvNoSongs, lines(r.tvNoSongs, function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title); }), 'トークだけの回も含みます。')
+      + group('ln', 'ライブ：セットリストが無い公演', r.liveNoSetlist, lines(r.liveNoSetlist, function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + (x.detail ? '　<span class="ui-muted">' + escapeHtml(x.detail) + '</span>' : ''); }))
+      + group('sv', '動画が1本も結びついていない曲', r.songsNoVideo, lines(r.songsNoVideo, function (x) { return escapeHtml(x.Title) + (x.ReleaseDate ? '　<span class="ui-muted">発売 ' + bsSlashDate(x.ReleaseDate) + '</span>' : ''); }));
   }
 
   function renderBeStatsSongDetail_(song, s) {
