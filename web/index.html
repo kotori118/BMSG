@@ -27,12 +27,14 @@
     --ui-text-sub: rgba(255, 255, 255, .56);
     --ui-active-bg: #f2f2f2;
     --ui-active-text: #111111;
-    /* 媒体の色（BE:STATS のグラフの線・小さな点だけに使う） */
-    --ui-media-youtube: #ff4b4b;
-    --ui-media-spotify: #1ed760;
-    --ui-media-instagram: #e1306c;
-    --ui-media-x: #d9d9d9;
-    --ui-media-tiktok: #25f4ee;
+    /* 指標の色（BE:STATS のグラフの線・小さな点だけに使う。指標ごとに1色） */
+    --ui-metric-spotify-listeners: #1ed760;
+    --ui-metric-spotify-followers: #d4f53c;
+    --ui-metric-youtube-views: #ff4b4b;
+    --ui-metric-youtube-subscribers: #ff9f43;
+    --ui-metric-instagram: #e1306c;
+    --ui-metric-x: #d9d9d9;
+    --ui-metric-tiktok: #25f4ee;
     /* グラフの系列の色（積み上げ・比べる棒）。黒基調に合わせた白・灰・赤・濃い灰 */
     --ui-series-1: #ffffff;
     --ui-series-2: #a6a6a6;
@@ -646,6 +648,8 @@
   .ui-muted { margin: 0; color: var(--ui-text-sub); font-family: var(--ui-font); font-size: var(--ui-fs-body-sm); font-weight: 500; line-height: 1.6; }
   .ui-num { margin: 0; color: var(--ui-text); font-family: var(--ui-font-num); font-size: var(--ui-fs-title); font-weight: 800; letter-spacing: .02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .ui-num.ui-num-xl { font-size: clamp(44px, 13vw, 64px); letter-spacing: -.02em; }
+  /* 数字の右の単位（人・回）：数字より小さく */
+  .ui-num-unit { margin-left: .08em; font-size: .42em; font-weight: 700; letter-spacing: 0; }
   .ui-num-hollow { color: transparent; font-family: var(--ui-font-display); font-size: clamp(40px, 11vw, 56px); font-weight: 900; letter-spacing: -.04em; line-height: 1; -webkit-text-stroke: 1px var(--ui-line-strong); }
   .ui-strong { color: var(--ui-text); font-weight: 700; }
   .ui-link { color: var(--ui-text); text-decoration: underline; text-underline-offset: 4px; }
@@ -1052,6 +1056,7 @@
   .bestats-dl { margin: 14px 0 0; }
   .bestats-flow { margin: 14px 0 0; padding: 4px 0 4px 18px; list-style: none; display: grid; gap: 14px; }
   .bestats-flow li { display: flex; align-items: center; gap: 12px; }
+  .bestats-picked { margin: 10px 0 0; }
 </style>
 
 <!-- ProfileUniverse.html -->
@@ -3556,7 +3561,7 @@
     <header class="ui-divider bestats-header">
       <button class="ui-back" type="button" data-page-back onclick="if(!universeInnerBack())navigateTo('data')" aria-label="戻る"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button>
       <div>
-        <h1 class="ui-title bestats-title">BE:STATS</h1>
+        <h1 class="ui-title bestats-title">活動分析</h1>
       </div>
     </header>
 
@@ -3724,7 +3729,7 @@
         theme: 'v2'
       },
       bestats: {
-        title: 'BE:STATS',
+        title: '活動分析',
         parent: 'data',
         theme: 'v2'
       },
@@ -7251,16 +7256,39 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return (last.value - prev) / prev;
   }
 
-  // 出来事の日 d の後30日：V(d+29日) − V(d−1日)。最終日を超えるときは最終日まで。どちらかの値が無ければ null
+  // 出来事の日 d の後30日：V(d+29日) − V(d−1日)。最終日を超えるときは最終日まで（partial: true、days: 経った日数）。どちらかの値が無ければ null
   function bsAfter30(series, date) {
     if (!series.length) return null;
-    const before = bsValueOn(series, bsAddDays(date, -1));
     const lastDate = series[series.length - 1].date;
+    if (date > lastDate) return null;
+    const before = bsValueOn(series, bsAddDays(date, -1));
     let endDate = bsAddDays(date, 29);
-    if (endDate > lastDate) endDate = lastDate;
+    const partial = endDate > lastDate;
+    if (partial) endDate = lastDate;
     const after = bsValueOn(series, endDate);
     if (before === null || after === null) return null;
-    return {delta: after - before, rate: before > 0 ? (after - before) / before : null};
+    return {delta: after - before, rate: before > 0 ? (after - before) / before : null, partial: partial, days: bsDaysBetween(date, endDate) + 1};
+  }
+
+  // 年末・夏（期間のある出来事）の2つの数字。換算しない。
+  //  total：V(終わりの日。途中なら最終日) − V(始まりの前日)。ongoing＝まだ期間の途中
+  //  after：終了後30日＝V(終わり+30日。途中なら最終日) − V(終わりの日)。state: 'notyet'（まだ終わっていない）/ 'ok' / 'nodata'
+  function bsSeasonStats(series, e) {
+    const out = {total: null, ongoing: false, after: {state: 'notyet'}};
+    if (!series.length) return out;
+    const lastDate = series[series.length - 1].date;
+    if (e.date > lastDate) return out;
+    out.ongoing = e.end > lastDate;
+    const before = bsValueOn(series, bsAddDays(e.date, -1));
+    const endValue = bsValueOn(series, out.ongoing ? lastDate : e.end);
+    if (before !== null && endValue !== null) out.total = {delta: endValue - before, rate: before > 0 ? (endValue - before) / before : null};
+    if (out.ongoing || lastDate === e.end) return out;
+    let to = bsAddDays(e.end, 30);
+    const partial = to > lastDate;
+    if (partial) to = lastDate;
+    const v1 = bsValueOn(series, e.end), v2 = bsValueOn(series, to);
+    out.after = v1 === null || v2 === null ? {state: 'nodata'} : {state: 'ok', delta: v2 - v1, rate: v1 > 0 ? (v2 - v1) / v1 : null, partial: partial, days: bsDaysBetween(e.end, to)};
+    return out;
   }
 
   // 年ごとの平均（その年の日次値の平均。今年は最終日まで）。[{year, avg}]
@@ -7570,7 +7598,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function bsTodayJst() {
     return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   }
-  function bsMediaAccent(media) { return 'var(--ui-media-' + escapeHtml(media || 'x') + ')'; }
 
   function bsSparkline(series, endDate) {
     const from = bsAddDays(endDate, -29);
@@ -7592,7 +7619,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!moves.length) return '';
     return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">注目の動き</h2><div class="ui-list">'
       + moves.map(function (mv) {
-        return '<div class="ui-row ui-row-plain bestats-move" style="--accent:' + bsMediaAccent(mv.metric.media) + '"><span class="bestats-row-main">'
+        return '<div class="ui-row ui-row-plain bestats-move" style="--accent:' + bsMetricAccent(mv.metric.id) + '"><span class="bestats-row-main">'
           + '<strong class="ui-heading">' + escapeHtml(mv.headline) + '</strong>'
           + '<span class="ui-muted"><span class="ui-dot"></span> ' + escapeHtml(mv.metric.name) + '　' + bsSlashDate(mv.date) + '　' + escapeHtml(bsFullNumber(mv.value, mv.metric.unit)) + '</span>'
           + '</span></div>';
@@ -7605,9 +7632,9 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const m = byId[id], series = bsSeries(daily, id);
       const last = series.length ? series[series.length - 1] : null;
       const change = bsDayChange(series);
-      return '<article class="ui-panel bestats-card" style="--accent:' + bsMediaAccent(m.media) + '">'
+      return '<article class="ui-panel bestats-card" style="--accent:' + bsMetricAccent(m.id) + '">'
         + '<span class="ui-label bestats-card-name"><span class="ui-dot"></span> ' + escapeHtml(m.name) + '</span>'
-        + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '</p>'
+        + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '<span class="ui-num-unit">' + escapeHtml(m.unit) + '</span></p>'
         + '<span class="ui-muted">前日比 ' + (change === null ? '—' : escapeHtml(bsFormatPercent(change))) + '</span>'
         + (last ? bsSparkline(series, last.date) : '')
         + '</article>';
@@ -7649,46 +7676,169 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
 <!-- BeStatsMetrics.html -->
 <script>
-  // BE:STATS 指標：1つの指標を選んで推移を見る
+  // BE:STATS 指標：1つの指標を選んで推移を見る（出来事の描き方・一覧の作り方は、つながりでも使う）
   const BS_PERIODS = [['7', '7日'], ['30', '30日'], ['90', '90日'], ['365', '直近1年'], ['all', '全期間']];
+  const BS_EVENT_KINDS = ['release', 'tv', 'year_end', 'summer'];
+  // 指標ごとの線の色（値は UniverseTokens の --ui-metric-*）
+  const BS_METRIC_COLOR_VARS = {
+    spotify_monthly_listeners: '--ui-metric-spotify-listeners', spotify_followers: '--ui-metric-spotify-followers',
+    youtube_total_views: '--ui-metric-youtube-views', youtube_subscribers: '--ui-metric-youtube-subscribers',
+    instagram_followers_official: '--ui-metric-instagram', x_followers_official: '--ui-metric-x', tiktok_followers_official: '--ui-metric-tiktok'
+  };
   let beStatsChart = null;
 
+  function bsMetricColorVar(id) { return BS_METRIC_COLOR_VARS[id] || '--ui-text'; }
+  function bsMetricAccent(id) { return 'var(' + bsMetricColorVar(id) + ')'; }
+
   function bsMetricsState_() {
-    if (!beStatsState.metricsView) beStatsState.metricsView = {id: '', period: '90', year: '', showEvents: true};
+    if (!beStatsState.metricsView) beStatsState.metricsView = {id: '', period: '90', year: '', kinds: {release: false, tv: false, year_end: true, summer: true}};
     return beStatsState.metricsView;
   }
 
   function setBeStatsMetric(id) { bsMetricsState_().id = id; renderBeStatsView(); }
   function setBeStatsPeriod(period) { const s = bsMetricsState_(); s.period = period; s.year = ''; renderBeStatsView(); }
   function setBeStatsYear(year) { const s = bsMetricsState_(); s.year = year; renderBeStatsView(); }
-  function toggleBeStatsEvents() { const s = bsMetricsState_(); s.showEvents = !s.showEvents; renderBeStatsView(); }
+  function toggleBeStatsMetricKind(kind) { const s = bsMetricsState_(); s.kinds[kind] = !s.kinds[kind]; renderBeStatsView(); }
 
   function destroyBeStatsChart() { if (beStatsChart) { try { beStatsChart.destroy(); } catch (e) {} beStatsChart = null; } }
 
   function bsCssVar_(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
-  // 出来事の縦線（点線）と名前を、線の上に直接描く。年末・夏は期間なので薄い帯にする
+  // ---- 出来事（指標・つながりで共通） ----
+  function bsEventKey(e) { return e.date + '|' + e.kind + '|' + e.name; }
+
+  // 一覧の行を押す：その出来事だけをグラフに出す（もう一度押すと戻る）。グラフまで上に戻る
+  function selectBeStatsEvent(scope, index) {
+    const list = (beStatsState.eventLists || {})[scope] || [];
+    const e = list[index];
+    if (!e) return;
+    const key = bsEventKey(e);
+    beStatsState.selectedEvents = beStatsState.selectedEvents || {};
+    beStatsState.selectedEvents[scope] = beStatsState.selectedEvents[scope] === key ? '' : key;
+    beStatsState.scrollToChart = !!beStatsState.selectedEvents[scope];
+    renderBeStatsView();
+  }
+
+  function bsSelectedEvent_(scope, events) {
+    const key = ((beStatsState.selectedEvents || {})[scope]) || '';
+    return key ? events.find(function (e) { return bsEventKey(e) === key; }) || null : null;
+  }
+
+  function bsSignedText_(r) { return bsFormatSigned(r.delta) + (r.rate === null ? '' : '（' + bsFormatPercent(r.rate) + '）'); }
+
+  // 出来事の数字。年末・夏は「期間の合計」と「終了後30日」、ほかは「後30日」（30日たっていなければ「途中 ○日」）
+  function bsEventNumbersHtml_(e, series) {
+    if (e.end) {
+      const st = bsSeasonStats(series, e);
+      const after = st.after.state === 'ok' ? (st.after.partial ? '（途中 ' + st.after.days + '日）' : '') + ' ' + bsSignedText_(st.after) : ' —';
+      return '<span class="ui-muted">期間の合計 ' + (st.total ? escapeHtml(bsSignedText_(st.total)) : '—') + '</span>'
+        + '<span class="ui-muted">終了後30日' + escapeHtml(after) + '</span>';
+    }
+    const a = bsAfter30(series, e.date);
+    return '<span class="ui-muted">後30日' + (a && a.partial ? '（途中 ' + a.days + '日）' : '') + ' ' + (a ? escapeHtml(bsSignedText_(a)) : '—') + '</span>';
+  }
+
+  function bsEventTitle_(e, series) {
+    const ongoing = e.end && series.length && e.date <= series[series.length - 1].date && e.end > series[series.length - 1].date;
+    return e.name + (ongoing ? '（途中）' : '');
+  }
+
+  // 出来事の一覧（新しい順）。行を押すとグラフにその出来事だけを出す
+  function bsEventListHtml_(scope, events, series) {
+    beStatsState.eventLists = beStatsState.eventLists || {};
+    beStatsState.eventLists[scope] = events;
+    if (!events.length) return '<div class="ui-empty">この期間に出来事はありません</div>';
+    const selected = ((beStatsState.selectedEvents || {})[scope]) || '';
+    return '<div class="ui-list">' + events.map(function (e, i) {
+      return '<button type="button" class="ui-row ui-row-plain bestats-event" aria-pressed="' + (bsEventKey(e) === selected ? 'true' : 'false') + '" onclick="selectBeStatsEvent(\'' + scope + '\',' + i + ')"><span class="bestats-row-main">'
+        + '<span><span class="ui-muted">' + bsSlashDate(e.date) + '</span> <span class="ui-badge">' + escapeHtml(BS_EVENT_KIND_LABELS[e.kind] || e.kind) + '</span> <strong class="ui-strong">' + escapeHtml(bsEventTitle_(e, series)) + '</strong></span>'
+        + bsEventNumbersHtml_(e, series) + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function bsKindChipsHtml_(kinds, onclickName) {
+    return '<div class="bestats-tags" role="group" aria-label="出来事の種類">' + BS_EVENT_KINDS.map(function (k) {
+      return '<button type="button" class="ui-chip" aria-pressed="' + (kinds[k] ? 'true' : 'false') + '" onclick="' + onclickName + '(\'' + k + '\')">' + BS_EVENT_KIND_LABELS[k] + '</button>';
+    }).join('') + '</div>';
+  }
+
+  // グラフに渡す出来事。選んだ出来事があればそれだけ（後30日・終了後30日の帯つき）、なければ種類のチップで絞ったもの
+  function bsChartEvents_(scope, events, kinds, lastLabel) {
+    const picked = bsSelectedEvent_(scope, events);
+    const asc = function (list) { return list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); };
+    if (!picked) return {events: asc(events.filter(function (e) { return kinds[e.kind]; })), windows: [], markers: []};
+    const windows = [];
+    if (picked.end) {
+      if (picked.end < lastLabel) { const to = bsAddDays(picked.end, 30); windows.push({from: picked.end, to: to < lastLabel ? to : lastLabel, label: '終了後30日'}); }
+    } else {
+      const to = bsAddDays(picked.date, 29);
+      windows.push({from: picked.date, to: to < lastLabel ? to : lastLabel, label: '後30日'});
+    }
+    return {events: [picked], windows: windows, markers: picked.end ? [] : [picked.date], name: true};
+  }
+
+  function bsScrollToChart_(canvasId) {
+    if (!beStatsState.scrollToChart) return;
+    beStatsState.scrollToChart = false;
+    const canvas = document.getElementById(canvasId);
+    const box = canvas && canvas.closest('.bestats-chart');
+    if (box) box.scrollIntoView({behavior: 'smooth', block: 'center'});
+  }
+
+  // データの無い日は、前後の点を点線でつなぐ（見た目だけ。計算には使わない）
+  const bsGapSegment = {borderDash: function (ctx) { return ctx.p0.skip || ctx.p1.skip || ctx.p1DataIndex - ctx.p0DataIndex > 1 ? [4, 4] : undefined; }};
+
+  // グラフをなぞったとき、データの無い日にも「データなし」と出すための、見えない補助の線
+  // （値は、その日に値のある線の値。無ければ前後の値。目盛りが変わらないように）
+  function bsTooltipHelper(datasets) {
+    const n = datasets.length ? datasets[0].data.length : 0;
+    const values = [];
+    for (let i = 0; i < n; i++) {
+      const hit = datasets.map(function (ds) { return ds.data[i]; }).find(function (v) { return typeof v === 'number'; });
+      values.push(hit === undefined ? null : hit);
+    }
+    let prev = null;
+    for (let i = 0; i < n; i++) { if (values[i] === null) values[i] = prev; else prev = values[i]; }
+    let next = null;
+    for (let i = n - 1; i >= 0; i--) { if (values[i] === null) values[i] = next; else next = values[i]; }
+    return {label: '', data: values, bsHelper: true, borderColor: 'transparent', backgroundColor: 'transparent', pointRadius: 0, pointHoverRadius: 0, showLine: false};
+  }
+
+  // 補助の線は、その日に値の無い線があるときだけ「データなし」として出す
+  function bsMissingNames_(chart, index) {
+    return chart.data.datasets.filter(function (ds) { return !ds.bsHelper && (ds.data[index] === null || ds.data[index] === undefined); }).map(function (ds) { return ds.label; });
+  }
+
+  // 出来事の縦線（点線）と名前を、線の上に直接描く。年末・夏は期間なので薄い帯。名前が重なるときは線だけ
   const bsEventsPlugin = {
     id: 'bsEvents',
     afterDatasetsDraw: function (chart, args, opts) {
-      const events = (opts && opts.events) || [];
-      if (!events.length) return;
+      const events = (opts && opts.events) || [], windows = (opts && opts.windows) || [], markers = (opts && opts.markers) || [];
+      if (!events.length && !windows.length) return;
       const ctx = chart.ctx, area = chart.chartArea, x = chart.scales.x;
       const labels = chart.data.labels;
+      const lastLabel = labels[labels.length - 1];
       const indexOf = function (date) {
         let i = 0;
         while (i < labels.length && labels[i] < date) i++;
         return Math.min(i, labels.length - 1);
       };
-      const text = bsCssVar_('--ui-text'), line = bsCssVar_('--ui-line-strong'), band = bsCssVar_('--ui-line');
+      const text = bsCssVar_('--ui-text'), sub = bsCssVar_('--ui-text-sub'), line = bsCssVar_('--ui-line-strong'), band = bsCssVar_('--ui-line');
       ctx.save();
       ctx.font = '11px sans-serif';
       ctx.textBaseline = 'top';
-      let lastRight = -1e9, row = 0;
+      windows.forEach(function (w) {
+        const x1 = x.getPixelForValue(indexOf(w.from)), x2 = x.getPixelForValue(indexOf(w.to));
+        ctx.fillStyle = band; ctx.fillRect(x1, area.top, Math.max(x2 - x1, 1), area.bottom - area.top);
+        const lw = ctx.measureText(w.label).width;
+        ctx.fillStyle = sub; ctx.fillText(w.label, Math.max(area.left + 3, Math.min(x1 + 3, area.right - lw - 3)), area.bottom - 14);
+      });
+      let lastRight = -1e9;
       events.forEach(function (e) {
         if (e.end) {
-          const x1 = x.getPixelForValue(indexOf(e.date)), x2 = x.getPixelForValue(indexOf(e.end <= labels[labels.length - 1] ? e.end : labels[labels.length - 1]));
+          const x1 = x.getPixelForValue(indexOf(e.date)), x2 = x.getPixelForValue(indexOf(e.end <= lastLabel ? e.end : lastLabel));
           ctx.fillStyle = band; ctx.fillRect(x1, area.top, Math.max(x2 - x1, 1), area.bottom - area.top);
+          if (opts.name) { const w = ctx.measureText(e.name).width; ctx.fillStyle = text; ctx.fillText(e.name, Math.max(area.left + 3, Math.min(x1 + 3, area.right - w - 3)), area.top + 2); }
           return;
         }
         const px = x.getPixelForValue(indexOf(e.date));
@@ -7697,10 +7847,16 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         ctx.setLineDash([]);
         const w = ctx.measureText(e.name).width;
         const left = px + 3 + w > area.right ? px - 3 - w : px + 3;
-        if (left > lastRight + 4) {
-          ctx.fillStyle = text; ctx.fillText(e.name, left, area.top + 2 + (row % 2) * 13);
-          lastRight = left + w; row++;
-        }
+        if (left > lastRight + 4) { ctx.fillStyle = text; ctx.fillText(e.name, left, area.top + 2); lastRight = left + w; }
+      });
+      markers.forEach(function (date) {
+        const idx = indexOf(date);
+        chart.data.datasets.forEach(function (ds, di) {
+          const pt = chart.getDatasetMeta(di).data[idx];
+          if (!pt || ds.data[idx] === null || ds.data[idx] === undefined) return;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = ds.borderColor; ctx.fill();
+        });
       });
       ctx.restore();
     }
@@ -7729,12 +7885,14 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       + years.map(function (y) { return '<option value="' + y + '"' + (String(s.year) === y ? ' selected' : '') + '>' + y + '年</option>'; }).join('') + '</select>';
 
     const head = '<div class="bestats-controls">' + metricSelect + periodTabs + yearSelect + '</div>'
-      + '<section class="bestats-section"><p class="ui-num ui-num-xl bestats-big">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '</p>'
-      + '<p class="ui-muted">' + escapeHtml(metric.unit) + '　直近30日で ' + (l30 ? escapeHtml(bsFormatSigned(l30.delta)) + (l30.rate === null ? '' : '（' + escapeHtml(bsFormatPercent(l30.rate)) + '）') : '—') + '</p></section>';
+      + '<section class="bestats-section"><p class="ui-num ui-num-xl bestats-big">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '<span class="ui-num-unit">' + escapeHtml(metric.unit) + '</span></p>'
+      + '<p class="ui-muted">直近30日で ' + (l30 ? escapeHtml(bsSignedText_(l30)) : '—') + '</p></section>';
 
-    const chart = '<section class="bestats-section"><div class="bestats-chart-head"><h2 class="ui-label bestats-section-title">推移</h2>'
-      + '<button type="button" class="ui-chip" aria-pressed="' + (s.showEvents ? 'true' : 'false') + '" onclick="toggleBeStatsEvents()">出来事を表示</button></div>'
-      + '<div class="ui-panel bestats-chart"><canvas id="beStatsMetricChart" aria-label="' + escapeHtml(metric.name) + 'の推移"></canvas></div></section>';
+    const picked = bsSelectedEvent_('metrics', events);
+    const chart = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">推移</h2>'
+      + bsKindChipsHtml_(s.kinds, 'toggleBeStatsMetricKind')
+      + (picked ? '<p class="ui-muted bestats-picked">選んだ出来事だけを表示中：' + escapeHtml(picked.name) + '（もう一度押すと戻ります）</p>' : '')
+      + '<div class="ui-panel bestats-chart bestats-chart-top"><canvas id="beStatsMetricChart" aria-label="' + escapeHtml(metric.name) + 'の推移"></canvas></div></section>';
 
     let yearly = '';
     if (s.period === 'all' && !s.year) {
@@ -7745,37 +7903,36 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         }).join('') + '</div></section>';
     }
 
-    const eventList = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事</h2>'
-      + (events.length ? '<div class="ui-list">' + events.map(function (e) {
-        const a = bsAfter30(series, e.date);
-        return '<div class="ui-row ui-row-plain bestats-event"><span class="bestats-row-main"><span><span class="ui-muted">' + bsSlashDate(e.date) + '</span> <span class="ui-badge">' + escapeHtml(BS_EVENT_KIND_LABELS[e.kind] || e.kind) + '</span> <strong class="ui-strong">' + escapeHtml(e.name) + '</strong></span>'
-          + '<span class="ui-muted">後30日 ' + (a ? escapeHtml(bsFormatSigned(a.delta)) + (a.rate === null ? '' : '（' + escapeHtml(bsFormatPercent(a.rate)) + '）') : '—') + '</span></span></div>';
-      }).join('') + '</div>' : '<div class="ui-empty">この期間に出来事はありません</div>')
-      + '</section>';
+    const eventList = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事</h2>' + bsEventListHtml_('metrics', events, series) + '</section>';
 
     panel.innerHTML = head + chart + yearly + eventList;
-    drawBeStatsMetricChart_(rows, metric, s.showEvents ? events : []);
+    drawBeStatsMetricChart_(rows, metric, bsChartEvents_('metrics', events, s.kinds, rows.length ? rows[rows.length - 1].date : dataEnd));
+    bsScrollToChart_('beStatsMetricChart');
   }
 
-  function drawBeStatsMetricChart_(rows, metric, events) {
+  function drawBeStatsMetricChart_(rows, metric, chartEvents) {
     destroyBeStatsChart();
     const canvas = document.getElementById('beStatsMetricChart');
     if (!canvas || typeof Chart === 'undefined') return;
-    const color = bsCssVar_('--ui-media-' + metric.media) || bsCssVar_('--ui-text');
+    const color = bsCssVar_(bsMetricColorVar(metric.id)) || bsCssVar_('--ui-text');
     const sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
     beStatsChart = new Chart(canvas, {
       type: 'line',
       data: {
         labels: rows.map(function (r) { return r.date; }),
-        datasets: [{data: rows.map(function (r) { return typeof r[metric.id] === 'number' ? r[metric.id] : null; }), borderColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.15, spanGaps: false}]
+        datasets: (function () {
+          const main = {label: metric.name, data: rows.map(function (r) { return typeof r[metric.id] === 'number' ? r[metric.id] : null; }), borderColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 3, tension: 0.15, spanGaps: true, segment: bsGapSegment};
+          return [main, bsTooltipHelper([main])];
+        })()
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: {mode: 'index', intersect: false},
         plugins: {
           legend: {display: false},
-          tooltip: {callbacks: {label: function (c) { return c.parsed.y === null ? '' : bsFullNumber(c.parsed.y, metric.unit); }}},
-          bsEvents: {events: events.slice().sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; })}
+          tooltip: {filter: function (item) { return !item.dataset.bsHelper || bsMissingNames_(item.chart, item.dataIndex).length > 0; },
+            callbacks: {label: function (c) { return c.dataset.bsHelper ? 'データなし' : bsFullNumber(c.parsed.y, metric.unit); }}},
+          bsEvents: chartEvents
         },
         scales: {
           x: {grid: {display: false}, ticks: {color: sub, maxTicksLimit: 5, maxRotation: 0, callback: function (v) { return String(this.getLabelForValue(v)).slice(0, 7).replace('-', '/'); }}},
@@ -7826,6 +7983,23 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + escapeHtml(r.label) + '</span><span class="ui-strong bestats-rank-count">' + r.count + '</span>'
         + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (r.count / top * 100).toFixed(1) + '%"></span></span></div>';
     }).join('') + '</div>';
+  }
+
+  // 押すと開くランキング。rows: [{key, label, count, lines: [文字列…]}]
+  function bsRankAcc_(rows, prefix) {
+    if (!rows.length) return '<div class="ui-empty">この期間の記録はありません</div>';
+    const top = rows[0].count || 1;
+    return '<div class="ui-list">' + rows.map(function (r) {
+      return bsAccordion_(prefix + r.key, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(r.label) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (r.count / top * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + r.count + '</span>',
+        r.lines.map(function (t) { return '<p class="bestats-acc-line">' + t + '</p>'; }).join(''));
+    }).join('') + '</div>';
+  }
+
+  // 曲名（分からない曲は空。番組別の詳細では出さない）
+  function bsKnownSongTitle_(song) {
+    if (song.title) return song.title;
+    const t = bsSongTitleOf_(song.songId);
+    return t === String(song.songId) ? '' : t;
   }
 
   function bsAccordion_(key, headHtml, bodyHtml) {
@@ -7896,7 +8070,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const canvas = document.getElementById('beStatsBarChart');
     if (!canvas || typeof Chart === 'undefined') return;
     const text = bsCssVar_('--ui-text'), sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
-    const colors = c.colors ? c.colors.map(bsCssVar_) : (c.keys.length > 1 ? [bsCssVar_('--ui-media-youtube'), sub] : [text]);
+    const colors = c.colors ? c.colors.map(bsCssVar_) : (c.keys.length > 1 ? [bsCssVar_('--ui-series-3'), sub] : [text]);
     beStatsChart = new Chart(canvas, {
       type: 'bar',
       data: {labels: c.labels, datasets: c.keys.map(function (k, i) { return {label: c.keyLabels[k] || '', data: c.counts[k], backgroundColor: colors[i % colors.length], borderWidth: 0}; })},
@@ -7922,13 +8096,20 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const rows = bsCountBy(inRange, function (a) { return a.programId; });
       if (!rows.length) return '<div class="ui-empty">この期間の記録はありません</div>';
       return '<div class="ui-list">' + rows.map(function (r) {
-        const dates = inRange.filter(function (a) { return a.programId === r.key; }).map(function (a) { return a.date; }).sort().reverse();
+        const apps = inRange.filter(function (a) { return a.programId === r.key; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
         return bsAccordion_('tv-' + r.key, '<span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(programName[r.key] || r.key) + '</strong></span><span class="ui-strong bestats-rank-count">' + r.count + '</span>',
-          dates.map(function (x) { return '<p class="ui-muted bestats-acc-line">' + bsSlashDate(x) + '</p>'; }).join(''));
+          apps.map(function (a) {
+            const titles = (a.songs || []).slice().sort(function (x, y) { return x.order - y.order; }).map(bsKnownSongTitle_).filter(Boolean);
+            return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(a.date) + '</span>' + (titles.length ? '　' + escapeHtml(titles.join('、')) : '') + '</p>';
+          }).join(''));
       }).join('') + '</div>';
     }
     if (tag === 'songs') {
-      return bsRank_(bsTvSongRanking(d.appearances, range.from, range.to, bsSongTitleOf_).map(function (r) { return {label: r.title, count: r.count}; }));
+      return bsRankAcc_(bsTvSongRanking(d.appearances, range.from, range.to, bsSongTitleOf_).map(function (r) {
+        const apps = inRange.filter(function (a) { return (a.songs || []).some(function (sg) { return String(sg.songId) === r.songId; }); })
+          .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+        return {key: r.songId, label: r.title, count: r.count, lines: apps.map(function (a) { return '<span class="ui-muted">' + bsSlashDate(a.date) + '</span>　' + escapeHtml(programName[a.programId] || a.programId); })};
+      }), 'tvsong-');
     }
     // 出演履歴：夏特番と年末特番の表（期間には影響されない）
     const years = Array.from(new Set(d.matrix.reduce(function (acc, m) { return acc.concat(Object.keys(m.years)); }, []))).sort();
@@ -7955,7 +8136,11 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return list.length ? '<div class="ui-list">' + list.map(function (x) { return '<div class="ui-row ui-row-plain bestats-act">' + showLine(x) + '</div>'; }).join('') + '</div>' : '<div class="ui-empty">この期間の記録はありません</div>';
     }
     if (tag === 'region') return bsRank_(bsCountBy(inRange, function (x) { return x.region; }).map(function (r) { return {label: r.key, count: r.count}; }));
-    if (tag === 'songs') return bsRank_(bsLiveSongRanking(d.shows, range.from, range.to).map(function (r) { return {label: r.title, count: r.count}; }));
+    if (tag === 'songs') return bsRankAcc_(bsLiveSongRanking(d.shows, range.from, range.to).map(function (r) {
+      const shows = inRange.filter(function (x) { return (x.setlist || []).some(function (sg) { return String(sg.songId) === r.songId && sg.counted; }); })
+        .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+      return {key: r.songId, label: r.title, count: r.count, lines: shows.map(function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + (x.venue ? '　' + escapeHtml(x.venue) : ''); })};
+    }), 'livesong-');
     if (tag === 'tour') {
       if (!d.tours.length) return '<div class="ui-empty">ツアーの記録はありません</div>';
       const tours = d.tours.slice().sort(function (a, b) { return a.start < b.start ? 1 : -1; });
@@ -8024,7 +8209,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   // BE:STATS つながり：推移 / 発売後 / 活動 / 長期 / 選曲
   const BS_LINK_TAGS = [['trend', '推移'], ['after', '発売後'], ['activity', '活動'], ['long', '長期'], ['select', '選曲']];
   const BS_LINK_DEFAULT_METRICS = ['youtube_subscribers', 'spotify_followers', 'instagram_followers_official', 'x_followers_official', 'tiktok_followers_official'];
-  const BS_EVENT_KINDS = ['release', 'tv', 'year_end', 'summer'];
   const BS_LINK_STEP = 20;
   const BS_EXPOSURE_LABELS = {tv: 'TV', live: 'ライブ', normal: '動画', shorts: 'Shorts'};
 
@@ -8071,7 +8255,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     else body = renderBeStatsLinkSelect_(s);
     panel.innerHTML = '<div class="bestats-controls">' + chips + '</div>' + body;
     const c = beStatsState.pendingLinkChart;
-    if (c) { beStatsState.pendingLinkChart = null; if (c.kind === 'trend') drawBeStatsTrendChart_(c); else { drawBeStatsBarChart_(c); } }
+    if (c) { beStatsState.pendingLinkChart = null; if (c.kind === 'trend') { drawBeStatsTrendChart_(c); bsScrollToChart_('beStatsTrendChart'); } else { drawBeStatsBarChart_(c); } }
   }
 
   // ---- 推移 ----
@@ -8086,7 +8270,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const rows = daily.filter(function (r) { return r.date >= range.from && r.date <= range.to; });
 
     const selectedChips = '<div class="bestats-tags">' + s.metrics.map(function (id) {
-      return '<button type="button" class="ui-chip ui-chip-accent" style="--accent:' + bsMediaAccent(byId[id].media) + '" aria-label="' + escapeHtml(byId[id].name) + 'を外す" onclick="removeBeStatsLinkMetric(\'' + id + '\')">' + escapeHtml(byId[id].name) + ' ×</button>';
+      return '<button type="button" class="ui-chip ui-chip-accent" style="--accent:' + bsMetricAccent(id) + '" aria-label="' + escapeHtml(byId[id].name) + 'を外す" onclick="removeBeStatsLinkMetric(\'' + id + '\')">' + escapeHtml(byId[id].name) + ' ×</button>';
     }).join('') + '</div>';
     const rest = metrics.filter(function (m) { return s.metrics.indexOf(m.id) < 0; });
     const addSelect = rest.length ? '<select class="ui-input" aria-label="指標を追加する" onchange="addBeStatsLinkMetric(this.value)"><option value="">指標を追加する</option>'
@@ -8096,33 +8280,25 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }).join('') + '</div>';
     const yearSelect = '<select class="ui-input" aria-label="年" onchange="setBeStatsLinkYear(this.value)"><option value="">年を選ぶ（指定なし）</option>'
       + years.map(function (y) { return '<option value="' + y + '"' + (String(s.year) === y ? ' selected' : '') + '>' + y + '年</option>'; }).join('') + '</select>';
-    const kindChips = '<div class="bestats-tags" role="group" aria-label="出来事の種類">' + BS_EVENT_KINDS.map(function (k) {
-      return '<button type="button" class="ui-chip" aria-pressed="' + (s.kinds[k] ? 'true' : 'false') + '" onclick="toggleBeStatsLinkKind(\'' + k + '\')">' + BS_EVENT_KIND_LABELS[k] + '</button>';
-    }).join('') + '</div>';
+    const kindChips = bsKindChipsHtml_(s.kinds, 'toggleBeStatsLinkKind');
 
-    const events = bsEventsInRange(d.events.events, range.from, range.to).filter(function (e) { return s.kinds[e.kind]; });
-    // 指標ごとに「期間の最初の日 = 100」にそろえた線。同じ媒体の2本目からは点線
-    const seenMedia = {};
-    const datasets = s.metrics.map(function (id) {
-      const m = byId[id], n = seenMedia[m.media] = (seenMedia[m.media] || 0) + 1;
-      return {label: m.name, media: m.media, dash: n > 1, data: bsNormalizeRows(rows, id)};
-    });
+    // 一覧は全部の種類を出す。グラフは種類のチップで絞る（一覧の行を押したら、その出来事だけ）
+    const events = bsEventsInRange(d.events.events, range.from, range.to);
+    // 指標ごとに「期間の最初の日 = 100」にそろえた線。色は指標ごと（実線。点線はデータの無い日だけ）
+    const datasets = s.metrics.map(function (id) { return {label: byId[id].name, id: id, data: bsNormalizeRows(rows, id)}; });
     beStatsState.pendingLinkChart = {kind: 'trend', labels: rows.map(function (r) { return r.date; }), datasets: datasets,
-      events: events.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })};
+      chartEvents: bsChartEvents_('links', events, s.kinds, rows.length ? rows[rows.length - 1].date : dataEnd)};
 
     if (s.metrics.indexOf(s.focus) < 0) s.focus = s.metrics[0] || '';
     const focusSelect = s.metrics.length ? '<select class="ui-input" aria-label="数字を見る指標" onchange="setBeStatsLinkFocus(this.value)">'
       + s.metrics.map(function (id) { return '<option value="' + escapeHtml(id) + '"' + (id === s.focus ? ' selected' : '') + '>' + escapeHtml(byId[id].name) + '</option>'; }).join('') + '</select>' : '';
     const series = s.focus ? bsSeries(daily, s.focus) : [];
-    const list = events.length ? '<div class="ui-list">' + events.map(function (e) {
-      const r = e.end ? bsDeltaBetween(series, e.date, e.end) : bsAfter30(series, e.date);
-      const text = (e.end ? '期間の合計 ' : '後30日 ') + (r ? bsFormatSigned(r.delta) + (r.rate === null ? '' : '（' + bsFormatPercent(r.rate) + '）') : '—');
-      return '<div class="ui-row ui-row-plain bestats-event"><span class="bestats-row-main"><span><span class="ui-muted">' + bsSlashDate(e.date) + '</span> <span class="ui-badge">' + escapeHtml(BS_EVENT_KIND_LABELS[e.kind] || e.kind) + '</span> <strong class="ui-strong">' + escapeHtml(e.name) + '</strong></span><span class="ui-muted">' + escapeHtml(text) + '</span></span></div>';
-    }).join('') + '</div>' : '<div class="ui-empty">この期間に出来事はありません</div>';
+    const picked = bsSelectedEvent_('links', events);
+    const list = bsEventListHtml_('links', events, series);
 
     return '<div class="bestats-controls">' + periodTabs + yearSelect + '</div>'
       + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">指標（期間の最初の日 = 100）</h2>' + (s.metrics.length ? selectedChips : '<div class="ui-empty">指標を選んでください</div>') + (addSelect ? '<div class="bestats-add">' + addSelect + '</div>' : '') + '</section>'
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事の種類</h2>' + kindChips + '<div class="ui-panel bestats-chart bestats-chart-top"><canvas id="beStatsTrendChart" aria-label="指標の推移"></canvas></div></section>'
+      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事の種類</h2>' + kindChips + (picked ? '<p class="ui-muted bestats-picked">選んだ出来事だけを表示中：' + escapeHtml(picked.name) + '（もう一度押すと戻ります）</p>' : '') + '<div class="ui-panel bestats-chart bestats-chart-top"><canvas id="beStatsTrendChart" aria-label="指標の推移"></canvas></div></section>'
       + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事（新しい順）</h2>' + (focusSelect ? '<div class="bestats-add">' + focusSelect + '</div>' : '') + list + '</section>';
   }
 
@@ -8133,13 +8309,13 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
     beStatsChart = new Chart(canvas, {
       type: 'line',
-      data: {labels: c.labels, datasets: c.datasets.map(function (ds) {
-        return {label: ds.label, data: ds.data, borderColor: bsCssVar_('--ui-media-' + ds.media), borderWidth: 2, borderDash: ds.dash ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 3, tension: 0.15, spanGaps: false};
-      })},
+      data: {labels: c.labels, datasets: (function () { const list = c.datasets.map(function (ds) {
+        return {label: ds.label, data: ds.data, borderColor: bsCssVar_(bsMetricColorVar(ds.id)), borderWidth: 2, spanGaps: true, segment: bsGapSegment, pointRadius: 0, pointHoverRadius: 3, tension: 0.15};
+      }); return list.concat([bsTooltipHelper(list)]); })()},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: {mode: 'index', intersect: false},
-        plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (x) { return x.parsed.y === null ? '' : x.dataset.label + ' ' + x.parsed.y.toFixed(1); }}}, bsEvents: {events: c.events}},
+        plugins: {legend: {display: false}, tooltip: {filter: function (item) { return !item.dataset.bsHelper || bsMissingNames_(item.chart, item.dataIndex).length > 0; }, callbacks: {label: function (x) { return x.dataset.bsHelper ? 'データなし：' + bsMissingNames_(x.chart, x.dataIndex).join('・') : x.dataset.label + ' ' + x.parsed.y.toFixed(1); }}}, bsEvents: c.chartEvents},
         scales: {
           x: {grid: {display: false}, ticks: {color: sub, maxTicksLimit: 5, maxRotation: 0, callback: function (v) { return String(this.getLabelForValue(v)).slice(0, 7).replace('-', '/'); }}},
           y: {grid: {color: grid}, ticks: {color: sub, maxTicksLimit: 5, callback: function (v) { return Math.round(v); }}}
@@ -8306,7 +8482,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   function renderBeStats() {
     const t = document.getElementById('beStatsPageTemplate');
-    return t ? t.innerHTML : '<section class="view"><h1>BE:STATS</h1></section>';
+    return t ? t.innerHTML : '<section class="view"><h1>活動分析</h1></section>';
   }
 
   function beStatsBaseUrl_() {

@@ -142,16 +142,39 @@
     return (last.value - prev) / prev;
   }
 
-  // 出来事の日 d の後30日：V(d+29日) − V(d−1日)。最終日を超えるときは最終日まで。どちらかの値が無ければ null
+  // 出来事の日 d の後30日：V(d+29日) − V(d−1日)。最終日を超えるときは最終日まで（partial: true、days: 経った日数）。どちらかの値が無ければ null
   function bsAfter30(series, date) {
     if (!series.length) return null;
-    const before = bsValueOn(series, bsAddDays(date, -1));
     const lastDate = series[series.length - 1].date;
+    if (date > lastDate) return null;
+    const before = bsValueOn(series, bsAddDays(date, -1));
     let endDate = bsAddDays(date, 29);
-    if (endDate > lastDate) endDate = lastDate;
+    const partial = endDate > lastDate;
+    if (partial) endDate = lastDate;
     const after = bsValueOn(series, endDate);
     if (before === null || after === null) return null;
-    return {delta: after - before, rate: before > 0 ? (after - before) / before : null};
+    return {delta: after - before, rate: before > 0 ? (after - before) / before : null, partial: partial, days: bsDaysBetween(date, endDate) + 1};
+  }
+
+  // 年末・夏（期間のある出来事）の2つの数字。換算しない。
+  //  total：V(終わりの日。途中なら最終日) − V(始まりの前日)。ongoing＝まだ期間の途中
+  //  after：終了後30日＝V(終わり+30日。途中なら最終日) − V(終わりの日)。state: 'notyet'（まだ終わっていない）/ 'ok' / 'nodata'
+  function bsSeasonStats(series, e) {
+    const out = {total: null, ongoing: false, after: {state: 'notyet'}};
+    if (!series.length) return out;
+    const lastDate = series[series.length - 1].date;
+    if (e.date > lastDate) return out;
+    out.ongoing = e.end > lastDate;
+    const before = bsValueOn(series, bsAddDays(e.date, -1));
+    const endValue = bsValueOn(series, out.ongoing ? lastDate : e.end);
+    if (before !== null && endValue !== null) out.total = {delta: endValue - before, rate: before > 0 ? (endValue - before) / before : null};
+    if (out.ongoing || lastDate === e.end) return out;
+    let to = bsAddDays(e.end, 30);
+    const partial = to > lastDate;
+    if (partial) to = lastDate;
+    const v1 = bsValueOn(series, e.end), v2 = bsValueOn(series, to);
+    out.after = v1 === null || v2 === null ? {state: 'nodata'} : {state: 'ok', delta: v2 - v1, rate: v1 > 0 ? (v2 - v1) / v1 : null, partial: partial, days: bsDaysBetween(e.end, to)};
+    return out;
   }
 
   // 年ごとの平均（その年の日次値の平均。今年は最終日まで）。[{year, avg}]

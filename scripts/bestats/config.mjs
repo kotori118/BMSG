@@ -4,7 +4,7 @@ export const SOURCES = {
   metrics: {id: '1a-ueC2ucNf_kUBd8flv0gVc__oIo4KuKDDgXSg5x4mw', label: 'BE:FIRST｜指標データDB', sheets: ['指標_日次']},
   youtube: {id: '1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU', label: 'BE:FIRST｜YouTube', sheets: ['動画', 'short']},
   tv: {id: '1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY', label: 'BE:FIRST｜TV番組', sheets: ['出演明細', '披露曲明細', '番組マスター', 'マトリクス']},
-  live: {id: '1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM', label: 'BE:FIRST｜ライブ', sheets: ['ツアー一覧', '公演一覧', '公演別セトリ']},
+  live: {id: '1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM', label: 'BE:FIRST｜ライブ', sheets: ['ツアー一覧', '公演一覧', '公演別セトリ', 'リリース一覧']},
   songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）', sheets: ['06_Songs']},
 };
 

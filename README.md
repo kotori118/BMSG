@@ -81,3 +81,4 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 - データは Cloudflare R2 の JSON（`manifest.json` と 6 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
 - 配信側：`.github/workflows/bestats.yml` が毎日 22:30（日本時間）に `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
+- 出来事：リリースは CD（06_Songs の CDタイトル）ごと。CD の発売日は「BE:FIRST｜ライブ」のタブ「リリース一覧」から読み、それより前に出た曲は「（先行）」として別に出す。年末特番・夏特番の TV 出演は、個別に出さず「年末 ○○」「夏 ○○」の期間に含める。

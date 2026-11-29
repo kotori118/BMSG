@@ -2,7 +2,6 @@
   // BE:STATS つながり：推移 / 発売後 / 活動 / 長期 / 選曲
   const BS_LINK_TAGS = [['trend', '推移'], ['after', '発売後'], ['activity', '活動'], ['long', '長期'], ['select', '選曲']];
   const BS_LINK_DEFAULT_METRICS = ['youtube_subscribers', 'spotify_followers', 'instagram_followers_official', 'x_followers_official', 'tiktok_followers_official'];
-  const BS_EVENT_KINDS = ['release', 'tv', 'year_end', 'summer'];
   const BS_LINK_STEP = 20;
   const BS_EXPOSURE_LABELS = {tv: 'TV', live: 'ライブ', normal: '動画', shorts: 'Shorts'};
 
@@ -49,7 +48,7 @@
     else body = renderBeStatsLinkSelect_(s);
     panel.innerHTML = '<div class="bestats-controls">' + chips + '</div>' + body;
     const c = beStatsState.pendingLinkChart;
-    if (c) { beStatsState.pendingLinkChart = null; if (c.kind === 'trend') drawBeStatsTrendChart_(c); else { drawBeStatsBarChart_(c); } }
+    if (c) { beStatsState.pendingLinkChart = null; if (c.kind === 'trend') { drawBeStatsTrendChart_(c); bsScrollToChart_('beStatsTrendChart'); } else { drawBeStatsBarChart_(c); } }
   }
 
   // ---- 推移 ----
@@ -64,7 +63,7 @@
     const rows = daily.filter(function (r) { return r.date >= range.from && r.date <= range.to; });
 
     const selectedChips = '<div class="bestats-tags">' + s.metrics.map(function (id) {
-      return '<button type="button" class="ui-chip ui-chip-accent" style="--accent:' + bsMediaAccent(byId[id].media) + '" aria-label="' + escapeHtml(byId[id].name) + 'を外す" onclick="removeBeStatsLinkMetric(\'' + id + '\')">' + escapeHtml(byId[id].name) + ' ×</button>';
+      return '<button type="button" class="ui-chip ui-chip-accent" style="--accent:' + bsMetricAccent(id) + '" aria-label="' + escapeHtml(byId[id].name) + 'を外す" onclick="removeBeStatsLinkMetric(\'' + id + '\')">' + escapeHtml(byId[id].name) + ' ×</button>';
     }).join('') + '</div>';
     const rest = metrics.filter(function (m) { return s.metrics.indexOf(m.id) < 0; });
     const addSelect = rest.length ? '<select class="ui-input" aria-label="指標を追加する" onchange="addBeStatsLinkMetric(this.value)"><option value="">指標を追加する</option>'
@@ -74,33 +73,25 @@
     }).join('') + '</div>';
     const yearSelect = '<select class="ui-input" aria-label="年" onchange="setBeStatsLinkYear(this.value)"><option value="">年を選ぶ（指定なし）</option>'
       + years.map(function (y) { return '<option value="' + y + '"' + (String(s.year) === y ? ' selected' : '') + '>' + y + '年</option>'; }).join('') + '</select>';
-    const kindChips = '<div class="bestats-tags" role="group" aria-label="出来事の種類">' + BS_EVENT_KINDS.map(function (k) {
-      return '<button type="button" class="ui-chip" aria-pressed="' + (s.kinds[k] ? 'true' : 'false') + '" onclick="toggleBeStatsLinkKind(\'' + k + '\')">' + BS_EVENT_KIND_LABELS[k] + '</button>';
-    }).join('') + '</div>';
+    const kindChips = bsKindChipsHtml_(s.kinds, 'toggleBeStatsLinkKind');
 
-    const events = bsEventsInRange(d.events.events, range.from, range.to).filter(function (e) { return s.kinds[e.kind]; });
-    // 指標ごとに「期間の最初の日 = 100」にそろえた線。同じ媒体の2本目からは点線
-    const seenMedia = {};
-    const datasets = s.metrics.map(function (id) {
-      const m = byId[id], n = seenMedia[m.media] = (seenMedia[m.media] || 0) + 1;
-      return {label: m.name, media: m.media, dash: n > 1, data: bsNormalizeRows(rows, id)};
-    });
+    // 一覧は全部の種類を出す。グラフは種類のチップで絞る（一覧の行を押したら、その出来事だけ）
+    const events = bsEventsInRange(d.events.events, range.from, range.to);
+    // 指標ごとに「期間の最初の日 = 100」にそろえた線。色は指標ごと（実線。点線はデータの無い日だけ）
+    const datasets = s.metrics.map(function (id) { return {label: byId[id].name, id: id, data: bsNormalizeRows(rows, id)}; });
     beStatsState.pendingLinkChart = {kind: 'trend', labels: rows.map(function (r) { return r.date; }), datasets: datasets,
-      events: events.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })};
+      chartEvents: bsChartEvents_('links', events, s.kinds, rows.length ? rows[rows.length - 1].date : dataEnd)};
 
     if (s.metrics.indexOf(s.focus) < 0) s.focus = s.metrics[0] || '';
     const focusSelect = s.metrics.length ? '<select class="ui-input" aria-label="数字を見る指標" onchange="setBeStatsLinkFocus(this.value)">'
       + s.metrics.map(function (id) { return '<option value="' + escapeHtml(id) + '"' + (id === s.focus ? ' selected' : '') + '>' + escapeHtml(byId[id].name) + '</option>'; }).join('') + '</select>' : '';
     const series = s.focus ? bsSeries(daily, s.focus) : [];
-    const list = events.length ? '<div class="ui-list">' + events.map(function (e) {
-      const r = e.end ? bsDeltaBetween(series, e.date, e.end) : bsAfter30(series, e.date);
-      const text = (e.end ? '期間の合計 ' : '後30日 ') + (r ? bsFormatSigned(r.delta) + (r.rate === null ? '' : '（' + bsFormatPercent(r.rate) + '）') : '—');
-      return '<div class="ui-row ui-row-plain bestats-event"><span class="bestats-row-main"><span><span class="ui-muted">' + bsSlashDate(e.date) + '</span> <span class="ui-badge">' + escapeHtml(BS_EVENT_KIND_LABELS[e.kind] || e.kind) + '</span> <strong class="ui-strong">' + escapeHtml(e.name) + '</strong></span><span class="ui-muted">' + escapeHtml(text) + '</span></span></div>';
-    }).join('') + '</div>' : '<div class="ui-empty">この期間に出来事はありません</div>';
+    const picked = bsSelectedEvent_('links', events);
+    const list = bsEventListHtml_('links', events, series);
 
     return '<div class="bestats-controls">' + periodTabs + yearSelect + '</div>'
       + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">指標（期間の最初の日 = 100）</h2>' + (s.metrics.length ? selectedChips : '<div class="ui-empty">指標を選んでください</div>') + (addSelect ? '<div class="bestats-add">' + addSelect + '</div>' : '') + '</section>'
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事の種類</h2>' + kindChips + '<div class="ui-panel bestats-chart bestats-chart-top"><canvas id="beStatsTrendChart" aria-label="指標の推移"></canvas></div></section>'
+      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事の種類</h2>' + kindChips + (picked ? '<p class="ui-muted bestats-picked">選んだ出来事だけを表示中：' + escapeHtml(picked.name) + '（もう一度押すと戻ります）</p>' : '') + '<div class="ui-panel bestats-chart bestats-chart-top"><canvas id="beStatsTrendChart" aria-label="指標の推移"></canvas></div></section>'
       + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">出来事（新しい順）</h2>' + (focusSelect ? '<div class="bestats-add">' + focusSelect + '</div>' : '') + list + '</section>';
   }
 
@@ -111,13 +102,13 @@
     const sub = bsCssVar_('--ui-text-sub'), grid = bsCssVar_('--ui-line');
     beStatsChart = new Chart(canvas, {
       type: 'line',
-      data: {labels: c.labels, datasets: c.datasets.map(function (ds) {
-        return {label: ds.label, data: ds.data, borderColor: bsCssVar_('--ui-media-' + ds.media), borderWidth: 2, borderDash: ds.dash ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 3, tension: 0.15, spanGaps: false};
-      })},
+      data: {labels: c.labels, datasets: (function () { const list = c.datasets.map(function (ds) {
+        return {label: ds.label, data: ds.data, borderColor: bsCssVar_(bsMetricColorVar(ds.id)), borderWidth: 2, spanGaps: true, segment: bsGapSegment, pointRadius: 0, pointHoverRadius: 3, tension: 0.15};
+      }); return list.concat([bsTooltipHelper(list)]); })()},
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: {mode: 'index', intersect: false},
-        plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (x) { return x.parsed.y === null ? '' : x.dataset.label + ' ' + x.parsed.y.toFixed(1); }}}, bsEvents: {events: c.events}},
+        plugins: {legend: {display: false}, tooltip: {filter: function (item) { return !item.dataset.bsHelper || bsMissingNames_(item.chart, item.dataIndex).length > 0; }, callbacks: {label: function (x) { return x.dataset.bsHelper ? 'データなし：' + bsMissingNames_(x.chart, x.dataIndex).join('・') : x.dataset.label + ' ' + x.parsed.y.toFixed(1); }}}, bsEvents: c.chartEvents},
         scales: {
           x: {grid: {display: false}, ticks: {color: sub, maxTicksLimit: 5, maxRotation: 0, callback: function (v) { return String(this.getLabelForValue(v)).slice(0, 7).replace('-', '/'); }}},
           y: {grid: {color: grid}, ticks: {color: sub, maxTicksLimit: 5, callback: function (v) { return Math.round(v); }}}

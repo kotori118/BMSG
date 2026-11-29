@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {buildEvents} from './bestats/lib/transform.mjs';
 
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'bestats-sample');
 const DATA_END = '2026-11-29';
@@ -30,6 +31,7 @@ for (let i = 0; i < DAYS; i++) {
   const row = {date: addDays(startDate, i)};
   for (const m of METRICS) {
     if (i < 30 && m.id === 'tiktok_followers_official') { row[m.id] = null; continue; } // 欠測のサンプル
+    if ((i >= 640 && i <= 644 && m.id === 'spotify_monthly_listeners') || ((i === 660 || i === 661) && m.id === 'spotify_followers')) { row[m.id] = null; continue; } // 途中の欠測（点線で埋めるところ）
     let v = m.start + Math.round(m.perDay * i + Math.sin(i / 9) * m.perDay * 6);
     const cross = CROSS[m.id];
     if (cross) { // crossIndex の日に初めて cross.value 以上になる直線
@@ -44,7 +46,7 @@ for (let i = 0; i < DAYS; i++) {
 }
 
 const songs = Array.from({length: 12}, (_, i) => ({
-  SongID: String(1001 + i), Title: `サンプル曲${i + 1}`, ArtistID: 'G1', ReleaseDate: addDays('2025-01-10', i * 45), Form: i % 3 === 0 ? 'シングル' : 'アルバム', CDTitle: `サンプルCD${Math.floor(i / 3) + 1}`, IsTitleTrack: i % 3 === 0,
+  SongID: String(1001 + i), Title: `サンプル曲${i + 1}`, ArtistID: 'G1', ReleaseDate: addDays('2025-01-10', i * 45), Form: Math.floor(i / 3) % 2 ? 'アルバム' : 'シングル', CDTitle: i === 11 ? '' : `サンプルCD${Math.floor(i / 3) + 1}`, IsTitleTrack: i % 3 === 0,
 }));
 
 // 決まった並びの疑似乱数（毎回同じサンプルになる）
@@ -119,12 +121,10 @@ for (let i = 0; i < 160; i++) {
 }
 videos.sort((a, b) => b.date.localeCompare(a.date));
 
-const events = [
-  ...songs.map((s) => ({date: s.ReleaseDate, kind: 'release', name: s.Title})),
-  ...appearances.map((a) => ({date: a.date, kind: 'tv', name: programs.find((p) => p.programId === a.programId).name})),
-  {date: '2025-11-10', end: '2026-01-05', kind: 'year_end', name: '年末 2025'},
-  {date: '2026-07-20', end: '2026-08-31', kind: 'summer', name: '夏 2026'},
-].sort((a, b) => a.date.localeCompare(b.date));
+// 出来事は配信側と同じ作り方（CDごと・先行・年末特番と夏特番は入れない）。CD の発売日は、その CD の最後の曲の日
+const releaseDates = new Map();
+for (const sg of songs) if (sg.CDTitle && (!releaseDates.has(sg.CDTitle) || sg.ReleaseDate > releaseDates.get(sg.CDTitle))) releaseDates.set(sg.CDTitle, sg.ReleaseDate);
+const events = buildEvents({songs}, {programs, appearances}, daily[0].date, DATA_END, releaseDates).json.events;
 
 const files = {
   'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},

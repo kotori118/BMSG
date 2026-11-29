@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild} from '../scripts/bestats/lib/transform.mjs';
+import {normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -125,23 +125,44 @@ test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名�
   for (const banned of ['タイプ', 'type', 'format', 'kind', 'version', 'arrangement']) assert.equal(keys.has(banned), false, banned);
 });
 
-test('出来事：リリース・TV出演（同じ日はまとめる）・年末と夏を毎年', () => {
+test('出来事：TV出演（同じ日はまとめる。年末特番・夏特番は入れない）・年末と夏を毎年', () => {
   const songs = buildSongs(songs06);
-  const tv = buildTv([['ID', '番組ID', '放送日'], ['AP1', 'PG001', '2025-12-31'], ['AP2', 'PG002', '2025-12-31']], [['出演ID', '披露順', '楽曲ID']], tvPrograms, tvMatrix, songs.titleMap);
+  const programs = [...tvPrograms, ['PG020', 'CDTVライブ!ライブ!', 'TBS系', 'レギュラー'], ['PG021', 'ミュージックステーション', 'テレビ朝日系', 'レギュラー'], ['PG030', '音楽の日', 'TBS系', '夏特番']];
+  const tv = buildTv([['ID', '番組ID', '放送日'], ['AP1', 'PG001', '2025-12-31'], ['AP2', 'PG020', '2025-12-31'], ['AP3', 'PG021', '2025-12-31'], ['AP4', 'PG030', '2025-07-20']], [['出演ID', '披露順', '楽曲ID']], programs, tvMatrix, songs.titleMap);
   const r = buildEvents(songs.json, tv.json, '2024-03-01', '2026-11-29');
   const byKind = (k) => r.json.events.filter((e) => e.kind === k);
-  assert.deepEqual(byKind('tv').map((e) => [e.date, e.name]), [['2025-12-31', 'ベストヒット歌謡祭・ベストアーティスト']]);
-  assert.deepEqual(byKind('release').map((e) => e.name), ['Shining One', 'NOW U KNOW']);
+  assert.deepEqual(byKind('tv').map((e) => [e.date, e.name]), [['2025-12-31', 'CDTVライブ!ライブ!・ミュージックステーション']]);
   assert.deepEqual(byKind('year_end').map((e) => [e.date, e.end, e.name]), [['2024-11-10', '2025-01-05', '年末 2024'], ['2025-11-10', '2026-01-05', '年末 2025'], ['2026-11-10', '2027-01-05', '年末 2026']]);
   assert.deepEqual(byKind('summer').map((e) => [e.date, e.end]), [['2024-07-20', '2024-08-31'], ['2025-07-20', '2025-08-31'], ['2026-07-20', '2026-08-31']]);
   const dates = r.json.events.map((e) => e.date);
   assert.deepEqual(dates, [...dates].sort());
 });
 
+test('出来事：リリースは CD ごとに1つ。発売日はリリース一覧。CD より前に出た曲は「先行」。CDタイトルが空の曲は1曲で1つ', () => {
+  const songs = {songs: [
+    {SongID: '1', Title: 'A', ReleaseDate: '2025-01-10', Form: 'シングル', CDTitle: 'CD1', IsTitleTrack: true},
+    {SongID: '2', Title: 'B', ReleaseDate: '2025-02-01', Form: 'シングル', CDTitle: 'CD1', IsTitleTrack: false},
+    {SongID: '3', Title: 'C', ReleaseDate: '2025-03-01', Form: 'アルバム', CDTitle: 'AL', IsTitleTrack: true},
+    {SongID: '4', Title: 'D', ReleaseDate: '2025-03-20', Form: 'アルバム', CDTitle: 'AL', IsTitleTrack: false},
+    {SongID: '5', Title: 'E', ReleaseDate: '2025-04-01', Form: 'デジタルリリース', CDTitle: '', IsTitleTrack: false},
+    {SongID: '6', Title: 'F', ReleaseDate: '2025-05-01', Form: 'シングル', CDTitle: 'NEW', IsTitleTrack: true},
+  ]};
+  const releaseDates = readReleaseDates([['CDタイトル', '形態', '発売日'], ['CD1', 'シングル', '2025/02/01'], ['AL', 'アルバム', '2025-03-20'], ['GHOST', '', '2025-01-01']]);
+  const tv = {programs: [], appearances: []};
+  const r = buildEvents(songs, tv, '2025-01-01', '2025-06-01', releaseDates);
+  const rel = r.json.events.filter((e) => e.kind === 'release').map((e) => [e.date, e.name, !!e.pre]);
+  assert.deepEqual(rel, [
+    ['2025-01-10', 'A（先行）', true], ['2025-02-01', 'CD1（シングル）', false], ['2025-03-01', 'C（先行）', true],
+    ['2025-03-20', 'AL（アルバム）', false], ['2025-04-01', 'E', false], ['2025-05-01', 'NEW（シングル）', false],
+  ]);
+  assert.equal(r.warnings.some((w) => w.includes('NEW')), true);
+  assert.equal(r.warnings.some((w) => w.includes('GHOST')), true);
+});
+
 function fakeSheets() {
   const many = [['date', 'metric', 'value']];
   for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
-  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, songs: songs06};
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases: [['CDタイトル', '形態', '発売日'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06};
 }
 
 test('全部：manifest（日本時間の version・dataEnd・件数）と、配信してよいかの確認', () => {

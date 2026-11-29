@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -101,7 +101,10 @@ test('増減：直近30日・前日比・後30日。欠測は補わない', () =
   assert.deepEqual({...api.bsLast30(s)}, {delta: 300, rate: 300 / 1300});
   assert.equal(api.bsDayChange(s), 10 / 1590);
   // 出来事の日 d：V(d+29) − V(d−1)
-  assert.deepEqual({...api.bsAfter30(s, '2026-10-11')}, {delta: (1000 + 39 * 10) - (1000 + 9 * 10), rate: 300 / 1090});
+  assert.deepEqual({...api.bsAfter30(s, '2026-10-11')}, {delta: (1000 + 39 * 10) - (1000 + 9 * 10), rate: 300 / 1090, partial: false, days: 30});
+  // 30日たっていない：最終日まで、途中の日数つき（最終日の出来事は1日）
+  assert.deepEqual({...api.bsAfter30(s, '2026-11-30')}, {delta: 10, rate: 10 / 1590, partial: true, days: 1});
+  assert.equal(api.bsAfter30(s, '2026-12-05'), null);
   // 最終日を超える出来事は最終日まで
   assert.equal(api.bsAfter30(s, '2026-11-20').delta, (1000 + 60 * 10) - (1000 + 49 * 10));
   // 前日が欠測なら null
@@ -273,4 +276,20 @@ test('楽曲：一覧は選んだ媒体の合計で並べる', () => {
   assert.deepEqual(Array.from(onlyTv, (x) => [x.song.Title, x.sum]), [['A', 2], ['B', 0]]);
   const none = api.bsSongList(songs, ex, {tv: false, live: false, normal: false, shorts: false});
   assert.deepEqual(Array.from(none, (x) => x.sum), [0, 0]);
+});
+
+test('年末・夏：期間の合計（途中は最終日まで）と終了後30日', () => {
+  const rows = [];
+  for (let i = 0; i <= 120; i++) rows.push({date: api.bsAddDays('2025-11-01', i), v: 1000 + i});
+  const s = api.bsSeries(rows, 'v'); // 最終日 2026-03-01
+  const done = api.bsSeasonStats(s, {date: '2025-11-10', end: '2026-01-05', kind: 'year_end'});
+  assert.equal(done.ongoing, false);
+  assert.equal(done.total.delta, 65 - 8);                  // V(1/5)=1065, V(11/9)=1008
+  assert.deepEqual({...done.after}, {state: 'ok', delta: 30, rate: 30 / 1065, partial: false, days: 30});
+  const going = api.bsSeasonStats(s, {date: '2026-02-01', end: '2026-03-31', kind: 'summer'});
+  assert.equal(going.ongoing, true);
+  assert.equal(going.total.delta, 120 - 91);               // 最終日 3/1 まで
+  assert.equal(going.after.state, 'notyet');
+  const halfAfter = api.bsSeasonStats(s, {date: '2026-01-01', end: '2026-02-20', kind: 'year_end'});
+  assert.deepEqual({...halfAfter.after}, {state: 'ok', delta: 9, rate: 9 / 1111, partial: true, days: 9});
 });

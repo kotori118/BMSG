@@ -174,7 +174,8 @@
 | | `ui-photo-tile` + `ui-photo-toggle` | 写真で選ぶタイル（カバーメーカーの参加メンバー）。選んでいないものは白黒で薄く（`aria-pressed`） |
 | 色の受け渡し | `ui-accent-left` / `ui-accent-bottom` / `ui-dot` | `--accent` の色で線・点 |
 | | `ui-spark` | 小さな推移線（svg の polyline。色は `--accent`。BE:STATS の数字の図鑑） |
-| | `--ui-media-youtube` など | 媒体の色（YouTube・Spotify・Instagram・X・TikTok）。BE:STATS のグラフの線と小さな点だけに使う。値は UniverseTokens |
+| | `--ui-metric-*` | 指標の色（BE:STATS の 7 つの指標に 1 色ずつ）。グラフの線と小さな点だけに使う。値は UniverseTokens |
+| 文字 | `ui-num-unit` | 数字の右の単位（人・回）。`ui-num` の中に置く |
 | 表 | `ui-dl` | 項目と値（dt / dd） |
 | | `ui-table` | 表（数字の列は `.num`） |
 | | `ui-progress` + `ui-progress-fill` | 割合の帯（`is-danger` で赤） |

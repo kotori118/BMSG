@@ -142,14 +142,62 @@ export function buildLive(tourValues, showValues, setlistValues, titleMap) {
 }
 
 // ---- 出来事 ----
-const addYears = (iso, n) => `${Number(iso.slice(0, 4)) + n}${iso.slice(4)}`;
+// 年末特番・夏特番の番組は、個別の出来事にしない（「年末 ○○」「夏 ○○」の期間の中に含める）
+export const SEASON_PROGRAM_CATEGORIES = ['年末特番', '夏特番'];
 
-export function buildEvents(songsJson, tvJson, firstDate, dataEnd) {
+/** 「リリース一覧」（CDタイトル・発売日）を読む。返り値 Map<CDタイトル, 発売日> */
+export function readReleaseDates(values) {
+  const map = new Map();
+  for (const r of rowsToObjects(values)) {
+    const cd = text(r['CDタイトル']);
+    const date = normDate(r['発売日']);
+    if (cd && date) map.set(cd, date);
+  }
+  return map;
+}
+
+/**
+ * リリースの出来事：CD（CDタイトル）ごとに1つ。発売日は「リリース一覧」から。
+ * CD の発売日より前に公開された曲は「曲名（先行）」として別に出す。CDタイトルが空の曲は、その曲1つで1リリース。
+ */
+export function buildReleaseEvents(songs, releaseDates) {
   const events = [];
-  for (const s of songsJson.songs) if (s.ReleaseDate) events.push({date: s.ReleaseDate, kind: 'release', name: s.Title});
+  const warnings = [];
+  const groups = new Map();
+  for (const s of songs) {
+    if (!s.ReleaseDate && !s.CDTitle) continue;
+    if (!s.CDTitle) { events.push({date: s.ReleaseDate, kind: 'release', name: s.Title}); continue; }
+    if (!groups.has(s.CDTitle)) groups.set(s.CDTitle, []);
+    groups.get(s.CDTitle).push(s);
+  }
+  for (const [cd, list] of groups) {
+    const forms = new Map();
+    for (const s of list) if (s.Form) forms.set(s.Form, (forms.get(s.Form) || 0) + 1);
+    const form = [...forms.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    let date = releaseDates.get(cd);
+    if (!date) {
+      const title = list.find((s) => s.IsTitleTrack && s.ReleaseDate);
+      date = title ? title.ReleaseDate : list.map((s) => s.ReleaseDate).filter(Boolean).sort()[0];
+      warnings.push(`リリース一覧に無い CD「${cd}」は、仮に ${date || '日付なし'} にしています（リリース一覧に1行足してください）`);
+    }
+    if (!date) continue;
+    events.push({date, kind: 'release', name: form ? `${cd}（${form}）` : cd});
+    for (const s of list) {
+      if (s.ReleaseDate && s.ReleaseDate < date) events.push({date: s.ReleaseDate, kind: 'release', name: `${s.Title}（先行）`, pre: true});
+    }
+  }
+  for (const cd of releaseDates.keys()) if (!groups.has(cd)) warnings.push(`リリース一覧の「${cd}」に当たる曲がありません（CDタイトルの書き方を確認してください）`);
+  return {events, warnings};
+}
+
+export function buildEvents(songsJson, tvJson, firstDate, dataEnd, releaseDates = new Map()) {
+  const release = buildReleaseEvents(songsJson.songs, releaseDates);
+  const events = [...release.events];
   const programName = new Map(tvJson.programs.map((p) => [p.programId, p.name]));
+  const seasonal = new Set(tvJson.programs.filter((p) => SEASON_PROGRAM_CATEGORIES.includes(p.category)).map((p) => p.programId));
   const tvByDate = new Map();
   for (const a of tvJson.appearances) {
+    if (seasonal.has(a.programId)) continue;
     const name = programName.get(a.programId) || a.programId;
     if (!tvByDate.has(a.date)) tvByDate.set(a.date, []);
     if (!tvByDate.get(a.date).includes(name)) tvByDate.get(a.date).push(name);
@@ -165,8 +213,8 @@ export function buildEvents(songsJson, tvJson, firstDate, dataEnd) {
       }
     }
   }
-  events.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.kind < b.kind ? -1 : 1));
-  return {json: {events}, rows: events.length};
+  events.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+  return {json: {events}, rows: events.length, warnings: release.warnings};
 }
 
 // ---- 全部 ----
@@ -175,14 +223,15 @@ const jstIso = (date) => {
   return `${j.toISOString().slice(0, 19)}+09:00`;
 };
 
-/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, songs} それぞれ2次元配列 */
+/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases, songs} それぞれ2次元配列 */
 export function buildAll(sheets, now = new Date()) {
+  const releaseDates = readReleaseDates(sheets.liveReleases || []);
   const songs = buildSongs(sheets.songs);
   const metrics = buildMetrics(sheets.metrics);
   const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts);
   const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
   const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
-  const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd);
+  const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);
   const files = {'metrics.json': metrics.json, 'youtube.json': youtube.json, 'tv.json': tv.json, 'live.json': live.json, 'songs.json': songs.json, 'events.json': events.json};
   const rows = {'metrics.json': metrics.rows, 'youtube.json': youtube.rows, 'tv.json': tv.rows, 'live.json': live.rows, 'songs.json': songs.rows, 'events.json': events.rows};
   const manifest = {
@@ -192,6 +241,7 @@ export function buildAll(sheets, now = new Date()) {
   const warnings = [];
   if (metrics.unknownMetrics.length) warnings.push(`指標 ${metrics.unknownMetrics.join(', ')} は使わない（7つの外）`);
   if (youtube.skippedUnclassified) warnings.push(`YouTube の分類が空欄の ${youtube.skippedUnclassified} 行は入れていない`);
+  warnings.push(...events.warnings);
   if (live.songsWithoutTitle.length) warnings.push(`曲名が見つからない SongID（ライブ）: ${live.songsWithoutTitle.join(', ')}`);
   return {files, manifest, warnings};
 }

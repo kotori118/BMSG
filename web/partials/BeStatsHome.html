@@ -8,7 +8,6 @@
   function bsTodayJst() {
     return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   }
-  function bsMediaAccent(media) { return 'var(--ui-media-' + escapeHtml(media || 'x') + ')'; }
 
   function bsSparkline(series, endDate) {
     const from = bsAddDays(endDate, -29);
@@ -30,7 +29,7 @@
     if (!moves.length) return '';
     return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">注目の動き</h2><div class="ui-list">'
       + moves.map(function (mv) {
-        return '<div class="ui-row ui-row-plain bestats-move" style="--accent:' + bsMediaAccent(mv.metric.media) + '"><span class="bestats-row-main">'
+        return '<div class="ui-row ui-row-plain bestats-move" style="--accent:' + bsMetricAccent(mv.metric.id) + '"><span class="bestats-row-main">'
           + '<strong class="ui-heading">' + escapeHtml(mv.headline) + '</strong>'
           + '<span class="ui-muted"><span class="ui-dot"></span> ' + escapeHtml(mv.metric.name) + '　' + bsSlashDate(mv.date) + '　' + escapeHtml(bsFullNumber(mv.value, mv.metric.unit)) + '</span>'
           + '</span></div>';
@@ -43,9 +42,9 @@
       const m = byId[id], series = bsSeries(daily, id);
       const last = series.length ? series[series.length - 1] : null;
       const change = bsDayChange(series);
-      return '<article class="ui-panel bestats-card" style="--accent:' + bsMediaAccent(m.media) + '">'
+      return '<article class="ui-panel bestats-card" style="--accent:' + bsMetricAccent(m.id) + '">'
         + '<span class="ui-label bestats-card-name"><span class="ui-dot"></span> ' + escapeHtml(m.name) + '</span>'
-        + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '</p>'
+        + '<p class="ui-num bestats-card-value">' + escapeHtml(bsFormatCount(last ? last.value : 0)) + '<span class="ui-num-unit">' + escapeHtml(m.unit) + '</span></p>'
         + '<span class="ui-muted">前日比 ' + (change === null ? '—' : escapeHtml(bsFormatPercent(change))) + '</span>'
         + (last ? bsSparkline(series, last.date) : '')
         + '</article>';
