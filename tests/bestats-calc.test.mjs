@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsDeltaBetween', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -238,4 +238,39 @@ test('つながり：長期は2年目以降が来た曲だけ。選曲は組み�
   const b = api.bsSelectionBuckets(songsList, ex);
   assert.deepEqual(Array.from(b.both, (s) => s.Title), ['A']);
   assert.deepEqual(Array.from(b.none, (s) => s.Title), ['B', 'C']);
+});
+
+const songData = {
+  tv: {programs: [{programId: 'P', name: '番組'}], appearances: [{date: '2025-02-01', programId: 'P', songs: [{songId: '1'}]}, {date: '2025-09-01', programId: 'P', songs: [{songId: '1'}]}]},
+  live: {shows: [{date: '2025-03-01', title: 'ツアー', slot: '昼公演', venue: '会場', setlist: [{songId: '1', counted: true}, {songId: '1', counted: true}]}, {date: '2025-04-01', title: 'ツアー', setlist: [{songId: '1', counted: false}]}]},
+  youtube: {videos: [
+    {date: '2025-01-05', songId: '1', type: 'normal', genre: 'MV・パフォーマンス', title: 'MV'}, {date: '2025-01-03', songId: '1', type: 'normal', genre: 'Behind', title: 'BTS'},
+    {date: '2025-01-04', songId: '1', type: 'normal', genre: 'MV・パフォーマンス', title: 'MV2'}, {date: '2025-01-06', songId: '1', type: 'shorts', genre: '楽曲関連Short', title: 'S'},
+    {date: '2025-01-06', songId: '2', type: 'normal', genre: 'Vlog', title: '別の曲'},
+  ]},
+};
+
+test('楽曲：記録・初回最終・活動フロー', () => {
+  const r = api.bsSongRecords('1', songData);
+  assert.deepEqual(Array.from(r.tv, (x) => x.date), ['2025-09-01', '2025-02-01']);
+  assert.equal(r.tv[0].title, '番組');
+  assert.equal(r.live.length, 1);
+  assert.equal(r.live[0].detail, '昼公演　会場');
+  assert.deepEqual([r.normal.length, r.shorts.length], [3, 1]);
+  const h = api.bsSongHighlights(r);
+  assert.deepEqual({...h}, {tvFirst: '2025-02-01', tvLast: '2025-09-01', liveFirst: '2025-03-01', liveLast: '2025-03-01', mvFirst: '2025-01-04', behindFirst: '2025-01-03'});
+  const flow = api.bsSongFlow({ReleaseDate: '2025-01-03'}, h);
+  assert.deepEqual(Array.from(flow, (x) => x.label), ['発売', 'Behind初', 'MV初', 'TV初', 'ライブ初']);
+  assert.deepEqual(Array.from(api.bsSongFlow({ReleaseDate: ''}, api.bsSongHighlights({tv: [], live: [], normal: [], shorts: []}))), []);
+});
+
+test('楽曲：一覧は選んだ媒体の合計で並べる', () => {
+  const songs = [{SongID: '1', Title: 'A'}, {SongID: '2', Title: 'B'}];
+  const ex = api.bsSongExposures(songs, songData);
+  const all = api.bsSongList(songs, ex, {tv: true, live: true, normal: true, shorts: true});
+  assert.deepEqual(Array.from(all, (x) => [x.song.Title, x.sum]), [['A', 7], ['B', 1]]);
+  const onlyTv = api.bsSongList(songs, ex, {tv: true, live: false, normal: false, shorts: false});
+  assert.deepEqual(Array.from(onlyTv, (x) => [x.song.Title, x.sum]), [['A', 2], ['B', 0]]);
+  const none = api.bsSongList(songs, ex, {tv: false, live: false, normal: false, shorts: false});
+  assert.deepEqual(Array.from(none, (x) => x.sum), [0, 0]);
 });

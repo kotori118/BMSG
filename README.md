@@ -74,3 +74,10 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 `main` への push で `.github/workflows/deploy.yml` がテストを実行し、`gas/` を clasp で push・deploy する。Secrets `CLASPRC_JSON_KEY`、`SCRIPT_ID`、`DEPLOYMENT_ID` には新しい GAS プロジェクトの値を設定する。
 
 初回デプロイ前に、旧 BMSG-DB プロジェクトの Script Properties（`UNIVERSE_CATALOG_BACKUP_ID`、`UNIVERSE_CATALOG_LOG_BACKUP_ID`、`UNIVERSE_CATALOG_BACKUP_HISTORY`）を新プロジェクトへ写す。
+
+## BE:STATS（活動分析）
+
+- DATA 画面の「04 活動分析」。上のタブ 5 つ（ホーム / 指標 / コンテンツ / つながり / 楽曲）。画面は `web/partials/BeStats*.html`、計算（画面に触らない関数）は `BeStatsCalc.html`（`tests/bestats-calc.test.mjs` が同じものを動かす）。
+- データは Cloudflare R2 の JSON（`manifest.json` と 6 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
+- 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
+- 配信側（GitHub Actions が毎日、正本のシートから JSON を作って R2 に置く）は、まだ作っていない。

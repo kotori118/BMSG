@@ -398,4 +398,54 @@
     });
     return out;
   }
+
+  // ---- 楽曲 ----
+
+  // 1曲の記録（新しい順）。TV＝出演（番組名つき）、ライブ＝披露集計対象の公演（同じ公演は1回）、通常動画・Shorts＝SongID が一致する動画
+  function bsSongRecords(songId, data) {
+    const id = String(songId), programName = {};
+    ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
+    const out = {tv: [], live: [], normal: [], shorts: []};
+    ((data.tv && data.tv.appearances) || []).forEach(function (a) {
+      if ((a.songs || []).some(function (sg) { return String(sg.songId) === id; })) out.tv.push({date: a.date, title: programName[a.programId] || a.programId});
+    });
+    ((data.live && data.live.shows) || []).forEach(function (sh) {
+      if ((sh.setlist || []).some(function (sg) { return String(sg.songId) === id && sg.counted; })) out.live.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join('　')});
+    });
+    ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
+      if (String(v.songId) === id) (v.type === 'shorts' ? out.shorts : out.normal).push({date: v.date, title: v.title, genre: v.genre});
+    });
+    Object.keys(out).forEach(function (k) { out[k].sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); });
+    return out;
+  }
+
+  // 初回・最終。MV初＝通常動画で分類が「MV・パフォーマンス」の一番古い公開日、Behind初＝同じく「Behind」
+  function bsSongHighlights(records) {
+    const dates = function (list) { return list.map(function (r) { return r.date; }).sort(); };
+    const tv = dates(records.tv), live = dates(records.live);
+    const first = function (genre) { const d = dates(records.normal.filter(function (v) { return v.genre === genre; })); return d.length ? d[0] : null; };
+    return {
+      tvFirst: tv.length ? tv[0] : null, tvLast: tv.length ? tv[tv.length - 1] : null,
+      liveFirst: live.length ? live[0] : null, liveLast: live.length ? live[live.length - 1] : null,
+      mvFirst: first('MV・パフォーマンス'), behindFirst: first('Behind')
+    };
+  }
+
+  // 活動フロー：発売・TV初・ライブ初・MV初・Behind初を日付順に（同じ日はこの順）。無いものは入れない
+  function bsSongFlow(song, highlights) {
+    const items = [['発売', song.ReleaseDate], ['TV初', highlights.tvFirst], ['ライブ初', highlights.liveFirst], ['MV初', highlights.mvFirst], ['Behind初', highlights.behindFirst]];
+    return items.map(function (x, i) { return {label: x[0], date: x[1], order: i}; })
+      .filter(function (x) { return !!x.date; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order; });
+  }
+
+  // 楽曲一覧：選んだ媒体の件数の合計で並べる。media: {tv, live, normal, shorts} の true/false
+  function bsSongList(songs, exposures, media) {
+    return songs.map(function (s) {
+      const c = bsExposureCount(exposures[String(s.SongID)], '0000-01-01', '9999-12-31');
+      let sum = 0;
+      Object.keys(media).forEach(function (k) { if (media[k]) sum += c[k]; });
+      return {song: s, counts: c, sum: sum};
+    }).sort(function (a, b) { return b.sum - a.sum || (a.song.Title < b.song.Title ? -1 : 1); });
+  }
 </script>
