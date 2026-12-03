@@ -6083,7 +6083,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         `<header class="ui-divider lyx-song-head">${lyricsSongActions('top')}<h2 class="ui-heading-lg">${escapeLyrics(song.title)}</h2></header><section class="lyrics-parts is-editing">${partsHtml}</section>${saveHtml}${lyricsSongActions('bottom')}`;
     } else {
       const partsHtml = parts.map(function (part) {
-        return `<article class="ui-divider lyx-part"><p class="ui-name">${renderLyricsSinger(part)}</p><p class="ui-text lyx-text">${escapeLyrics(part.lyrics)}</p></article>`;
+        return `<article class="lyx-part"><p class="ui-name">${renderLyricsSinger(part)}</p><p class="ui-text lyx-text">${escapeLyrics(part.lyrics)}</p></article>`;
       }).join('');
       document.getElementById('lyricsView').innerHTML =
         `<header class="ui-divider lyx-song-head">${lyricsSongActions('top')}<h2 class="ui-heading-lg">${escapeLyrics(song.title)}</h2></header><section class="lyx-parts">${partsHtml}</section>${lyricsSongActions('bottom')}`;
