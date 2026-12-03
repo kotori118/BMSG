@@ -18,7 +18,7 @@
   const BS_RANK_STEP = 10;
 
   function bsContentState_() {
-    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, song: '', rank: 'mvDance', rankShown: BS_RANK_STEP};
+    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, seg: {genre: 'normal', tag: 'member'}, more: {}, song: '', rank: 'mvDance', rankShown: BS_RANK_STEP};
     return beStatsState.contentView;
   }
 
@@ -27,12 +27,17 @@
   function setBeStatsContentPeriod(period) { const s = bsContentState_(); s.period = period; if (period !== 'all') s.agg = 'month'; renderBeStatsView(); }
   function setBeStatsContentAgg(agg) { bsContentState_().agg = agg; renderBeStatsView(); }
   function toggleBeStatsOpen(key) { const s = bsContentState_(); s.open[key] = !s.open[key]; renderBeStatsView(); }
-  // グラフに出す項目の選び方（最大4つ。押すたびに入れたり外したり）
+  // グラフに出す項目の選び方（最大3つ。押すたびに入れたり外したり。4つ目を選ぶと一番古い選択が外れる）
+  const BS_PICK_MAX = 3;
+  const BS_PICK_SHOWN = 6;
   function toggleBeStatsPick(group, key) {
     const s = bsContentState_(), cur = (s.pick[group] || []).slice(), i = cur.indexOf(key);
-    if (i >= 0) { if (cur.length > 1) cur.splice(i, 1); } else { if (cur.length >= 4) cur.shift(); cur.push(key); }
+    if (i >= 0) { if (cur.length > 1) cur.splice(i, 1); } else { if (cur.length >= BS_PICK_MAX) cur.shift(); cur.push(key); }
     s.pick[group] = cur; renderBeStatsView();
   }
+  // 先に絞る切り替え（ジャンル：通常動画／Shorts、ハッシュタグ：メンバー／タグ）と、チップの「ほかの…」
+  function setBeStatsSeg(group, value) { bsContentState_().seg[group] = value; renderBeStatsView(); }
+  function toggleBeStatsMore(group) { const s = bsContentState_(); s.more[group] = !s.more[group]; renderBeStatsView(); }
   function setBeStatsRank(key) { const s = bsContentState_(); s.rank = key; s.rankShown = BS_RANK_STEP; renderBeStatsView(); }
   function showMoreBeStatsRank() { bsContentState_().rankShown += BS_RANK_STEP; renderBeStatsView(); }
   function selectBeStatsSong(songId) { bsContentState_().song = String(songId); renderBeStatsView(); }
@@ -215,11 +220,29 @@
   }
 
   // 選べる項目のチップ（最大4つ）。pickKeys＝選択中
-  function bsPickChips_(group, options, pickKeys) {
-    return '<div class="bestats-tags" role="group" aria-label="グラフに出す項目（4つまで）">' + options.map(function (o) {
-      const i = pickKeys.indexOf(o.key);
-      return '<button type="button" class="ui-chip" aria-pressed="' + (i >= 0 ? 'true' : 'false') + '" onclick="toggleBeStatsPick(\'' + group + '\',\'' + escapeHtml(o.key).replace(/'/g, '&#39;') + '\')">' + escapeHtml(o.label) + '</button>';
+  // 選べる項目のチップ。多い順に BS_PICK_SHOWN 個だけ出し、残りは「ほかの○○」で開く（選択中のものは常に出す）
+  function bsPickChips_(group, options, pickKeys, moreLabel) {
+    const s = bsContentState_(), open = !!s.more[group];
+    const shown = options.filter(function (o, i) { return open || i < BS_PICK_SHOWN || pickKeys.indexOf(o.key) >= 0; });
+    const rest = options.length - BS_PICK_SHOWN;
+    return '<div class="bestats-tags bestats-pick" role="group" aria-label="グラフで比べる項目（' + BS_PICK_MAX + 'つまで）">' + shown.map(function (o) {
+      return '<button type="button" class="ui-chip" aria-pressed="' + (pickKeys.indexOf(o.key) >= 0 ? 'true' : 'false') + '" onclick="toggleBeStatsPick(\'' + group + '\',\'' + escapeHtml(o.key).replace(/'/g, '&#39;') + '\')">' + escapeHtml(o.label) + '</button>';
+    }).join('') + (rest > 0 ? '<button type="button" class="ui-chip" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBeStatsMore(\'' + group + '\')">' + (open ? '閉じる' : '＋ ' + escapeHtml(moreLabel) + '（' + rest + '）') + '</button>' : '') + '</div>';
+  }
+
+  // 先に絞る切り替え。list＝[[値, 名前]…]
+  function bsSegTabs_(group, list, current) {
+    return '<div class="ui-tabs bestats-seg" role="group">' + list.map(function (x) {
+      return '<button type="button" class="ui-tab' + (x[0] === current ? ' active' : '') + '" onclick="setBeStatsSeg(\'' + group + '\',\'' + x[0] + '\')">' + x[1] + '</button>';
     }).join('') + '</div>';
+  }
+
+  // 選択の初期値：前の選択のうち今もあるもの。無ければ多い順に2つ
+  function bsPicks_(group, options) {
+    const s = bsContentState_();
+    const valid = (s.pick[group] || []).filter(function (k) { return options.some(function (o) { return o.key === k; }); });
+    s.pick[group] = valid.length ? valid : options.slice(0, 2).map(function (o) { return o.key; });
+    return s.pick[group];
   }
 
   // 選んだ項目の推移グラフ。items＝[{date, key}]。いちばん多かった時期も文で出す
@@ -231,7 +254,7 @@
     beStatsState.pendingChart = {
       labels: b.months.map(function (m) { return bsBucketLabel(m, s.agg, dataEnd); }),
       keys: keys.length ? keys : ['all'], counts: keys.length ? b.counts : {all: b.totals}, keyLabels: labelOf, stacked: keys.length > 1,
-      colors: keys.length > 1 ? BS_SERIES_VARS.slice(0, keys.length) : null
+      colors: keys.length > 1 ? BS_PICK_COLORS.slice(0, keys.length) : null
     };
     const peaks = keys.map(function (k) {
       const arr = b.counts[k]; let bi = 0;
@@ -257,22 +280,23 @@
 
   // ジャンル：選んだジャンルの推移グラフ ＋ 割合のバー（押すとそのジャンルの動画が開く）
   function renderBeStatsYoutubeGenre_(inRange, range, dataEnd) {
-    const s = bsContentState_();
-    const stats = bsGenreStats(inRange);
-    if (!stats.length) return '<div class="ui-empty">この期間の記録はありません</div>';
-    const valid = (s.pick.genre || []).filter(function (g) { return stats.some(function (x) { return x.genre === g; }); });
-    const picks = valid.length ? valid : stats.slice(0, 3).map(function (x) { return x.genre; });
-    s.pick.genre = picks;
-    const chart = bsSeriesChartBlock_('ジャンルごとの推移', inRange.filter(function (v) { return picks.indexOf(v.genre) >= 0; }).map(function (v) { return {date: v.date, key: v.genre}; }),
+    const s = bsContentState_(), type = s.seg.genre === 'shorts' ? 'shorts' : 'normal';
+    const list = inRange.filter(function (v) { return (v.type === 'shorts') === (type === 'shorts'); });
+    const seg = bsSegTabs_('genre', [['normal', '通常動画'], ['shorts', 'Shorts']], type);
+    const stats = bsGenreStats(list);
+    if (!stats.length) return seg + '<div class="ui-empty">この期間の記録はありません</div>';
+    const options = stats.map(function (g) { return {key: g.genre, label: g.genre}; });
+    const picks = bsPicks_('genre-' + type, options);
+    const chart = bsSeriesChartBlock_('ジャンルごとの推移', list.filter(function (v) { return picks.indexOf(v.genre) >= 0; }).map(function (v) { return {date: v.date, key: v.genre}; }),
       picks.map(function (g) { return {key: g, label: g}; }), range, dataEnd);
     const top = stats[0].total || 1;
     const rows = '<div class="ui-list">' + stats.map(function (g) {
-      const videos = inRange.filter(function (v) { return v.genre === g.genre; });
-      return bsAccordion_('yg-' + g.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g.genre) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (g.total / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">通常 ' + g.normal + '　Shorts ' + g.shorts + '　' + (g.share * 100).toFixed(1) + '%</span></span><span class="ui-strong bestats-rank-count">' + g.total + '</span>', bsVideoLinks_(videos, 30));
+      const videos = list.filter(function (v) { return v.genre === g.genre; });
+      return bsAccordion_('yg-' + g.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g.genre) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (g.total / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">' + (g.share * 100).toFixed(1) + '%</span></span><span class="ui-strong bestats-rank-count">' + g.total + '</span>', bsVideoLinks_(videos, 30));
     }).join('') + '</div>';
-    return '<p class="ui-muted bestats-hint">グラフに出すジャンルを4つまで選べます。下の行を押すと動画が開きます。</p>'
-      + bsPickChips_('genre', stats.map(function (g) { return {key: g.genre, label: g.genre}; }), picks) + chart
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">ジャンルの割合</h2>' + rows + '</section>';
+    return seg + '<p class="ui-muted bestats-hint">比べるジャンルを' + BS_PICK_MAX + 'つまで選べます。下の行を押すと動画が開きます。</p>'
+      + bsPickChips_('genre-' + type, options, picks, 'ほかのジャンル') + chart
+      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">ジャンルの割合（' + (type === 'shorts' ? 'Shorts' : '通常動画') + '）</h2>' + rows + '</section>';
   }
 
   // ハッシュタグ：Shorts のタイトルの # を数える（通常動画は対象外）
@@ -281,19 +305,15 @@
     const shorts = inRange.filter(function (v) { return v.type === 'shorts'; });
     if (!shorts.length) return '<div class="ui-empty">この期間の Shorts はありません</div>';
     const st = bsShortTagStats(shorts, d.members || []);
-    const labelOf = {};
-    st.tags.forEach(function (t) { labelOf[t.key] = t.tag; });
-    st.memberTags.forEach(function (m) { labelOf[m.name.toUpperCase()] = m.name; });
-    const options = [];
-    st.memberTags.forEach(function (m) { options.push({key: m.name.toUpperCase(), label: m.name}); });
-    st.tags.slice(0, 12).forEach(function (t) { if (!options.some(function (o) { return o.key === t.key; })) options.push({key: t.key, label: '#' + t.tag}); });
-    const valid = (s.pick.tag || []).filter(function (k) { return options.some(function (o) { return o.key === k; }); });
-    const defaults = st.memberTags.slice().sort(function (a, b) { return b.count - a.count; }).filter(function (m) { return m.count > 0; }).slice(0, 3).map(function (m) { return m.name.toUpperCase(); });
-    const picks = valid.length ? valid : (defaults.length ? defaults : options.slice(0, 3).map(function (o) { return o.key; }));
-    s.pick.tag = picks;
+    const mode = s.seg.tag === 'tag' ? 'tag' : 'member';
+    const memberKeys = st.memberTags.map(function (m) { return m.name.toUpperCase(); });
+    const options = mode === 'member'
+      ? st.memberTags.slice().sort(function (a, b) { return b.count - a.count; }).map(function (m) { return {key: m.name.toUpperCase(), label: m.name}; })
+      : st.tags.filter(function (t) { return memberKeys.indexOf(t.key) < 0; }).slice(0, 18).map(function (t) { return {key: t.key, label: '#' + t.tag}; });
+    const picks = bsPicks_('tag-' + mode, options);
     const items = [];
     shorts.forEach(function (v) { const keys = bsExtractTags(v.title).map(function (x) { return x.toUpperCase(); }); picks.forEach(function (k) { if (keys.indexOf(k) >= 0) items.push({date: v.date, key: k}); }); });
-    const chart = bsSeriesChartBlock_('タグごとの推移（Shorts）', items, picks.map(function (k) { return {key: k, label: (options.find(function (o) { return o.key === k; }) || {label: k}).label}; }), range, dataEnd);
+    const chart = bsSeriesChartBlock_(mode === 'member' ? 'メンバーのタグの推移' : 'タグの推移', items, picks.map(function (k) { return {key: k, label: (options.find(function (o) { return o.key === k; }) || {label: k}).label}; }), range, dataEnd);
     const memberRows = st.memberTags.slice().sort(function (a, b) { return b.count - a.count; });
     const memberTop = memberRows[0] && memberRows[0].count || 1;
     const members = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">メンバー別（タグが付いた Shorts の本数）</h2><div class="ui-list">' + memberRows.map(function (m) {
@@ -309,7 +329,8 @@
       return bsAccordion_('yt-' + t.key, '<span class="bestats-row-main"><span class="bestats-rank-label">#' + escapeHtml(t.tag) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (t.count / topCount * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + t.count + '</span>', bsVideoLinks_(t.videos, 30));
     }).join('') + '</div></section>';
     return '<p class="ui-muted bestats-hint">Shorts ' + shorts.length + ' 本のタイトルの # を数えています（通常動画は対象外）。</p>'
-      + members + pairs + bsPickChips_('tag', options, picks) + chart + ranking;
+      + members + pairs + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">推移を比べる</h2>' + bsSegTabs_('tag', [['member', 'メンバー'], ['tag', 'タグ']], mode)
+      + '<p class="ui-muted bestats-hint">比べる' + (mode === 'member' ? 'メンバー' : 'タグ') + 'を' + BS_PICK_MAX + 'つまで選べます。</p>' + bsPickChips_('tag-' + mode, options, picks, 'ほかのタグ') + '</section>' + chart + ranking;
   }
 
   // 曲別：曲を選ぶと、その曲の動画の動きが出る

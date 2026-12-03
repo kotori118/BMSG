@@ -203,6 +203,8 @@
   // ---- YouTube の動画（コンテンツと楽曲で共通） ----
   // ---- YouTube（Shorts を含める） ----
   const BS_SERIES_VARS = ['--ui-series-1', '--ui-series-2', '--ui-series-3', '--ui-series-4'];
+  // 選んで比べるグラフの色（白・赤・グレーの順。見分けやすいように）
+  const BS_PICK_COLORS = ['--ui-series-1', '--ui-series-3', '--ui-series-2'];
 
   function bsVideoUrl_(v) { return (v.type === 'shorts' ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.videoId); }
 
