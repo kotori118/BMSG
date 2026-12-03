@@ -17,8 +17,17 @@ export const HIDDEN_MEMBER_NAMES = ['RYOKI'];
 // 題名にこれが入っている動画は、データから丸ごと外す（表記ゆれも）
 export const HIDDEN_TITLE_WORDS = ['RYOKI', 'リョウキ', 'りょうき', 'ﾘｮｳｷ'];
 
-// 歌割り（parts.json）で、歌った行の回数を数える言葉。歌詞の本文は配信しない（数だけ）
-export const PHRASE_WORDS = ['夢', '愛', '涙', '君', '僕', '未来', '世界', '時代', '頂点', '光', '明日', 'Amazing', 'Crazy'];
+// 歌割り（parts.json）で、歌った行の回数を数える言葉（テーマごと）。歌詞の本文は配信しない（数だけ）。
+// 言葉の頭で探す（「輝」は輝く・輝き、「変わ」は変わる・変われ）。英語は大文字・小文字を区別しない。
+export const PHRASE_THEMES = [
+  {name: '夢・未来', words: ['夢', '未来', '明日', '希望']},
+  {name: '光と夜', words: ['光', '輝', '夜', '星', '空']},
+  {name: '仲間', words: ['君', '僕ら', '仲間', '一緒']},
+  {name: '気持ち', words: ['心', '愛', '涙', '信じ']},
+  {name: '意志', words: ['変わ', '進', '自由', '証明']},
+  {name: '上を目指す', words: ['世界', '時代', '頂点', '一番']},
+  {name: '英語', words: ['Dream', 'Love', 'Shine', 'Fly', 'Dance', 'First']},
+];
 // 歌詞の Singer 欄で「全員」を表す ID
 export const ALL_SINGER_ID = '99';
 

@@ -173,7 +173,7 @@ const creators = {lyricists: ['作詞者A', '作詞者B', '作詞者C', members[
 const creditSheet = [['SongID', 'Lyricists', 'Composers', 'Choreographers']];
 const lyricSheet = [['SongID', 'PartOrder', 'Singer', 'Lyrics']];
 const perfSheet = [['SongID', '歌唱秒数', '', '', '', '', '', 'センター秒数'], ['', ...ids, ...ids]];
-const words = ['夢', '君', '光', '未来', '明日', 'ここ', 'いま'];
+const words = ['夢', '君', '光', '未来', '明日', '僕ら', 'Dance', 'ここ', 'いま'];
 songs.slice(0, 11).forEach((sg, n) => {
   const two = (list) => [...new Set([pick(list), pick(list)])].join(', ');
   creditSheet.push([sg.SongID, two(creators.lyricists), two(creators.composers), pick(creators.choreographers)]);
@@ -187,6 +187,7 @@ songs.slice(0, 11).forEach((sg, n) => {
     const a = choose();
     let singer = ids[a];
     if (roll < 0.12) singer = '99';
+    else if (roll < 0.14) singer = '109';
     else if (roll < 0.2) singer = `${ids[a]},${ids[(a + 1 + Math.floor(rand() * 5)) % 6]}_down`;
     if (singer !== '99') sing[a] += 3 + Math.round(rand() * 6);
     lyricSheet.push([sg.SongID, String(k + 1), singer, `${pick(words)}の歌詞 ${k + 1}`]);

@@ -7870,7 +7870,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
 
   // 1曲の歌割り。sing / center：{total, evenness, type, top（いちばん多い人の ID）, members: [{id, sec, share（%）}]}（データなしは null）
-  // first / last：最初・最後に歌った人（6人と ALL。6人以外だけの行は飛ばす）
+  // first / last：最初・最後に歌った人（6人と ALL。ゲストは入れず、ゲストだけの行は飛ばす）
   function bsSongParts(part, memberIds) {
     const side = function (map) {
       if (!map) return null;
@@ -7882,7 +7882,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const evenness = bsEvenness(list.map(function (m) { return m.sec; }));
       return {total: Math.round(total * 10) / 10, evenness: evenness, type: bsEvenType(evenness), top: top.id, members: list};
     };
-    const sung = ((part && part.lines) || []).filter(function (l) { return l.length; });
+    const sung = ((part && part.lines) || []).map(function (l) { return l.filter(function (id) { return id !== 'GUEST'; }); })
+      .filter(function (l) { return l.length; });
     return {sing: side(part && part.sing), center: side(part && part.center),
       first: sung.length ? sung[0].slice() : [], last: sung.length ? sung[sung.length - 1].slice() : []};
   }

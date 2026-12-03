@@ -73,6 +73,10 @@ async function main() {
   console.log(`作りました（${outDir}）。データの最終日 ${result.manifest.dataEnd}`);
   for (const [name, info] of Object.entries(result.manifest.files)) console.log(`  ${name}: ${info.rows} 件, ${Buffer.byteLength(bodies[name])} バイト`);
 
+  // 歌割りの言葉ごとの回数（歌詞の本文は出さない。言葉を見直すとき用）
+  console.log('言葉の回数（入った行・曲）:');
+  for (const [word, st] of Object.entries(result.wordStats || {})) console.log(`  ${word}: ${st.lines} 行, ${st.songs} 曲`);
+
   if (!upload) { console.log('--upload が無いので、R2 には送っていません。'); return; }
 
   const guard = await checkAgainstCurrent(result.manifest);

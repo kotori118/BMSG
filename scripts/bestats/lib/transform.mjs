@@ -1,6 +1,6 @@
 // シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
 // ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
-import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_WORDS, ALL_SINGER_ID} from '../config.mjs';
+import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, ALL_SINGER_ID} from '../config.mjs';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -256,16 +256,17 @@ export function buildEvents(songsJson, tvJson, firstDate, dataEnd, releaseDates 
 
 // ---- 歌割り ----
 /**
- * 歌詞の Singer 欄（「M104」「99」「M105,M103_down」「M106,M104_sub」）を、歌った人の ID にする。
- * 99 は 'ALL'。_up / _down（ハモリ）は歌った人に入れ、_sub（後ろで重ねる声）は入れない。BE:FIRST の6人と ALL 以外は捨てる。
+ * 歌詞の Singer 欄（「M104」「99」「M105,M103_down」「M106,M104_sub」「109」）を、歌った人の ID にする。
+ * 99 は 'ALL'。6人と ALL 以外（ゲスト・ほかのグループの人）は 'GUEST'（表示だけ。分析には入れない）。
+ * _up / _down（ハモリ）は歌った人に入れ、_sub（後ろで重ねる声）は入れない。
  */
 export function parseSingers(value, memberIds) {
   const out = [];
   for (const part of String(value ?? '').split(',')) {
     const m = part.trim().match(/^(.+?)(?:_(up|down|sub))?$/i);
     if (!m || (m[2] || '').toLowerCase() === 'sub') continue;
-    const id = m[1] === ALL_SINGER_ID ? 'ALL' : m[1];
-    if ((id === 'ALL' || memberIds.has(id)) && !out.includes(id)) out.push(id);
+    const id = m[1] === ALL_SINGER_ID ? 'ALL' : memberIds.has(m[1]) ? m[1] : 'GUEST';
+    if (!out.includes(id)) out.push(id);
   }
   return out;
 }
@@ -300,10 +301,11 @@ export function splitCredit(value) {
 
 /**
  * parts.json：BE:FIRST の曲ごとの歌割り・制作。歌詞の本文は入れない。
- * {members: [{id, name, color}], words: [...], songs: [{SongID, sing, center, lines, lyricists, composers, choreographers, phrases}]}
+ * {members: [{id, name, color}], themes: [{name, words}], songs: [{SongID, sing, center, lines, lyricists, composers, choreographers, phrases}]}
  *   sing / center … {メンバーID: 秒}（無ければ null）
- *   lines … 歌詞の行の順に、歌った人の ID の配列（'ALL' は全員。6人以外だけの行は []）
- *   phrases … {言葉: {メンバーID か ALL: その言葉が入った行を歌った回数}}（1回以上のものだけ）
+ *   lines … 歌詞の行の順に、歌った人の ID の配列（'ALL' は全員、'GUEST' はゲスト）
+ *   phrases … {言葉: {メンバーID か ALL: その言葉が入った行を歌った回数}}（1回以上のものだけ。ゲストは数えない）
+ * wordStats（配信しない。ログ用）… {言葉: {lines: 入った行の数, songs: 入った曲の数}}
  */
 export function buildParts(songsJson, memberValues, creditValues, lyricValues, performanceValues) {
   const members = buildMemberList(memberValues);
@@ -317,27 +319,33 @@ export function buildParts(songsJson, memberValues, creditValues, lyricValues, p
     if (!lyricRows.has(id)) lyricRows.set(id, []);
     lyricRows.get(id).push({order: toNumber(r.PartOrder) ?? 0, singers: parseSingers(r.Singer, memberIds), text: String(r.Lyrics ?? '')});
   }
+  const words = PHRASE_THEMES.flatMap((t) => t.words);
+  const wordStats = Object.fromEntries(words.map((w) => [w, {lines: 0, songs: 0}]));
   const songs = songsJson.songs.map((song) => {
     const id = String(song.SongID);
     const c = credits.get(id) || {};
     const p = performance.get(id) || {sing: null, center: null};
     const lines = (lyricRows.get(id) || []).slice().sort((a, b) => a.order - b.order);
     const phrases = {};
-    for (const word of PHRASE_WORDS) {
+    for (const word of words) {
       const w = word.toLowerCase();
+      let hit = 0;
       for (const line of lines) {
         if (!line.text.toLowerCase().includes(w)) continue;
+        hit++;
         for (const who of line.singers) {
+          if (who === 'GUEST') continue;
           phrases[word] = phrases[word] || {};
           phrases[word][who] = (phrases[word][who] || 0) + 1;
         }
       }
+      if (hit) { wordStats[word].lines += hit; wordStats[word].songs++; }
     }
     return {SongID: id, sing: p.sing, center: p.center, lines: lines.map((l) => l.singers),
       lyricists: splitCredit(c.Lyricists), composers: splitCredit(c.Composers), choreographers: splitCredit(c.Choreographers), phrases};
   });
   const rows = songs.filter((s) => s.sing || s.lines.length).length;
-  return {json: {members, words: PHRASE_WORDS, songs}, rows};
+  return {json: {members, themes: PHRASE_THEMES, songs}, rows, wordStats};
 }
 
 // ---- 全部 ----
@@ -393,7 +401,7 @@ export function buildAll(sheets, now = new Date()) {
   warnings.push(...events.warnings);
   if (!parts.rows) warnings.push('歌割り（parts.json）が0曲です（07_SongCredits・08_LyricsParts・10_PerformanceMetrics を確認してください）');
   if (live.songsWithoutTitle.length) warnings.push(`曲名が見つからない SongID（ライブ）: ${live.songsWithoutTitle.join(', ')}`);
-  return {files, manifest, warnings};
+  return {files, manifest, warnings, wordStats: parts.wordStats};
 }
 
 /** 配信してよい中身か。だめなら理由の配列を返す（空なら OK） */

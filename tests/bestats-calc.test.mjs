@@ -428,8 +428,8 @@ test('均等度：全員同じ 100、1人だけ 0、型の境目は 80・60', ()
   assert.deepEqual([80, 79, 60, 59, null].map(api.bsEvenType), ['バランス型', '特化型', '特化型', '超特化型', '']);
 });
 
-test('1曲の歌割り：割合・いちばん多い人・最初と最後（6人以外だけの行は飛ばす）', () => {
-  const r = plain(api.bsSongParts({sing: {M101: 10, M102: 30}, center: null, lines: [[], ['M102'], ['ALL'], ['M101', 'M103'], []]}, M));
+test('1曲の歌割り：割合・いちばん多い人・最初と最後（ゲストは入れない）', () => {
+  const r = plain(api.bsSongParts({sing: {M101: 10, M102: 30}, center: null, lines: [['GUEST'], ['M102'], ['ALL'], ['M101', 'M103', 'GUEST'], ['GUEST']]}, M));
   assert.deepEqual(r.sing.members.map((m) => m.share), [25, 75, 0]);
   assert.equal(r.sing.top, 'M102');
   assert.equal(r.sing.total, 40);
@@ -440,7 +440,7 @@ test('1曲の歌割り：割合・いちばん多い人・最初と最後（6人
 });
 
 test('受け渡し：パスと掛け合い（A→B→A は続いても1回）、全員は数えない', () => {
-  const r = plain(api.bsPartPairs([{lines: [['M101'], ['M102'], ['M101'], ['M102'], ['ALL'], ['M103'], ['M103', 'M101']]}], M));
+  const r = plain(api.bsPartPairs([{lines: [['M101'], ['M102'], ['M101'], ['M102'], ['ALL'], ['M103'], ['M103', 'M101', 'GUEST']]}], M));
   const get = (a, b) => r.find((p) => p.a === a && p.b === b);
   assert.equal(r.length, 3);
   assert.deepEqual([get('M101', 'M102').pass, get('M101', 'M102').trade], [3, 1]);
