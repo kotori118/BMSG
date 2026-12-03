@@ -16,7 +16,6 @@
     applyUniverseCrossLinkRouteTarget_();
     if(universeCrossLinksState.route==='profile')syncUniverseProfileCrossLinks_();
     else if(universeCrossLinksState.route==='lyrics')syncUniverseLyricsCrossLinks_();
-    else if(universeCrossLinksState.route==='analysis')syncUniverseAnalysisCrossLinks_();
   }
 
   function applyUniverseCrossLinkRouteTarget_(){
@@ -25,16 +24,6 @@
     if(route==='profile'&&params.member&&typeof profileMembersState!=='undefined'&&profileMembersState.status==='ready'){
       const id=String(params.member);if(!profileMembersState.members.some(function(m){return String(m.memberId)===id;}))return;
       universeCrossLinksState.targetApplied=true;if(typeof openProfileMemberDetail==='function')openProfileMemberDetail(id);return;
-    }
-    if(route==='analysis'&&params.view&&typeof analysisData!=='undefined'&&analysisData&&typeof renderAnalysisView==='function'){
-      if(params.view==='member'&&params.member){
-        const member=String(params.member);if(!(analysisData.members||[]).some(function(m){return m.name===member;}))return;
-        universeCrossLinksState.targetApplied=true;analysisView='member';analysisMember=member;analysisYear='all';renderAnalysisView();return;
-      }
-      if(params.view==='song'&&params.song){
-        const songId=String(params.song);if(!analysisData.songDetails||!analysisData.songDetails[songId])return;
-        universeCrossLinksState.targetApplied=true;analysisView='song';analysisSongId=songId;renderAnalysisView();return;
-      }
     }
     if(route==='cards'&&params.member&&typeof cardState!=='undefined'&&cardState.ready){
       const memberId=String(params.member);const group=(cardState.groups||[]).find(function(item){return item.name!=='ALL'&&(item.memberIds||[]).map(String).indexOf(memberId)>=0;});
@@ -53,7 +42,7 @@
     let actions=detail.querySelector('.universe-profile-crosslinks');
     if(!actions){
       actions=document.createElement('div');actions.className='universe-crosslink-row universe-profile-crosslinks';
-      if(String(member.primaryGroupName||'')==='BE:FIRST')actions.appendChild(createUniverseCrossLinkButton_('PART ANALYSIS',function(){navigateToWithParams('analysis',{view:'member',member:member.displayName});}));
+      if(String(member.primaryGroupName||'')==='BE:FIRST')actions.appendChild(createUniverseCrossLinkButton_('記録',function(){navigateToWithParams('bestats',{view:'members',member:member.memberId});}));
       actions.appendChild(createUniverseCrossLinkButton_('CREDITS',function(){toggleUniverseProfileCredits_(member.memberId);}));
       const hero=detail.querySelector('.profile-detail-hero');if(hero)hero.insertAdjacentElement('afterend',actions);else detail.prepend(actions);
     }
@@ -90,25 +79,15 @@
     const songId=String(lyricsState.song.songId||'');if(!songId)return;
     const meta=(lyricsState.catalog||[]).find(function(item){return String(item.songId)===songId;});
     const isBeFirst=!!(meta&&(meta.category==='BE:FIRST'||meta.artist==='BE:FIRST'));
-    // 曲の詳細の下のボタン行に「ANALYSIS」を足す（BE:FIRST の曲だけ）
+    // 曲の詳細の下のボタン行に「記録」を足す（BE:FIRST の曲だけ）
     const target=document.querySelector('#lyricsView .lyx-actions.is-bottom');
     if(!target)return;
-    const existing=target.querySelector('.universe-lyrics-analysis-link');
+    const existing=target.querySelector('.universe-lyrics-bestats-link');
     if(!isBeFirst){if(existing)existing.remove();return;}
     if(existing)return;
-    target.appendChild(createUniverseCrossLinkButton_('PART ANALYSIS',function(){navigateToWithParams('analysis',{view:'song',song:songId});},'universe-lyrics-analysis-link'));
+    target.appendChild(createUniverseCrossLinkButton_('記録',function(){navigateToWithParams('bestats',{view:'songs',song:songId});},'universe-lyrics-bestats-link'));
   }
 
-  function syncUniverseAnalysisCrossLinks_(){
-    if(typeof analysisData==='undefined'||!analysisData)return;
-    if(typeof analysisView!=='undefined'&&analysisView==='member'&&analysisMember){
-      const member=(analysisData.members||[]).find(function(item){return item.name===analysisMember;});const card=document.querySelector('#analysisPanel .analysis-card');
-      if(member&&card&&!card.querySelector('.universe-analysis-profile-link')){const row=document.createElement('div');row.className='universe-crosslink-row universe-analysis-profile-link';row.appendChild(createUniverseCrossLinkButton_('PROFILE',function(){navigateToWithParams('profile',{member:member.id});}));card.appendChild(row);}
-    }
-    if(typeof analysisView!=='undefined'&&analysisView==='song'&&analysisSongId){
-      const body=document.getElementById('analysisSongBody');if(body&&body.innerHTML&&!body.querySelector('.universe-analysis-lyrics-link')){const row=document.createElement('div');row.className='universe-crosslink-row universe-analysis-lyrics-link';row.appendChild(createUniverseCrossLinkButton_('LYRICS',function(){navigateToWithParams('lyrics',{song:analysisSongId});}));body.appendChild(row);}
-    }
-  }
 
 </script>
 
@@ -119,6 +98,5 @@
   .universe-profile-credits h3{margin:0 0 12px}
   .universe-profile-credits .universe-loading{min-height:60px}
   .universe-credit-list{display:grid;gap:8px}.universe-credit-song{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:13px 14px;text-align:left}.universe-credit-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}.universe-credit-tags i{padding:4px 7px}.universe-crosslink-status{margin:0}
-  .universe-analysis-profile-link{margin:16px 0 0}.universe-analysis-lyrics-link{margin-top:16px}
   @media(max-width:520px){.universe-profile-crosslinks .universe-crosslink-button{flex:1 1 100%}.universe-credit-song{grid-template-columns:1fr}.universe-credit-tags{justify-content:flex-start}}
 </style>

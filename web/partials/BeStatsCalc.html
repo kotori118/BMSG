@@ -57,59 +57,6 @@
     return (pct > 0 ? '+' : BS_MINUS) + Math.abs(pct).toFixed(2) + '%';
   }
 
-  // 節目：人 …10万・50万・100万、以降 50万ごと／回 …1,000万・5,000万・1億、以降 1億ごと
-  function bsMilestonesUpTo(unit, maxValue) {
-    const list = [];
-    if (unit === '人') {
-      [100000, 500000, 1000000].forEach(function (t) { if (t <= maxValue) list.push(t); });
-      for (let t = 1500000; t <= maxValue; t += 500000) list.push(t);
-    } else {
-      [10000000, 50000000, 100000000].forEach(function (t) { if (t <= maxValue) list.push(t); });
-      for (let t = 200000000; t <= maxValue; t += 100000000) list.push(t);
-    }
-    return list;
-  }
-
-  function bsMilestoneLabel(threshold, unit) {
-    let text;
-    if (threshold >= 1e8) text = String(threshold / 1e8) + '億';
-    else text = (threshold / 1e4).toLocaleString('en-US') + '万';
-    return text + unit;
-  }
-
-  // 注目の動き。metrics: [{id,name,media,unit}]、daily、dataEnd。最大 limit 件。
-  //  1) dataEnd から7日以内に初めて節目以上になったもの  2) 直近30日で3%以上伸びたもの（増加率の高い順）
-  function bsNotableMoves(metrics, daily, dataEnd, limit) {
-    limit = limit || 5;
-    const windowStart = bsAddDays(dataEnd, -6);
-    const milestones = [], growth = [];
-    metrics.forEach(function (m) {
-      const series = bsSeries(daily, m.id);
-      if (series.length < 2) return;
-      let runningMax = series[0].value;
-      for (let i = 1; i < series.length; i++) {
-        const cur = series[i];
-        if (cur.date >= windowStart && cur.date <= dataEnd && cur.value > runningMax) {
-          bsMilestonesUpTo(m.unit, cur.value).forEach(function (t) {
-            if (t > runningMax && t <= cur.value) {
-              milestones.push({kind: 'milestone', metric: m, date: cur.date, value: cur.value, threshold: t, headline: bsMilestoneLabel(t, m.unit) + 'に到達'});
-            }
-          });
-        }
-        if (cur.value > runningMax) runningMax = cur.value;
-      }
-      const last = series[series.length - 1];
-      const base = bsValueOn(series, bsAddDays(last.date, -30));
-      if (base !== null && base > 0) {
-        const rate = (last.value - base) / base;
-        if (rate >= 0.03) growth.push({kind: 'growth', metric: m, date: last.date, value: last.value, rate: rate, headline: '直近30日で ' + bsFormatPercent(rate)});
-      }
-    });
-    milestones.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.threshold - a.threshold; });
-    growth.sort(function (a, b) { return b.rate - a.rate; });
-    return milestones.concat(growth).slice(0, limit);
-  }
-
   // 期間ボタンと年の選択から、表示する日付の範囲を返す。period: '7'|'30'|'90'|'365'|'all'、year: '' または 2025 など
   function bsRange(firstDate, dataEnd, period, year) {
     if (year) {
@@ -131,15 +78,6 @@
     const base = bsValueOn(series, bsAddDays(last.date, -30));
     if (base === null) return null;
     return {delta: last.value - base, rate: base > 0 ? (last.value - base) / base : null};
-  }
-
-  // 前日比：（今日 − 前日）÷ 前日。前日の値が無ければ null
-  function bsDayChange(series) {
-    if (!series.length) return null;
-    const last = series[series.length - 1];
-    const prev = bsValueOn(series, bsAddDays(last.date, -1));
-    if (prev === null || prev <= 0) return null;
-    return (last.value - prev) / prev;
   }
 
   // 出来事の日 d の後30日：V(d+29日) − V(d−1日)。最終日を超えるときは最終日まで（partial: true、days: 経った日数）。どちらかの値が無ければ null
@@ -194,19 +132,6 @@
       const end = e.end || e.date;
       return e.date <= to && end >= from;
     }).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
-  }
-
-  // 直近の活動：TV出演・ライブ公演・YouTube通常動画（Shorts は入れない）。today 以前＝実績、より後＝予定
-  function bsActivityItems(data, today) {
-    const programName = {};
-    ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
-    const items = [];
-    ((data.tv && data.tv.appearances) || []).forEach(function (a) { items.push({date: a.date, type: 'TV', title: programName[a.programId] || a.programId}); });
-    ((data.live && data.live.shows) || []).forEach(function (s) { items.push({date: s.date, type: 'LIVE', title: s.title + (s.venue ? '　' + s.venue : '')}); });
-    ((data.youtube && data.youtube.videos) || []).forEach(function (v) { if (v.type === 'normal') items.push({date: v.date, type: 'YouTube', title: v.title}); });
-    const planned = items.filter(function (i) { return i.date > today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    const done = items.filter(function (i) { return i.date <= today; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    return {planned: planned, done: done};
   }
 
   // ---- コンテンツ（TV出演・ライブ披露・YouTube）の集計 ----
@@ -322,19 +247,6 @@
 
   // ---- つながり ----
 
-  // 範囲の最初の日を100にした値（各日 ÷ 最初の日 × 100）。最初の日が欠測なら、範囲内で最初に値がある日を100にする。欠測は null のまま。
-  function bsNormalizeRows(rows, id) {
-    let base = null;
-    for (let i = 0; i < rows.length; i++) {
-      const v = rows[i][id];
-      if (typeof v === 'number' && isFinite(v) && v > 0) { base = v; break; }
-    }
-    return rows.map(function (r) {
-      const v = r[id];
-      return base !== null && typeof v === 'number' && isFinite(v) ? v / base * 100 : null;
-    });
-  }
-
   // 曲ごとの露出の日付。TV＝披露曲明細、ライブ＝披露集計対象（同じ公演の同じ曲は1回）、通常動画・Shorts＝SongID が一致する動画。
   // songs は対象の曲（BE:FIRST の曲）。返り値 {songId: {tv:[日付], live:[日付], normal:[日付], shorts:[日付]}}
   // 動画につながっている曲ID（配信の songIds。古いデータは songId の1つ）
@@ -381,61 +293,6 @@
     });
     ranked.sort(function (a, b) { return b.counts.total - a.counts.total || (a.song.Title < b.song.Title ? -1 : 1); });
     return {ranked: ranked, pending: pending};
-  }
-
-  // 1曲の発売後の内訳。windows ごとに {days, counts, complete}
-  function bsSongWindows(song, exposure, windows, dataEnd) {
-    if (!song.ReleaseDate) return [];
-    return windows.map(function (days) {
-      const to = bsAddDays(song.ReleaseDate, days - 1);
-      return {days: days, counts: bsExposureCount(exposure, song.ReleaseDate, to > dataEnd ? dataEnd : to), complete: to <= dataEnd};
-    });
-  }
-
-  // 長期：TVとライブの披露件数を、発売1年目（発売日〜+364日）と2年目以降で比べる。2年目以降がまだ来ていない曲は入れない
-  function bsLongTerm(songs, exposures, dataEnd) {
-    const rows = [];
-    songs.forEach(function (s) {
-      if (!s.ReleaseDate) return;
-      const secondStart = bsAddDays(s.ReleaseDate, 365);
-      if (secondStart > dataEnd) return;
-      const exp = exposures[String(s.SongID)];
-      const first = bsExposureCount(exp, s.ReleaseDate, bsAddDays(s.ReleaseDate, 364));
-      const later = bsExposureCount(exp, secondStart, dataEnd);
-      rows.push({song: s, first: first.tv + first.live, later: later.tv + later.live});
-    });
-    return rows.sort(function (a, b) { return (b.first + b.later) - (a.first + a.later) || (a.song.Title < b.song.Title ? -1 : 1); });
-  }
-
-  // 選曲：TV とライブの披露を曲ごとに。dataEnd までに発売された曲だけ。
-  //  rows＝[{song, tv, live, total}]（from〜to の件数）、buckets＝両方・ライブのみ・TVのみ・どちらもなし（from〜to で）、
-  //  top＝合計の多い順（1件以上）、dormant＝最後の披露から minGap 日以上たった曲（全期間で。長い順。{song, last, kind, days}）、
-  //  never＝一度も披露されていない曲（全期間で。発売の新しい順。{song, days}＝発売からの日数）
-  function bsSelectionStats(songs, exposures, from, to, dataEnd, minGap) {
-    const n = function (list) { return list.filter(function (d) { return d >= from && d <= to; }).length; };
-    const rows = [], buckets = {both: [], liveOnly: [], tvOnly: [], none: []}, dormant = [], never = [];
-    songs.forEach(function (s) {
-      if (s.ReleaseDate && s.ReleaseDate > dataEnd) return;
-      const e = exposures[String(s.SongID)];
-      if (!e) return;
-      const r = {song: s, tv: n(e.tv), live: n(e.live)};
-      r.total = r.tv + r.live;
-      rows.push(r);
-      (r.tv && r.live ? buckets.both : r.live ? buckets.liveOnly : r.tv ? buckets.tvOnly : buckets.none).push(r);
-      const lastTv = e.tv.filter(function (d) { return d <= dataEnd; }).sort().pop() || '';
-      const lastLive = e.live.filter(function (d) { return d <= dataEnd; }).sort().pop() || '';
-      const last = lastTv > lastLive ? lastTv : lastLive;
-      if (!last) never.push({song: s, days: s.ReleaseDate ? bsDaysBetween(s.ReleaseDate, dataEnd) : null});
-      else {
-        const days = bsDaysBetween(last, dataEnd);
-        if (days >= (minGap || 0)) dormant.push({song: s, last: last, kind: last === lastLive ? 'live' : 'tv', days: days});
-      }
-    });
-    const byTitle = function (a, b) { return String(a.song.Title) < String(b.song.Title) ? -1 : 1; };
-    const top = rows.filter(function (r) { return r.total > 0; }).sort(function (a, b) { return b.total - a.total || byTitle(a, b); });
-    dormant.sort(function (a, b) { return b.days - a.days || byTitle(a, b); });
-    never.sort(function (a, b) { return String(b.song.ReleaseDate || '') < String(a.song.ReleaseDate || '') ? -1 : String(b.song.ReleaseDate || '') > String(a.song.ReleaseDate || '') ? 1 : byTitle(a, b); });
-    return {rows: rows, buckets: buckets, top: top, dormant: dormant, never: never};
   }
 
   // ---- 楽曲 ----

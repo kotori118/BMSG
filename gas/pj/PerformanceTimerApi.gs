@@ -125,7 +125,7 @@ function savePerformanceTimer(payload) {
       }
     });
 
-    clearUniverseAnalysisMutationCaches_();
+    invalidateCoreReadCache_();
 
     return {
       ok: true,

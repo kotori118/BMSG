@@ -3,6 +3,13 @@
     if((currentRoute==='manage'||route==='manage')&&typeof parkManagementEditors_==='function')parkManagementEditors_();
     if(typeof resetUniverseCrossLinks==='function')resetUniverseCrossLinks();
     if(currentRoute==='metrics'&&route!=='metrics'&&typeof cleanupPerformanceTimerPage==='function')cleanupPerformanceTimerPage();
+    if(route==='analysis'){
+      // 旧 PART ANALYSIS の URL：メンバー・曲は 記録 へ、それ以外は 総合分析 の 歌割り へ
+      const p=routeParams||{};
+      routeParams=p.member?{page:'bestats',view:'members',member:p.member}:p.song?{page:'bestats',view:'songs',song:p.song}:{page:'overview',tab:'parts'};
+      if(p.sample)routeParams.sample=p.sample;
+      route=routeParams.page; google.script.history.replace(routeParams,routeParams,'');
+    }
     const meta = ROUTES[route]; currentRoute = route; setPageAtmosphere(route);
     if (!meta) { setTheme('v2'); setActiveNav(null); pageContent.innerHTML=render404(route); document.title='404 | BMSG UNIVERSE'; scrollAppToTop('smooth'); return; }
     setTheme(meta.theme); setActiveNav(meta.parent);
@@ -16,7 +23,6 @@
     else if(route==='profile'){pageContent.innerHTML=renderProfile();initProfilePage();}
     else if(route==='lyrics'){pageContent.innerHTML=renderLyrics();initLyricsPage(routeParams||{});}
     else if(route==='karaoke'){pageContent.innerHTML=renderKaraoke();initKaraokePage(routeParams||{});}
-    else if(route==='analysis'){pageContent.innerHTML=renderAnalysis();initAnalysisPage(routeParams||{});}
     else if(route==='overview'){pageContent.innerHTML=renderOverview();initOverviewPage(routeParams||{});}
     else if(route==='bestats'){pageContent.innerHTML=renderBeStats();initBeStatsPage(routeParams||{});}
     else if(route==='cards'){pageContent.innerHTML=renderCards();initCardPage(routeParams||{});}
@@ -72,7 +78,7 @@
     // よく使うデータを、最初の画面を出した後の空き時間に先読みする（次に開く画面がすぐ出る）
     if (typeof loadUniverseGroupPhotos === 'function') loadUniverseGroupPhotos();
     if (google.script.prefetch) setTimeout(function () {
-      google.script.prefetch([['getLyricsCatalog', []], ['getLyricsParts', []], ['getProfileMembers', []], ['getAnalysisBootstrap', []], ['getGroupPhotos', []]].concat(userId ? [['getUniverseHomeBootstrap', [userId]], ['getTradingCardBootstrap', [userId]]] : []));
+      google.script.prefetch([['getLyricsCatalog', []], ['getLyricsParts', []], ['getProfileMembers', []], ['getGroupPhotos', []]].concat(userId ? [['getUniverseHomeBootstrap', [userId]], ['getTradingCardBootstrap', [userId]]] : []));
     }, 1500);
   }
 

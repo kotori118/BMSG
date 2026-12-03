@@ -40,7 +40,7 @@ function registerSongLyricsGuest(payload) {
   payload = payload || {};
   slmRequireUser_(payload.userId);
   try { return registerSongLyricsGuestForUniverse(payload); }
-  finally { clearUniverseAnalysisMutationCaches_(); }
+  finally { invalidateCoreReadCache_(); }
 }
 
 function saveNewSongLyricsManagement(payload) {

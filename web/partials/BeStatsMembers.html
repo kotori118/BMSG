@@ -10,7 +10,11 @@
     const info = bsPartInfo_();
     if (!info) { panel.innerHTML = '<div class="ui-empty">歌割りのデータはまだ届いていません</div>'; return; }
     const s = bsMembersState_();
-    if (info.ids.indexOf(s.id) < 0) s.id = info.ids[0];
+    if (info.ids.indexOf(s.id) < 0) {
+      // 古いリンクは名前で来ることがある
+      const byName = info.members.find(function (m) { return m.name === s.id; });
+      s.id = byName ? byName.id : info.ids[0];
+    }
     const chips = '<div class="bestats-tags" role="group" aria-label="メンバー">' + info.members.map(function (m) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (m.id === s.id ? 'true' : 'false') + '" onclick="selectBeStatsMember(\'' + escapeHtml(m.id) + '\')"><span class="ui-dot" style="--accent:' + escapeHtml(m.color) + '"></span> ' + escapeHtml(m.name) + '</button>';
     }).join('') + '</div>';

@@ -28,7 +28,6 @@ function universeApiActions_() {
     drawTradingCard: { fn: drawTradingCard, read: false },
     exchangePokerCards: { fn: exchangePokerCards, read: false },
     finalizePokerHand: { fn: finalizePokerHand, read: false },
-    getAnalysisBootstrap: { fn: getAnalysisBootstrap, read: true },
     getCatalogManagementBootstrap: { fn: getCatalogManagementBootstrap, read: true },
     getCatalogManagementDeletePreview: { fn: getCatalogManagementDeletePreview, read: true },
     getCatalogManagementMemberDeletePreview: { fn: getCatalogManagementMemberDeletePreview, read: true },

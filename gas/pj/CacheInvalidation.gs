@@ -63,11 +63,6 @@ function clearUniverseSongMutationCaches_() {
   clearUniverseCacheKeys_(keys);
 }
 
-// 分析・歌詞などの読み取りは DB の版で保存している（CoreRepository.gs）。版を変えて作り直させる。
-function clearUniverseAnalysisMutationCaches_() {
-  invalidateCoreReadCache_();
-}
-
 function clearUniverseCacheKeys_(keys) {
   const unique = Array.from(new Set((keys || []).filter(String)));
   if (!unique.length) return;

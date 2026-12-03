@@ -1,7 +1,7 @@
 // Originally imported from kotori118/BMSG-PJ CrossLinksApi.gs (2026-11-21). This repository is now the source: edit this file directly.
 /**
  * PHASE5 cross-feature read-only adapters.
- * Cross-feature data belongs here so PROFILE / LYRICS / ANALYSIS / CARD
+ * Cross-feature data belongs here so PROFILE / LYRICS / 記録 / CARD
  * can stay focused on their own service responsibilities.
  */
 function getUniverseMemberCreativeCredits(memberId) {

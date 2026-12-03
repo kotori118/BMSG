@@ -6,7 +6,7 @@
 const UNIVERSE_SEARCH_CACHE_KEY_ = 'UNIVERSE_SEARCH_INDEX_V3';
 const UNIVERSE_SEARCH_CACHE_SECONDS_ = 300;
 const UNIVERSE_SEARCH_CARD_RARITIES_ = Object.freeze({N:true,R:true,SR:true,SSR:true});
-const UNIVERSE_SEARCH_TYPE_ORDER_ = Object.freeze({MEMBER:0,ANALYSIS:1,SONG:2,CARD:3,LYRICS:4});
+const UNIVERSE_SEARCH_TYPE_ORDER_ = Object.freeze({MEMBER:0,RECORD:1,SONG:2,CARD:3,LYRICS:4});
 
 function getUniverseSearchResults(query) {
   const q = String(query == null ? '' : query).trim();
@@ -45,10 +45,10 @@ function getUniverseSearchResults(query) {
 
     matchedMembers.forEach(function(member) {
       results.push({
-        type:'ANALYSIS', id:'member-' + member.memberId, memberId:member.memberId,
+        type:'RECORD', id:'member-' + member.memberId, memberId:member.memberId,
         memberName:member.displayName,
-        title:member.displayName + ' メンバー別分析',
-        subtitle:'ANALYSIS · メンバー別分析',
+        title:member.displayName + ' の記録',
+        subtitle:'記録 · メンバー',
         rank:searchNameRank_(member.displayName, q)
       });
     });

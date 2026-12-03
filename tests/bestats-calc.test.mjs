@@ -7,12 +7,10 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap', 'bsOverviewUnits', 'bsOverviewRange', 'bsMonthList', 'bsActivityDates', 'bsMonthlyCounts', 'bsRangeCounts', 'bsMonthEndValues', 'bsValueAtOrBefore', 'bsMetricChange', 'bsMetricAroundReleases', 'bsSongFilter', 'bsPeriodSongs', 'bsPartsAverage', 'bsLastPerformed', 'bsShareAndStage', 'bsPartSongsIn', 'bsPartsByPeriod', 'bsEvenPoints', 'bsOpeningGrid', 'bsSongKind', 'bsCreatorsIn', 'bsCreatorSummary', 'bsMemberCredits'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsRange', 'bsLast30', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap', 'bsOverviewUnits', 'bsOverviewRange', 'bsMonthList', 'bsActivityDates', 'bsMonthlyCounts', 'bsRangeCounts', 'bsMonthEndValues', 'bsValueAtOrBefore', 'bsMetricChange', 'bsMetricAroundReleases', 'bsSongFilter', 'bsPeriodSongs', 'bsPartsAverage', 'bsLastPerformed', 'bsShareAndStage', 'bsPartSongsIn', 'bsPartsByPeriod', 'bsEvenPoints', 'bsOpeningGrid', 'bsSongKind', 'bsCreatorsIn', 'bsCreatorSummary', 'bsMemberCredits'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
-
-const daily = (id, start, values) => values.map((v, i) => ({date: api.bsAddDays(start, i), [id]: v}));
 
 test('数の出し方：万・億・桁区切り・符号・率', () => {
   assert.equal(api.bsFormatCount(1805124481), '18.1億');
@@ -24,66 +22,6 @@ test('数の出し方：万・億・桁区切り・符号・率', () => {
   assert.equal(api.bsFormatSigned(33000), '+3.3万');
   assert.equal(api.bsFormatPercent(0.0833), '+8.33%');
   assert.equal(api.bsFormatPercent(-0.05), '−5.00%');
-});
-
-test('節目：人は10万・50万・100万のあと50万ごと、回は1,000万・5,000万・1億のあと1億ごと', () => {
-  assert.deepEqual(Array.from(api.bsMilestonesUpTo('人', 2600000)), [100000, 500000, 1000000, 1500000, 2000000, 2500000]);
-  assert.deepEqual(Array.from(api.bsMilestonesUpTo('回', 220000000)), [10000000, 50000000, 100000000, 200000000]);
-  assert.equal(api.bsMilestoneLabel(2500000, '人'), '250万人');
-  assert.equal(api.bsMilestoneLabel(10000000, '回'), '1,000万回');
-  assert.equal(api.bsMilestoneLabel(1800000000, '回'), '18億回');
-});
-
-const people = {id: 'subs', name: '登録者', media: 'youtube', unit: '人'};
-
-test('注目の動き：7日以内に初めて節目を越えたものだけ', () => {
-  // 7日の窓は 2026-11-23〜2026-11-29。11-25 に 100万人を越える
-  const d = daily('subs', '2026-11-23', [990000, 995000, 1000500, 1002000, 1003000, 1004000, 1005000]);
-  const moves = api.bsNotableMoves([people], d, '2026-11-29');
-  assert.equal(moves.length, 1);
-  assert.equal(moves[0].headline, '100万人に到達');
-  assert.equal(moves[0].date, '2026-11-25');
-});
-
-test('注目の動き：窓の外・最初の観測日・一度越えたあと戻って再び越えた場合は入れない', () => {
-  const old = daily('subs', '2026-11-01', [990000, 1001000, 1002000, 1003000, 1004000, 1005000, 1006000, 1007000, 1008000, 1009000, 1010000, 1011000, 1012000, 1013000, 1014000, 1015000, 1016000, 1017000, 1018000, 1019000, 1020000, 1021000, 1022000, 1023000, 1024000, 1025000, 1026000, 1027000, 1028000]);
-  assert.equal(api.bsNotableMoves([people], old, '2026-11-29').filter((m) => m.kind === 'milestone').length, 0);
-  const first = daily('subs', '2026-11-29', [1500000]);
-  assert.equal(api.bsNotableMoves([people], first, '2026-11-29').length, 0);
-  const dip = daily('subs', '2026-11-20', [1001000, 999000, 998000, 997000, 996000, 995000, 994000, 1002000, 1003000, 1004000]);
-  assert.equal(api.bsNotableMoves([people], dip, '2026-11-29').filter((m) => m.kind === 'milestone').length, 0);
-});
-
-test('注目の動き：30日で3%以上の伸び。30日前の値が無ければ対象外。増加率の高い順', () => {
-  const a = {id: 'a', name: 'A', media: 'x', unit: '人'};
-  const b = {id: 'b', name: 'B', media: 'x', unit: '人'};
-  const c = {id: 'c', name: 'C', media: 'x', unit: '人'};
-  const rows = [];
-  for (let i = 0; i <= 30; i++) {
-    const row = {date: api.bsAddDays('2026-10-30', i)};
-    row.a = i === 0 ? 100000 : 100000 + i * 100;       // +3.0%
-    row.b = i === 0 ? 100000 : 100000 + i * 200;       // +6.0%
-    row.c = i === 0 ? null : 100000 + i * 50;          // 30日前が欠測
-    rows.push(row);
-  }
-  const moves = api.bsNotableMoves([a, b, c], rows, '2026-11-29');
-  assert.deepEqual(Array.from(moves.map((m) => m.metric.id)), ['b', 'a']);
-  assert.equal(moves[0].headline, '直近30日で +6.00%');
-});
-
-test('注目の動き：最大5件、節目が先', () => {
-  const metrics = Array.from({length: 7}, (_, i) => ({id: 'm' + i, name: 'M' + i, media: 'x', unit: '人'}));
-  const rows = [];
-  for (let i = 0; i <= 30; i++) {
-    const row = {date: api.bsAddDays('2026-10-30', i)};
-    metrics.forEach((m, k) => { row[m.id] = 730000 + i * 10000 + k * 1000; }); // 100万人を 11-26 ごろに越える
-    rows.push(row);
-  }
-  const moves = api.bsNotableMoves(metrics, rows, '2026-11-29');
-  assert.ok(moves.length <= 5);
-  assert.equal(moves.filter((m) => m.kind === 'milestone').length > 0, true);
-  const firstGrowth = moves.findIndex((m) => m.kind === 'growth');
-  if (firstGrowth >= 0) assert.ok(moves.slice(0, firstGrowth).every((m) => m.kind === 'milestone'));
 });
 
 test('期間：年を選ぶとその年の範囲、期間ボタンは最終日から', () => {
@@ -99,7 +37,6 @@ test('増減：直近30日・前日比・後30日。欠測は補わない', () =
   for (let i = 0; i <= 60; i++) rows.push({date: api.bsAddDays('2026-10-01', i), v: 1000 + i * 10});
   const s = api.bsSeries(rows, 'v');
   assert.deepEqual({...api.bsLast30(s)}, {delta: 300, rate: 300 / 1300});
-  assert.equal(api.bsDayChange(s), 10 / 1590);
   // 出来事の日 d：V(d+29) − V(d−1)
   assert.deepEqual({...api.bsAfter30(s, '2026-10-11')}, {delta: (1000 + 39 * 10) - (1000 + 9 * 10), rate: 300 / 1090, partial: false, days: 30});
   // 30日たっていない：最終日まで、途中の日数つき（最終日の出来事は1日）
@@ -117,17 +54,6 @@ test('年ごとの平均と出来事の一覧', () => {
   assert.deepEqual(Array.from(api.bsYearlyAverages(api.bsSeries(rows, 'v')), (y) => ({...y})), [{year: '2025', avg: 15}, {year: '2026', avg: 100}]);
   const events = [{date: '2026-01-10', kind: 'release', name: 'A'}, {date: '2025-11-10', end: '2026-01-05', kind: 'year_end', name: '年末'}, {date: '2026-03-01', kind: 'tv', name: 'B'}];
   assert.deepEqual(Array.from(api.bsEventsInRange(events, '2026-01-01', '2026-02-01'), (e) => e.name), ['A', '年末']);
-});
-
-test('直近の活動：Shorts は入れない。今日より後が予定', () => {
-  const data = {
-    tv: {programs: [{programId: 'P', name: '番組'}], appearances: [{date: '2026-11-01', programId: 'P'}]},
-    live: {shows: [{date: '2026-12-10', title: 'ツアー', venue: '会場'}]},
-    youtube: {videos: [{date: '2026-11-10', title: '動画', type: 'normal'}, {date: '2026-11-11', title: 'ショート', type: 'shorts'}]},
-  };
-  const r = api.bsActivityItems(data, '2026-11-28');
-  assert.deepEqual(Array.from(r.planned, (i) => i.type), ['LIVE']);
-  assert.deepEqual(Array.from(r.done, (i) => i.title), ['動画', '番組']);
 });
 
 test('コンテンツ：期間の範囲と月ごと・年ごとの棒', () => {
@@ -189,14 +115,6 @@ test('コンテンツ：ジャンル別と出演履歴の記号', () => {
   assert.deepEqual(['○', '×', '予', '？', ''].map(api.bsMatrixSymbol), ['○', '×', '予', '－', '－']);
 });
 
-test('つながり：範囲の最初の日を100にそろえる（最初が欠測なら最初に値がある日）', () => {
-  const rows = [{a: 200, b: null}, {a: 220, b: 50}, {a: null, b: 100}];
-  const round = (list) => Array.from(list, (v) => (v === null ? null : Math.round(v * 100) / 100));
-  assert.deepEqual(round(api.bsNormalizeRows(rows, 'a')), [100, 110, null]);
-  assert.deepEqual(round(api.bsNormalizeRows(rows, 'b')), [null, 100, 200]);
-  assert.deepEqual(Array.from(api.bsNormalizeRows([{a: null}], 'a')), [null]);
-});
-
 const songsList = [
   {SongID: '1', Title: 'A', ReleaseDate: '2025-01-01'},
   {SongID: '2', Title: 'B', ReleaseDate: '2026-11-20'},
@@ -221,26 +139,6 @@ test('つながり：発売後の順位は期間が終わった曲だけ。終�
   assert.deepEqual(Array.from(r.ranked, (x) => x.song.Title), ['A', 'C']);
   assert.equal(r.ranked[0].counts.total, 4);
   assert.deepEqual(Array.from(r.pending), ['B']);
-  const w = api.bsSongWindows(songsList[1], ex['2'], [30, 90, 365], '2026-11-29');
-  assert.deepEqual(Array.from(w, (x) => x.complete), [false, false, false]);
-});
-
-test('つながり：長期は2年目以降が来た曲だけ。選曲は組み合わせ・多い順・ご無沙汰・未披露', () => {
-  const ex = api.bsSongExposures(songsList, exposureData);
-  const rows = api.bsLongTerm(songsList, ex, '2026-11-29');
-  assert.deepEqual(Array.from(rows, (r) => [r.song.Title, r.first, r.later]), [['A', 2, 1], ['C', 0, 0]]);
-  const sel = JSON.parse(JSON.stringify(api.bsSelectionStats(songsList, ex, '0000-01-01', '2026-11-29', '2026-11-29', 90)));
-  const titles = (list) => list.map((x) => x.song.Title);
-  assert.deepEqual(titles(sel.buckets.both), ['A']);
-  assert.deepEqual(titles(sel.buckets.none), ['B', 'C']);
-  assert.deepEqual(sel.top.map((x) => [x.song.Title, x.tv, x.live]), [['A', 2, 1]]);
-  assert.deepEqual(sel.dormant, [{song: songsList[0], last: '2026-03-01', kind: 'tv', days: 273}]);
-  assert.deepEqual(sel.never.map((x) => [x.song.Title, x.days]), [['B', 9], ['C', 546]]);
-  // 期間を絞ると件数と組み合わせが変わる。まだ発売していない曲は入らない。ご無沙汰は minGap 日以上だけ
-  const later = JSON.parse(JSON.stringify(api.bsSelectionStats(songsList, ex, '2026-01-01', '2026-11-29', '2026-11-29', 300)));
-  assert.deepEqual(titles(later.buckets.tvOnly), ['A']);
-  assert.deepEqual(later.dormant, []);
-  assert.equal(JSON.parse(JSON.stringify(api.bsSelectionStats(songsList, ex, '0000-01-01', '2026-11-01', '2026-11-01', 0))).rows.length, 2);
 });
 
 const songData = {
