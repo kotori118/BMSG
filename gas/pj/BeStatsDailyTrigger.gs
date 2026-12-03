@@ -1,7 +1,7 @@
 /**
  * 記録・総合分析のデータ（R2 の JSON）を毎日作り直すための、GAS の時間トリガー。
  * GitHub の予定実行は混むと遅れたり飛ばされたりするので、GAS から決まった時刻に
- * .github/workflows/bestats.yml を「手動実行」（workflow_dispatch）で頼む。GitHub の予定実行は予備として残す。
+ * .github/workflows/bestats.yml を「手動実行」（workflow_dispatch）で頼む。GitHub の予定実行は使わない（ワークフローから外した）。
  *
  * 準備（1回だけ。docs/bestats-setup.md の F）：
  *   1. GitHub で、このリポジトリの「Actions：Read and write」だけを持つトークンを作る

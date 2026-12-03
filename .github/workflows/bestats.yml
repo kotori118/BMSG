@@ -2,13 +2,10 @@ name: BE:STATS data
 
 # 毎日、正本のスプレッドシートから JSON を作って Cloudflare R2 に置く。
 # 毎日の実行は GAS の時間トリガー（gas/pj/BeStatsDailyTrigger.gs）が 22 時台に workflow_dispatch（dry_run=false）で頼む。
-# GitHub の予定実行（22:17・朝 5:47）は混むと遅れたり飛ばされたりするので、予備として残す（同じデータを作り直すだけなので、何回動いても問題ない）。
+# GitHub の予定実行（schedule）は混むと遅れたり飛ばされたりするので使わない（2026-12-04 に外した）。
 # Muse の定例（21:37）のあとに動く。手動で動かすときは、GitHub の Actions 画面から「Run workflow」。
 # 手動のときは「dry_run」を true にすると、作るだけで R2 には送らない（最初の確認用）。
 on:
-  schedule:
-    - cron: '17 13 * * *'
-    - cron: '47 20 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

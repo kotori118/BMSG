@@ -342,10 +342,9 @@ test('Google：サービスアカウントの署名つきトークン要求と�
   await assert.rejects(readSheets('T', 'ID', ['x'], async () => ({ok: false, status: 403, json: async () => ({error: {message: 'forbidden'}})})), /閲覧者/);
 });
 
-test('ワークフロー：毎日 22:30 JST（13:30 UTC）と手動実行、秘密情報の名前', () => {
+test('ワークフロー：手動実行だけ（毎日の分は GAS の時間トリガーが頼む。GitHub の予定実行は使わない）、秘密情報の名前', () => {
   const yml = fs.readFileSync(new URL('../.github/workflows/bestats.yml', import.meta.url), 'utf8');
-  assert.match(yml, /cron: '17 13 \* \* \*'/);
-  assert.match(yml, /cron: '47 20 \* \* \*'/);
+  assert.doesNotMatch(yml, /^\s*schedule:/m);
   assert.match(yml, /workflow_dispatch:/);
   for (const name of ['GOOGLE_SERVICE_ACCOUNT_JSON', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']) assert.match(yml, new RegExp(`secrets\\.${name}`));
 });

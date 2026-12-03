@@ -88,7 +88,7 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
   - 曲で見る所は 全曲／表題曲／表題曲以外 で絞れる。曲名や点を押すと記録の曲のページへ。並べるだけで、関係（原因）は書かない。
 - データは Cloudflare R2 の JSON（`manifest.json` と 8 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
-- 配信側：`.github/workflows/bestats.yml` が `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。毎日の実行は GAS の時間トリガー（`gas/pj/BeStatsDailyTrigger.gs`、22 時台）が GitHub に頼む。GitHub の予定実行（22:17・朝 5:47。日本時間）は遅れたり飛ばされたりするので予備。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
+- 配信側：`.github/workflows/bestats.yml` が `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。毎日の実行は GAS の時間トリガー（`gas/pj/BeStatsDailyTrigger.gs`、22 時台）が GitHub に頼む。GitHub の予定実行は遅れたり飛ばされたりするので使わない。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
 - 画面をまたいで使う部品（グラフ・出来事・開閉する行・動画の一覧・1曲のページ）は `BeStatsShared.html`。
 - 楽曲：一覧（歌割りの帯、並べ替え＝披露・露出の多い順／発売の新しい順／均等度の高い順、形態＝表題曲・シングル・アルバム・デジタル、曲名検索、制作者で絞る）。1曲のページ：順位つきの数字・歌割り（均等度・割合の帯・パートの順番・歌い出し／歌い終わり・Shorts のメンバータグ）・この曲のあゆみ・年ごとの露出・作詞／作曲／振付（押すとその人の曲の一覧）・同じ CD の曲・記録の一覧・歌詞ページへ。
 - メンバー：1人を選ぶと、歌唱・センターの平均割合、歌い出し／歌い終わりの曲数、曲ごとの割合の推移（点線＝6人同じ。点を押すと曲へ）、割合の高い曲、よく一緒になる相手（歌の受け渡し・掛け合い・Shorts で一緒）、年ごとの Shorts タグ、記録、よく歌う言葉、本人が制作に関わった曲、プロフィールへ（`bsMemberSummary`）。
