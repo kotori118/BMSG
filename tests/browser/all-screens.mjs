@@ -134,6 +134,36 @@ for (const id of memberIds) {
   }, id));
 }
 
+// 3. 総合分析（サンプルデータ）：タブ × 期間の単位、絞り込み・ランキング・数字の切り替え、曲へのリンク
+await check('総合分析 読み込み', async () => {
+  await open('page=overview&sample=1');
+  await page.waitForFunction(() => typeof beStatsState !== 'undefined' && !!beStatsState.data && !!document.getElementById('overviewPanel'), null, { timeout: 15000 }).catch(() => {});
+  const ok = await page.evaluate(() => !!document.querySelector('#overviewPanel .bestats-section'));
+  if (!ok) throw new Error('総合分析が出ません');
+});
+for (const tab of ['summary', 'activity', 'parts', 'credits', 'compare']) {
+  for (const unit of ['all', 'year', 'release']) {
+    await check(`総合分析 ${tab} ${unit}`, () => run(([t, u]) => {
+      selectOverviewTab(t); setOverviewUnit(u);
+      const list = u === 'all' ? [] : ovBase_().units[u];
+      if (list.length > 1) { setOverviewFrom(list[0].key); setOverviewTo(list[list.length - 1].key); setOverviewTo(list[0].key); }
+    }, [tab, unit]));
+  }
+}
+await check('総合分析 切り替え・もっと見る・曲へ', () => run(() => {
+  selectOverviewTab('activity'); setOverviewUnit('all');
+  OVERVIEW_FILTERS.forEach((f) => setOverviewFilter(f[0]));
+  BS_SONG_RANKS.forEach((r) => setOverviewRank(r[0]));
+  beStatsState.data.metrics.metrics.forEach((m) => setOverviewMetric(m.id));
+  document.querySelectorAll('#overviewPanel .bestats-more').forEach((b) => b.click());
+  const map = overviewCharts.find((c) => c.config.type === 'scatter');
+  if (map) map.options.onClick({}, [{index: 0}]);
+  const link = document.querySelector('#overviewPanel .ui-link[onclick*="openOverviewSong"]');
+  if (!link) throw new Error('曲のリンクがありません');
+  link.click();
+  if (currentRoute !== 'bestats' || !bsSongsState_().song) throw new Error('総合分析から曲のページへ移れません');
+}));
+
 await browser.close();
 server.close();
 

@@ -25,6 +25,9 @@
     beStatsState.sample = params.sample === '1' || params.sample === 1;
     const view = BESTATS_OLD_VIEWS[params.view] || params.view;
     beStatsState.view = BESTATS_VIEWS.indexOf(view) >= 0 ? view : 'songs';
+    // 総合分析などから、曲・メンバーを指定して開く
+    if (params.song) { const s = bsSongsState_(); s.song = String(params.song); s.check = false; }
+    if (params.member) bsMembersState_().id = String(params.member);
     renderBeStatsView();
     if (beStatsState.data && beStatsState.dataSample === beStatsState.sample) return;
     loadBeStatsData_();
@@ -67,6 +70,7 @@
     }).then(function () {
       beStatsState.loading = false;
       if (currentRoute === 'bestats') renderBeStatsView();
+      else if (currentRoute === 'overview') renderOverviewView();
     });
   }
 

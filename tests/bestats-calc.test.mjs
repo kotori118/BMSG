@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap', 'bsOverviewUnits', 'bsOverviewRange', 'bsMonthList', 'bsActivityDates', 'bsMonthlyCounts', 'bsRangeCounts', 'bsMonthEndValues', 'bsValueAtOrBefore', 'bsMetricChange', 'bsMetricAroundReleases', 'bsSongFilter', 'bsPeriodSongs', 'bsPartsAverage', 'bsLastPerformed', 'bsShareAndStage'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -532,4 +532,76 @@ test('メンバーのまとめ：割合の平均・歌い出し・相手・言�
   assert.deepEqual(r.phrases[1].words, [{word: '君', count: 1}, {word: '仲間', count: 0}]);
   assert.equal(r.best.share.SongID, '2');
   assert.equal(r.best.sec.SongID, '2');
+});
+
+test('総合分析：期間の単位と範囲（前の同じ長さ）', () => {
+  const events = [{kind: 'release', date: '2023-03-01', name: 'A'}, {kind: 'release', date: '2024-02-01', name: 'B'}, {kind: 'release', date: '2024-01-15', name: 'X', pre: true}];
+  const u = plain(api.bsOverviewUnits(events, '2022-05-10', '2024-06-30'));
+  assert.deepEqual(u.year.map((y) => [y.key, y.from, y.to]), [['2022', '2022-01-01', '2022-12-31'], ['2023', '2023-01-01', '2023-12-31'], ['2024', '2024-01-01', '2024-06-30']]);
+  assert.deepEqual(u.release.map((r) => [r.name, r.from, r.to]), [['A期', '2023-03-01', '2024-01-31'], ['B期', '2024-02-01', '2024-06-30']]);
+  const all = plain(api.bsOverviewRange([], '', '', '2022-05-10', '2024-06-30'));
+  assert.deepEqual([all.from, all.to, all.label, all.prev], ['2022-05-10', '2024-06-30', '全期間', null]);
+  const y = plain(api.bsOverviewRange(u.year, '2024', '2023', '2022-05-10', '2024-06-30'));
+  assert.deepEqual([y.from, y.to, y.label], ['2023-01-01', '2024-06-30', '2023年〜2024年']);
+  assert.deepEqual(y.prev, {from: '2022-05-10', to: '2022-12-31', partial: true});
+  const one = plain(api.bsOverviewRange(u.year, '2023', '2023', '2022-05-10', '2024-06-30'));
+  assert.deepEqual([one.label, one.prev.from, one.prev.to, one.prev.partial], ['2023年', '2022-05-10', '2022-12-31', true]);
+  const r = plain(api.bsOverviewRange(u.release, '2024-02-01', '2024-02-01', '2022-05-10', '2024-06-30'));
+  assert.deepEqual([r.from, r.to, r.prev.from, r.prev.to, r.prev.partial], ['2024-02-01', '2024-06-30', '2023-09-03', '2024-01-31', false]);
+});
+
+test('総合分析：月の一覧・月ごとの回数・範囲の回数', () => {
+  assert.deepEqual(plain(api.bsMonthList('2023-11-20', '2024-02-01')), ['2023-11', '2023-12', '2024-01', '2024-02']);
+  const data = {tv: {appearances: [{date: '2024-01-02'}, {date: '2024-01-20'}]}, live: {shows: [{date: '2024-02-01'}]},
+    youtube: {videos: [{date: '2023-12-01', type: 'normal'}, {date: '2024-01-05', type: 'shorts'}]}};
+  const dates = plain(api.bsActivityDates(data));
+  assert.deepEqual(dates, {tv: ['2024-01-02', '2024-01-20'], live: ['2024-02-01'], normal: ['2023-12-01'], shorts: ['2024-01-05']});
+  assert.deepEqual(plain(api.bsMonthlyCounts(dates, ['2023-12', '2024-01', '2024-02'])), {tv: [0, 2, 0], live: [0, 0, 1], normal: [1, 0, 0], shorts: [0, 1, 0]});
+  assert.deepEqual(plain(api.bsRangeCounts(dates, '2024-01-01', '2024-01-31')), {tv: 2, live: 0, normal: 0, shorts: 1, video: 1});
+});
+
+test('総合分析：数字の月末・変化・発売の前後', () => {
+  const s = [{date: '2024-01-01', value: 100}, {date: '2024-01-31', value: 120}, {date: '2024-03-10', value: 150}, {date: '2024-03-31', value: 160}];
+  assert.deepEqual(plain(api.bsMonthEndValues(s, ['2024-01', '2024-02', '2024-03'])), [120, null, 160]);
+  assert.equal(api.bsValueAtOrBefore(s, '2024-02-15').value, 120);
+  assert.equal(api.bsValueAtOrBefore(s, '2023-12-31'), null);
+  const c = plain(api.bsMetricChange(s, '2024-01-15', '2024-03-31'));
+  assert.deepEqual([c.delta, c.rate], [40, 40 / 120]);
+  assert.equal(api.bsMetricChange(s, '2024-02-01', '2024-02-28'), null);
+  const daily = [];
+  for (let i = 0; i < 90; i++) daily.push({date: api.bsAddDays('2024-01-01', i), value: 1000 + i * (i >= 45 ? 3 : 1)});
+  const r = plain(api.bsMetricAroundReleases(daily, [{name: 'A', from: '2024-02-15'}, {name: 'B', from: '2024-03-20'}, {name: 'C', from: '2023-12-01'}], 10, '2024-03-25'));
+  assert.equal(r[0].before, daily[44].value - daily[35].value);
+  assert.equal(r[0].after, daily[54].value - daily[44].value);
+  assert.equal(r[1].after, null);
+  assert.deepEqual([r[2].before, r[2].after], [null, null]);
+});
+
+test('総合分析：範囲の曲（発売・披露・新旧・表題曲で絞る）', () => {
+  const songs = [{SongID: '1', Title: 'A', ReleaseDate: '2023-05-01', IsTitleTrack: true}, {SongID: '2', Title: 'B', ReleaseDate: '2024-03-01', IsTitleTrack: true},
+    {SongID: '3', Title: 'C', ReleaseDate: '2024-04-01', IsTitleTrack: false}];
+  const exposures = {'1': {tv: ['2024-02-01', '2024-05-01'], live: ['2024-06-01'], normal: [], shorts: []}, '2': {tv: ['2024-03-05'], live: [], normal: [], shorts: []},
+    '3': {tv: [], live: [], normal: [], shorts: []}};
+  const r = plain(api.bsPeriodSongs(songs, exposures, '2024-01-01', '2024-12-31', 'all'));
+  assert.deepEqual(r.released.map((x) => x.SongID), ['2', '3']);
+  assert.equal(r.titleCount, 1);
+  assert.deepEqual(r.performed.map((x) => [x.song.SongID, x.count, x.isNew]), [['1', 3, false], ['2', 1, true]]);
+  assert.deepEqual([r.newCount, r.oldCount], [1, 1]);
+  assert.deepEqual(plain(api.bsPeriodSongs(songs, exposures, '2024-01-01', '2024-12-31', 'other')).released.map((x) => x.SongID), ['3']);
+  assert.deepEqual(plain(api.bsPeriodSongs(songs, exposures, '2024-01-01', '2024-12-31', 'title')).performed.length, 2);
+});
+
+test('総合分析：歌割りの平均・最後の披露・割合と披露', () => {
+  const targets = [{SongID: '1', sing: {M101: 30, M102: 10, M103: 20}, center: null}, {SongID: '2', sing: {M101: 10, M102: 10, M103: 10}, center: null}, {SongID: '3', sing: null}];
+  const a = plain(api.bsPartsAverage(targets, M, null, 'sing'));
+  assert.equal(a.songs, 2);
+  assert.deepEqual(a.members.map((m) => m.share), [41.7, 25, 33.3]);
+  assert.equal(plain(api.bsPartsAverage(targets, M, ['2'], 'sing')).evenness, 100);
+  assert.equal(plain(api.bsPartsAverage(targets, M, ['3'], 'sing')).evenness, null);
+  const exposures = {'1': {tv: ['2024-01-01', '2024-03-01'], live: ['2024-02-01'], normal: [], shorts: []}, '2': {tv: [], live: [], normal: [], shorts: []}};
+  const songs = [{SongID: '1', ReleaseDate: '2023-01-01'}, {SongID: '2', ReleaseDate: '2024-01-01'}, {SongID: '9', ReleaseDate: '2025-01-01'}];
+  assert.deepEqual(plain(api.bsLastPerformed(songs, exposures, '2024-03-11')).map((x) => [x.song.SongID, x.last, x.days]), [['1', '2024-03-01', 10], ['2', null, 70]]);
+  const st = plain(api.bsShareAndStage(targets, M, exposures, '2024-01-01', '2024-12-31'));
+  assert.deepEqual(st[0], {id: 'M101', high: {songs: 1, avg: 3}, low: {songs: 1, avg: 0}});
+  assert.deepEqual(st[1], {id: 'M102', high: {songs: 0, avg: null}, low: {songs: 2, avg: 1.5}});
 });

@@ -79,6 +79,9 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 ## BE:STATS（活動分析）
 
 - DATA 画面の「記録」（曲・メンバー・活動・数字を1つずつ調べる）。上のタブ 4 つ（楽曲 / メンバー / 活動 / 指標。古い URL の `view=content` は活動、`home`・`links` は楽曲へ）。歌割り（`parts.json`）は manifest にあるときだけ読む（無くても他のタブは出る）。画面は `web/partials/BeStats*.html`、計算（画面に触らない関数）は `BeStatsCalc.html`（`tests/bestats-calc.test.mjs` が同じものを動かす）。
+- DATA 画面の「総合分析」（`page=overview`。画面は `OverviewPage.html`・`OverviewScripts.html`。データは記録と同じ R2 の JSON）。タブは まとめ / 活動 / 歌割り / 制作 / 比べる（歌割り・制作・比べるは作成中）。期間は 全期間／年／リリース期（`bsReleasePeriods`）を選び、「から」「まで」で範囲にする。増減は前の同じ長さの期間（`bsOverviewRange`）との差。
+  - まとめ：活動の量・発売・披露した曲（新曲と前からの曲）・歌割り（期間に出た6人の曲の平均）・数字の増え方・いちばん披露された曲のカード。
+  - 活動：月ごとの活動の量（選んだ期間に色、発売に短い線）、数字の月末の線（記録の無い月は点線）、発売の前後30日の数字、歌割りと披露（割合が6人同じより多い曲とそれ以外の披露回数の平均）、全曲マップ、最後に披露した日、発売後30日の露出、曲ごとの動画の動き。曲で見る所は 全曲／表題曲／表題曲以外 で絞れる。曲名を押すと記録の曲のページへ。並べるだけで、関係（原因）は書かない。
 - データは Cloudflare R2 の JSON（`manifest.json` と 8 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
 - 配信側：`.github/workflows/bestats.yml` が毎日 22:17（予備で朝 5:47 にも。日本時間）に `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。

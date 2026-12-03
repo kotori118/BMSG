@@ -947,6 +947,169 @@
       partners: partners, phrases: phrases, best: {share: best('share'), sec: best('sec'), center: best('center')}};
   }
 
+  // ---- 総合分析 ----
+
+  // 期間の単位：年（firstDate の年〜dataEnd の年）とリリース期。{year: [{key, name, from, to}], release: [...]}
+  function bsOverviewUnits(events, firstDate, dataEnd) {
+    const year = [];
+    if (firstDate && dataEnd) {
+      for (let y = Number(firstDate.slice(0, 4)); y <= Number(dataEnd.slice(0, 4)); y++) {
+        const to = y + '-12-31';
+        year.push({key: String(y), name: y + '年', from: y + '-01-01', to: to > dataEnd ? dataEnd : to});
+      }
+    }
+    const release = bsReleasePeriods(events, dataEnd).map(function (r) { return {key: r.from, name: r.name + '期', from: r.from, to: r.to}; });
+    return {year: year, release: release};
+  }
+
+  // 「から」「まで」で選んだ範囲（逆に選んでも入れ替える）と、その前の同じ長さの範囲（firstDate より前は切る。全部前なら null）
+  // list が空か unit が all のときは firstDate〜dataEnd
+  function bsOverviewRange(list, fromKey, toKey, firstDate, dataEnd) {
+    let range;
+    const a = (list || []).findIndex(function (x) { return x.key === fromKey; });
+    const b = (list || []).findIndex(function (x) { return x.key === toKey; });
+    if (a < 0 || b < 0) range = {from: firstDate, to: dataEnd, label: '全期間'};
+    else {
+      const i = Math.min(a, b), j = Math.max(a, b);
+      range = {from: list[i].from, to: list[j].to, label: i === j ? list[i].name : list[i].name + '〜' + list[j].name};
+    }
+    const days = bsDaysBetween(range.from, range.to) + 1;
+    const prevTo = bsAddDays(range.from, -1);
+    range.prev = prevTo < firstDate ? null : {from: bsAddDays(range.from, -days) < firstDate ? firstDate : bsAddDays(range.from, -days), to: prevTo};
+    if (range.prev) range.prev.partial = range.prev.from === firstDate && bsDaysBetween(range.prev.from, range.prev.to) + 1 < days;
+    return range;
+  }
+
+  // from〜to の月の一覧 ['2024-01', ...]
+  function bsMonthList(from, to) {
+    const out = [];
+    let y = Number(from.slice(0, 4)), m = Number(from.slice(5, 7));
+    const ey = Number(to.slice(0, 4)), em = Number(to.slice(5, 7));
+    while (y < ey || (y === ey && m <= em)) { out.push(y + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; y++; } }
+    return out;
+  }
+
+  // 活動の日付：TV出演・ライブ公演・動画（通常）・Shorts。{tv: [date], live: [], normal: [], shorts: []}
+  function bsActivityDates(data) {
+    return {
+      tv: ((data.tv && data.tv.appearances) || []).map(function (a) { return a.date; }),
+      live: ((data.live && data.live.shows) || []).map(function (x) { return x.date; }),
+      normal: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts'; }).map(function (v) { return v.date; }),
+      shorts: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type === 'shorts'; }).map(function (v) { return v.date; })
+    };
+  }
+
+  // 月ごとの回数。{tv: [n...], live, normal, shorts}（months の順）
+  function bsMonthlyCounts(dates, months) {
+    const out = {};
+    Object.keys(dates).forEach(function (k) {
+      const map = {}; months.forEach(function (m) { map[m] = 0; });
+      dates[k].forEach(function (d) { const m = String(d).slice(0, 7); if (m in map) map[m]++; });
+      out[k] = months.map(function (m) { return map[m]; });
+    });
+    return out;
+  }
+
+  // 範囲の中の回数。{tv, live, normal, shorts, video（通常＋Shorts）}
+  function bsRangeCounts(dates, from, to) {
+    const out = {};
+    Object.keys(dates).forEach(function (k) { out[k] = dates[k].filter(function (d) { return d >= from && d <= to; }).length; });
+    out.video = (out.normal || 0) + (out.shorts || 0);
+    return out;
+  }
+
+  // 月末（その月の最後の記録）の値。記録の無い月は null
+  function bsMonthEndValues(series, months) {
+    const map = {};
+    (series || []).forEach(function (p) { map[p.date.slice(0, 7)] = p.value; });
+    return months.map(function (m) { return m in map ? map[m] : null; });
+  }
+
+  // その日以前でいちばん近い記録（無ければ null）
+  function bsValueAtOrBefore(series, date) {
+    let hit = null;
+    for (let i = 0; i < (series || []).length; i++) { if (series[i].date <= date) hit = series[i]; else break; }
+    return hit;
+  }
+
+  // 範囲の中の最初と最後の記録の差。記録が2つ未満なら null。{start, end, delta, rate}
+  function bsMetricChange(series, from, to) {
+    const pts = (series || []).filter(function (p) { return p.date >= from && p.date <= to; });
+    if (pts.length < 2) return null;
+    const start = pts[0], end = pts[pts.length - 1];
+    return {start: start, end: end, delta: end.value - start.value, rate: start.value ? (end.value - start.value) / start.value : null};
+  }
+
+  // 発売の前と後の days 日の増え方。releases: [{name, from}]。前＝発売日の days 日前〜前日、後＝発売日〜days-1 日後（まだ終わっていなければ null）
+  function bsMetricAroundReleases(series, releases, days, dataEnd) {
+    const diff = function (a, b) {
+      const x = bsValueAtOrBefore(series, a), y = bsValueAtOrBefore(series, b);
+      return x && y && x.date !== y.date && x.date >= bsAddDays(a, -days) ? y.value - x.value : null;
+    };
+    return (releases || []).map(function (r) {
+      const end = bsAddDays(r.from, days - 1);
+      return {name: r.name, date: r.from,
+        before: diff(bsAddDays(r.from, -days), bsAddDays(r.from, -1)),
+        after: end > dataEnd ? null : diff(bsAddDays(r.from, -1), end)};
+    });
+  }
+
+  // 範囲の曲：発売した曲と、TV・ライブで披露した曲（回数の多い順）。filter は bsFormMatch の形（all/title）か other（表題曲以外）
+  function bsSongFilter(song, filter) { return filter === 'other' ? !song.IsTitleTrack : bsFormMatch(song, filter || 'all'); }
+  function bsPeriodSongs(songs, exposures, from, to, filter) {
+    const list = (songs || []).filter(function (s) { return bsSongFilter(s, filter); });
+    const released = list.filter(function (s) { return s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to; });
+    const performed = [];
+    list.forEach(function (s) {
+      const e = exposures[String(s.SongID)];
+      if (!e) return;
+      const n = function (l) { return l.filter(function (d) { return d >= from && d <= to; }).length; };
+      const tv = n(e.tv), live = n(e.live);
+      if (tv + live) performed.push({song: s, tv: tv, live: live, count: tv + live, isNew: !!s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to});
+    });
+    performed.sort(function (a, b) { return b.count - a.count || (a.song.Title < b.song.Title ? -1 : 1); });
+    return {released: released, titleCount: released.filter(function (s) { return s.IsTitleTrack; }).length, performed: performed,
+      newCount: performed.filter(function (x) { return x.isNew; }).length, oldCount: performed.filter(function (x) { return !x.isNew; }).length};
+  }
+
+  // 歌割り（6人の曲のうち songIds のもの）の平均：{songs, members: [{id, share}], evenness}。歌唱秒数の無い曲は数えない
+  function bsPartsAverage(targets, memberIds, songIds, kind) {
+    const rows = (targets || []).filter(function (p) { return !songIds || songIds.indexOf(String(p.SongID)) >= 0; })
+      .map(function (p) { return bsSongParts(p, memberIds)[kind || 'sing']; }).filter(Boolean);
+    if (!rows.length) return {songs: 0, members: memberIds.map(function (id) { return {id: id, share: 0}; }), evenness: null};
+    const avg = function (fn) { return Math.round(rows.reduce(function (a, r) { return a + fn(r); }, 0) / rows.length * 10) / 10; };
+    return {songs: rows.length, members: memberIds.map(function (id, i) { return {id: id, share: avg(function (r) { return r.members[i].share; })}; }),
+      evenness: Math.round(rows.reduce(function (a, r) { return a + r.evenness; }, 0) / rows.length)};
+  }
+
+  // 最後に披露した日（TV・ライブ）。発売前の曲は入れない。[{song, release, last, days}]（last が無ければ null）
+  function bsLastPerformed(songs, exposures, dataEnd) {
+    return (songs || []).filter(function (s) { return s.ReleaseDate && s.ReleaseDate <= dataEnd; }).map(function (s) {
+      const e = exposures[String(s.SongID)] || {tv: [], live: []};
+      const last = e.tv.concat(e.live).filter(function (d) { return d <= dataEnd; }).sort().pop() || null;
+      return {song: s, release: s.ReleaseDate, last: last, days: last ? bsDaysBetween(last, dataEnd) : bsDaysBetween(s.ReleaseDate, dataEnd)};
+    });
+  }
+
+  // メンバーの歌唱の割合が「6人同じ」より多い曲と、それ以外の曲で、範囲の中の披露回数（TV＋ライブ）の平均
+  // [{id, high: {songs, avg}, low: {songs, avg}}]（avg は曲が無ければ null）
+  function bsShareAndStage(targets, memberIds, exposures, from, to) {
+    const even = 100 / memberIds.length;
+    const rows = (targets || []).map(function (p) {
+      const sing = bsSongParts(p, memberIds).sing;
+      const e = exposures[String(p.SongID)];
+      if (!sing || !e) return null;
+      const n = e.tv.concat(e.live).filter(function (d) { return d >= from && d <= to; }).length;
+      return {sing: sing, count: n};
+    }).filter(Boolean);
+    const avg = function (list) { return list.length ? Math.round(list.reduce(function (a, r) { return a + r.count; }, 0) / list.length * 10) / 10 : null; };
+    return memberIds.map(function (id, i) {
+      const high = rows.filter(function (r) { return r.sing.members[i].share > even; });
+      const low = rows.filter(function (r) { return r.sing.members[i].share <= even; });
+      return {id: id, high: {songs: high.length, avg: avg(high)}, low: {songs: low.length, avg: avg(low)}};
+    });
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }

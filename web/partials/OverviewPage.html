@@ -1,0 +1,21 @@
+<template id="overviewPageTemplate">
+  <section class="view bestats-page overview-page">
+    <header class="ui-divider bestats-header">
+      <button class="ui-back" type="button" data-page-back onclick="if(!universeInnerBack())navigateTo('data')" aria-label="戻る"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button>
+      <div>
+        <h1 class="ui-title bestats-title">総合分析</h1>
+      </div>
+    </header>
+
+    <nav class="ui-tabs bestats-local-nav" aria-label="総合分析のタブ">
+      <button type="button" class="ui-tab overview-tab active" data-overview-tab="summary" onclick="selectOverviewTab('summary')">まとめ</button>
+      <button type="button" class="ui-tab overview-tab" data-overview-tab="activity" onclick="selectOverviewTab('activity')">活動</button>
+      <button type="button" class="ui-tab overview-tab" data-overview-tab="parts" onclick="selectOverviewTab('parts')">歌割り</button>
+      <button type="button" class="ui-tab overview-tab" data-overview-tab="credits" onclick="selectOverviewTab('credits')">制作</button>
+      <button type="button" class="ui-tab overview-tab" data-overview-tab="compare" onclick="selectOverviewTab('compare')">比べる</button>
+    </nav>
+
+    <div id="overviewPeriod" class="overview-period"></div>
+    <div id="overviewPanel" class="bestats-panel" aria-live="polite"></div>
+  </section>
+</template>
