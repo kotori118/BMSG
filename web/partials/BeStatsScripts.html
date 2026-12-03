@@ -1,14 +1,18 @@
 <script>
-  // BE:STATS（活動分析）。データは R2 の JSON だけを読む（GAS は使わない）。
+  // 記録（BE:STATS）。データは R2 の JSON だけを読む（GAS は使わない）。
   // 置き場の URL は web/config.js の BMSG_BESTATS_URL。画面の確認用に ?sample=1 で web/bestats-sample/ のサンプルを読む。
   const BESTATS_FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json'];
-  const BESTATS_VIEWS = ['home', 'metrics', 'content', 'links', 'songs'];
-  const BESTATS_VIEW_LABELS = {home: 'ホーム', metrics: '指標', content: 'コンテンツ', links: 'つながり', songs: '楽曲'};
-  let beStatsState = {view: 'home', sample: false, loading: false, data: null, manifest: null, error: ''};
+  // 無くても画面は動くファイル（歌割り）。読めなければ data.parts = null
+  const BESTATS_OPTIONAL_FILES = ['parts.json'];
+  const BESTATS_VIEWS = ['songs', 'members', 'activity', 'metrics'];
+  const BESTATS_VIEW_LABELS = {songs: '楽曲', members: 'メンバー', activity: '活動', metrics: '指標'};
+  // 前の URL（?view=content など）を今のタブに読み替える
+  const BESTATS_OLD_VIEWS = {content: 'activity', home: 'songs', links: 'songs'};
+  let beStatsState = {view: 'songs', sample: false, loading: false, data: null, manifest: null, error: ''};
 
   function renderBeStats() {
     const t = document.getElementById('beStatsPageTemplate');
-    return t ? t.innerHTML : '<section class="view"><h1>活動分析</h1></section>';
+    return t ? t.innerHTML : '<section class="view"><h1>記録</h1></section>';
   }
 
   function beStatsBaseUrl_() {
@@ -19,13 +23,15 @@
   function initBeStatsPage(params) {
     params = params || {};
     beStatsState.sample = params.sample === '1' || params.sample === 1;
-    beStatsState.view = BESTATS_VIEWS.indexOf(params.view) >= 0 ? params.view : 'home';
+    const view = BESTATS_OLD_VIEWS[params.view] || params.view;
+    beStatsState.view = BESTATS_VIEWS.indexOf(view) >= 0 ? view : 'songs';
     renderBeStatsView();
     if (beStatsState.data && beStatsState.dataSample === beStatsState.sample) return;
     loadBeStatsData_();
   }
 
   function selectBeStatsView(view) {
+    view = BESTATS_OLD_VIEWS[view] || view;
     if (BESTATS_VIEWS.indexOf(view) < 0) return;
     beStatsState.view = view;
     renderBeStatsView();
@@ -47,11 +53,13 @@
     };
     getJson(base + '/manifest.json').then(function (manifest) {
       const v = encodeURIComponent(manifest.version || '');
-      return Promise.all(BESTATS_FILES.map(function (name) { return getJson(base + '/' + name + '?v=' + v); })).then(function (list) {
+      const optional = function (name) { return (manifest.files || {})[name] ? getJson(base + '/' + name + '?v=' + v).catch(function (e) { console.warn(e); return null; }) : Promise.resolve(null); };
+      const names = BESTATS_FILES.concat(BESTATS_OPTIONAL_FILES);
+      return Promise.all(BESTATS_FILES.map(function (name) { return getJson(base + '/' + name + '?v=' + v); }).concat(BESTATS_OPTIONAL_FILES.map(optional))).then(function (list) {
         const data = {};
-        BESTATS_FILES.forEach(function (name, i) { data[name.replace('.json', '')] = list[i]; });
+        names.forEach(function (name, i) { data[name.replace('.json', '')] = list[i]; });
         beStatsState.manifest = manifest; if (data.youtube && data.youtube.videos) data.youtube.videos = data.youtube.videos.filter(function (v) { return !bsIsHiddenVideo(v); });
-      beStatsState.data = data; beStatsState.dataSample = beStatsState.sample; beStatsState.exposures = null; beStatsState.songRanks = null; beStatsState.tvTitles = null;
+      beStatsState.data = data; beStatsState.dataSample = beStatsState.sample; beStatsState.exposures = null; beStatsState.songRanks = null; beStatsState.tvTitles = null; beStatsState.partInfo = null;
       });
     }).catch(function (error) {
       console.error(error);
@@ -75,10 +83,11 @@
     if (!beStatsState.data) { panel.innerHTML = ''; return; }
     const m = beStatsState.manifest || {};
     const source = '<p class="ui-muted bestats-source">データ ' + escapeHtml(m.dataEnd || '') + ' まで' + (beStatsState.sample ? '（サンプル）' : '') + '</p>';
-    if (beStatsState.view === 'home' || beStatsState.view === 'metrics' || beStatsState.view === 'content' || beStatsState.view === 'links' || beStatsState.view === 'songs') {
+    if (BESTATS_VIEWS.indexOf(beStatsState.view) >= 0) {
       panel.innerHTML = source + '<div id="beStatsBody"></div>';
       const body = document.getElementById('beStatsBody');
-      if (beStatsState.view === 'home') renderBeStatsHome(body); else if (beStatsState.view === 'metrics') renderBeStatsMetrics(body); else if (beStatsState.view === 'content') renderBeStatsContent(body); else if (beStatsState.view === 'links') renderBeStatsLinks(body); else renderBeStatsSongs(body);
+      const render = {songs: renderBeStatsSongs, members: renderBeStatsMembers, activity: renderBeStatsContent, metrics: renderBeStatsMetrics}[beStatsState.view];
+      render(body);
       return;
     }
     panel.innerHTML = source + '<div class="ui-empty">' + escapeHtml(BESTATS_VIEW_LABELS[beStatsState.view]) + 'は準備中です。</div>';

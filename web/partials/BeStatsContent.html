@@ -4,10 +4,10 @@
   const BS_CONTENT_TAGS = {
     tv: [['count', '出演回数'], ['program', '番組別'], ['songs', '披露曲'], ['history', '出演履歴']],
     live: [['count', '公演回数'], ['history', '公演履歴'], ['region', '開催地域'], ['songs', '披露曲'], ['tour', 'ツアー'], ['order', '曲順']],
-    youtube: [['count', '投稿本数'], ['genre', 'ジャンル'], ['hashtag', 'ハッシュタグ'], ['song', '曲別']]
+    youtube: [['count', '投稿本数'], ['genre', 'ジャンル'], ['hashtag', 'ハッシュタグ']]
   };
 
-  // 曲別の全曲まとめ：[キー, チップの名前, 見出し, 対象外の説明]
+  // 曲の全曲まとめ（記録では出していない。総合分析で使うか決める）：[キー, チップの名前, 見出し, 対象外の説明]
   const BS_SONG_RANKS = [
     ['mvDance', 'MV→ダンス', 'MV からダンス動画までの日数（短い順）', 'MV かダンス動画が無い曲'],
     ['shortSpan', 'Shortの期間', 'Short が続いた期間（長い順）', 'Short が1本以下の曲'],
@@ -18,7 +18,7 @@
   const BS_RANK_STEP = 10;
 
   function bsContentState_() {
-    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, seg: {genre: 'normal', tag: 'member'}, more: {}, song: '', rank: 'mvDance', rankShown: BS_RANK_STEP};
+    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, seg: {genre: 'normal', tag: 'member'}, more: {}, rank: 'mvDance', rankShown: BS_RANK_STEP};
     return beStatsState.contentView;
   }
 
@@ -40,11 +40,6 @@
   function toggleBeStatsMore(group) { const s = bsContentState_(); s.more[group] = !s.more[group]; renderBeStatsView(); }
   function setBeStatsRank(key) { const s = bsContentState_(); s.rank = key; s.rankShown = BS_RANK_STEP; renderBeStatsView(); }
   function showMoreBeStatsRank() { bsContentState_().rankShown += BS_RANK_STEP; renderBeStatsView(); }
-  function selectBeStatsSong(songId) { bsContentState_().song = String(songId); renderBeStatsView(); }
-  function filterBeStatsSongPick(q) {
-    const word = String(q || '').trim().toLowerCase();
-    document.querySelectorAll('.bestats-songpick [data-title]').forEach(function (el) { el.style.display = !word || el.getAttribute('data-title').toLowerCase().indexOf(word) >= 0 ? '' : 'none'; });
-  }
 
   // その媒体の「日付つきの記録」の一覧（期間の選択肢と集計の元）
   function bsContentItems_(media) {
@@ -69,8 +64,17 @@
     const top = rows[0].count || 1;
     return '<div class="ui-list">' + rows.map(function (r) {
       return bsAccordion_(prefix + r.key, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(r.label) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (r.count / top * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + r.count + '</span>',
-        r.lines.map(function (t) { return '<p class="bestats-acc-line">' + t + '</p>'; }).join(''));
+        (r.songId && bsIsKnownSong_(r.songId) ? '<p class="bestats-acc-line">' + bsSongLinkHtml_(r.songId, '曲のページを開く') + '</p>' : '')
+        + r.lines.map(function (t) { return '<p class="bestats-acc-line">' + t + '</p>'; }).join(''));
     }).join('') + '</div>';
+  }
+
+  // 曲名を押すと楽曲のページへ（楽曲の一覧にある曲だけ。ほかは文字のまま）
+  function bsIsKnownSong_(id) { return !!id && beStatsState.data.songs.songs.some(function (x) { return String(x.SongID) === String(id); }); }
+  function bsSongLinkHtml_(songId, title) {
+    const id = String(songId || '');
+    if (!bsIsKnownSong_(id)) return escapeHtml(title || id);
+    return '<button type="button" class="ui-link" onclick="openBeStatsSongPage(\'' + escapeHtml(id).replace(/'/g, '&#39;') + '\')">' + escapeHtml(title || bsSongTitleOf_(id)) + '</button>';
   }
 
   // 曲名（分からない曲は空。番組別の詳細では出さない）
@@ -147,12 +151,13 @@
     if (tag === 'program') {
       const rows = bsCountBy(inRange, function (a) { return a.programId; });
       if (!rows.length) return '<div class="ui-empty">この期間の記録はありません</div>';
+      const top = rows[0].count || 1;
       return '<div class="ui-list">' + rows.map(function (r) {
         const apps = inRange.filter(function (a) { return a.programId === r.key; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
-        return bsAccordion_('tv-' + r.key, '<span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(programName[r.key] || r.key) + '</strong></span><span class="ui-strong bestats-rank-count">' + r.count + '</span>',
+        return bsAccordion_('tv-' + r.key, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(programName[r.key] || r.key) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (r.count / top * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + r.count + '</span>',
           apps.map(function (a) {
-            const titles = (a.songs || []).slice().sort(function (x, y) { return x.order - y.order; }).map(bsKnownSongTitle_).filter(Boolean);
-            return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(a.date) + '</span>' + (titles.length ? '　' + escapeHtml(titles.join('、')) : '') + '</p>';
+            const titles = (a.songs || []).slice().sort(function (x, y) { return x.order - y.order; }).filter(bsKnownSongTitle_).map(function (sg) { return bsSongLinkHtml_(sg.songId, bsKnownSongTitle_(sg)); });
+            return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(a.date) + '</span>' + (titles.length ? '　' + titles.join('、') : '') + '</p>';
           }).join(''));
       }).join('') + '</div>';
     }
@@ -160,7 +165,7 @@
       return bsRankAcc_(bsTvSongRanking(d.appearances, range.from, range.to, bsSongTitleOf_).map(function (r) {
         const apps = inRange.filter(function (a) { return (a.songs || []).some(function (sg) { return String(sg.songId) === r.songId; }); })
           .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
-        return {key: r.songId, label: r.title, count: r.count, lines: apps.map(function (a) { return '<span class="ui-muted">' + bsSlashDate(a.date) + '</span>　' + escapeHtml(programName[a.programId] || a.programId); })};
+        return {key: r.songId, songId: r.songId, label: r.title, count: r.count, lines: apps.map(function (a) { return '<span class="ui-muted">' + bsSlashDate(a.date) + '</span>　' + escapeHtml(programName[a.programId] || a.programId); })};
       }), 'tvsong-');
     }
     // 出演履歴：夏特番と年末特番の表（期間には影響されない）
@@ -191,7 +196,7 @@
     if (tag === 'songs') return bsRankAcc_(bsLiveSongRanking(d.shows, range.from, range.to).map(function (r) {
       const shows = inRange.filter(function (x) { return (x.setlist || []).some(function (sg) { return String(sg.songId) === r.songId && sg.counted; }); })
         .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
-      return {key: r.songId, label: r.title, count: r.count, lines: shows.map(function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + (x.venue ? '　' + escapeHtml(x.venue) : ''); })};
+      return {key: r.songId, songId: r.songId, label: r.title, count: r.count, lines: shows.map(function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + (x.venue ? '　' + escapeHtml(x.venue) : ''); })};
     }), 'livesong-');
     if (tag === 'tour') {
       if (!d.tours.length) return '<div class="ui-empty">ツアーの記録はありません</div>';
@@ -203,7 +208,7 @@
           shows.map(function (x) {
             const setlist = (x.setlist || []).slice().sort(function (a, b) { return a.order - b.order; });
             return bsAccordion_('show-' + x.eventId, '<span class="bestats-row-main"><span><span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.slot || '') + '</span></span>',
-              setlist.length ? '<ol class="bestats-setlist">' + setlist.map(function (sg) { return '<li>' + escapeHtml(sg.title || String(sg.songId)) + '</li>'; }).join('') + '</ol>' : '<p class="ui-muted bestats-acc-line">セトリ未登録</p>');
+              setlist.length ? '<ol class="bestats-setlist">' + setlist.map(function (sg) { return '<li>' + bsSongLinkHtml_(sg.songId, sg.title) + '</li>'; }).join('') + '</ol>' : '<p class="ui-muted bestats-acc-line">セトリ未登録</p>');
           }).join(''));
       }).join('') + '</div>';
     }
@@ -274,8 +279,7 @@
     const typeLabels = {normal: '通常動画', shorts: 'Shorts'};
     if (tag === 'count') return bsCountChartBlock_('投稿本数', all.map(function (v) { return {date: v.date, type: v.type}; }), range, dataEnd, function (v) { return v.type; }, typeLabels, '期間の合計（投稿）');
     if (tag === 'genre') return renderBeStatsYoutubeGenre_(inRange, range, dataEnd);
-    if (tag === 'hashtag') return renderBeStatsYoutubeHashtag_(inRange, range, dataEnd);
-    return renderBeStatsYoutubeSong_(dataEnd);
+    return renderBeStatsYoutubeHashtag_(inRange, range, dataEnd);
   }
 
   // ジャンル：選んだジャンルの推移グラフ ＋ 割合のバー（押すとそのジャンルの動画が開く）
@@ -333,24 +337,6 @@
       + '<p class="ui-muted bestats-hint">比べる' + (mode === 'member' ? 'メンバー' : 'タグ') + 'を' + BS_PICK_MAX + 'つまで選べます。</p>' + bsPickChips_('tag-' + mode, options, picks, 'ほかのタグ') + '</section>' + chart + ranking;
   }
 
-  // 曲別：曲を選ぶと、その曲のページ（楽曲の詳細と同じ）が出る
-  function renderBeStatsYoutubeSong_(dataEnd) {
-    const s = bsContentState_(), d = beStatsState.data;
-    const counts = {};
-    d.youtube.videos.forEach(function (v) { if (v.date <= dataEnd) bsVideoSongIds(v).forEach(function (id) { counts[id] = (counts[id] || 0) + 1; }); });
-    const songs = (d.songs.songs || []).filter(function (x) { return counts[String(x.SongID)]; });
-    if (s.song && counts[s.song]) {
-      const song = songs.find(function (x) { return String(x.SongID) === s.song; }) || {SongID: s.song, Title: bsSongTitleOf_(s.song), ReleaseDate: ''};
-      return '<div class="bestats-controls"><button type="button" class="ui-btn ui-btn-compact" onclick="selectBeStatsSong(\'\')">曲を選びなおす</button></div>' + bsSongStoryHtml_(song, dataEnd);
-    }
-    if (!songs.length) return '<div class="ui-empty">曲に結びついた動画がありません</div>';
-    return renderBeStatsSongRanks_(dataEnd) + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">曲を選ぶ</h2><div class="bestats-songpick"><input type="search" class="ui-input" placeholder="曲名で探す" aria-label="曲名で探す" oninput="filterBeStatsSongPick(this.value)">'
-      + '<div class="ui-list">' + songs.map(function (x) {
-        return '<button type="button" class="ui-row" data-title="' + escapeHtml(x.Title) + '" onclick="selectBeStatsSong(\'' + escapeHtml(String(x.SongID)).replace(/'/g, '&#39;') + '\')"><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(x.Title) + '</strong></span><span class="ui-strong bestats-rank-count">' + counts[String(x.SongID)] + '</span></button>';
-      }).join('') + '</div></div></section>';
-  }
-
-  // 全曲まとめ：ランキングを1つ選んで出す。行を押すとその曲のページへ
   function renderBeStatsSongRanks_(dataEnd) {
     const s = bsContentState_(), d = beStatsState.data;
     const all = bsSongRankings(d.songs.songs || [], d.youtube.videos, dataEnd, 90);
@@ -374,7 +360,7 @@
     };
     const rows = r.rows.slice(0, s.rankShown).map(function (x, i) {
       const bar = asc ? '' : '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + (x.value / top * 100).toFixed(1) + '%"></span></span>';
-      return '<button type="button" class="ui-row bestats-song-row" onclick="selectBeStatsSong(\'' + escapeHtml(String(x.song.SongID)).replace(/'/g, '&#39;') + '\')"><span class="bestats-row-main"><span><span class="ui-muted">' + (i + 1) + '</span>　<strong class="ui-strong">' + escapeHtml(x.song.Title) + '</strong></span>'
+      return '<button type="button" class="ui-row bestats-song-row" onclick="openBeStatsSongPage(\'' + escapeHtml(String(x.song.SongID)).replace(/'/g, '&#39;') + '\')"><span class="bestats-row-main"><span><span class="ui-muted">' + (i + 1) + '</span>　<strong class="ui-strong">' + escapeHtml(x.song.Title) + '</strong></span>'
         + bar + '<span class="ui-muted">' + subText(x) + '</span></span><span class="ui-strong bestats-rank-value">' + escapeHtml(valueText(x)) + '</span></button>';
     }).join('');
     return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">全曲まとめ</h2>' + chips

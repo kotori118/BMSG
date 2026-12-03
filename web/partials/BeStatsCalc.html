@@ -851,6 +851,102 @@
     })};
   }
 
+  // ---- 記録：楽曲の一覧 ----
+  // 形態の絞り込み：all / title（表題曲）/ single / album / digital
+  function bsFormMatch(song, form) {
+    const f = String(song.Form || '');
+    if (!form || form === 'all') return true;
+    if (form === 'title') return !!song.IsTitleTrack;
+    if (form === 'single') return f === 'シングル';
+    if (form === 'album') return f.indexOf('アルバム') >= 0;
+    if (form === 'digital') return f === 'デジタルリリース';
+    return true;
+  }
+
+  // 楽曲の一覧の行。opts: {sort: count（選んだ媒体の合計）/ date（発売の新しい順）/ even（均等度の高い順）, form, q（曲名の一部）, creator（制作者の名前）}
+  // parts は parts.json（無ければ null）。[{song, sum, counts, part（bsSongParts。歌割りの無い曲は null）, analysis}]
+  function bsSongRows(songs, exposures, media, parts, memberIds, opts) {
+    opts = opts || {};
+    const byId = {};
+    ((parts && parts.songs) || []).forEach(function (p) { byId[String(p.SongID)] = p; });
+    const q = String(opts.q || '').trim().toLowerCase();
+    const rows = bsSongList(songs, exposures, media).filter(function (r) {
+      if (!bsFormMatch(r.song, opts.form)) return false;
+      if (q && String(r.song.Title || '').toLowerCase().indexOf(q) < 0) return false;
+      if (opts.creator) {
+        const p = byId[String(r.song.SongID)] || {};
+        if (['lyricists', 'composers', 'choreographers'].every(function (k) { return (p[k] || []).indexOf(opts.creator) < 0; })) return false;
+      }
+      return true;
+    }).map(function (r) {
+      const p = byId[String(r.song.SongID)];
+      const part = p ? bsSongParts(p, memberIds) : null;
+      return {song: r.song, sum: r.sum, counts: r.counts, part: part && (part.sing || part.center || part.first.length) ? part : null, analysis: p ? p.analysis : ''};
+    });
+    const even = function (r) { return r.part && r.part.sing && r.part.sing.evenness !== null ? r.part.sing.evenness : -1; };
+    if (opts.sort === 'date') rows.sort(function (a, b) { return (b.song.ReleaseDate || '') < (a.song.ReleaseDate || '') ? -1 : (b.song.ReleaseDate || '') > (a.song.ReleaseDate || '') ? 1 : b.sum - a.sum; });
+    else if (opts.sort === 'even') rows.sort(function (a, b) { return even(b) - even(a) || b.sum - a.sum; });
+    return rows;
+  }
+
+  // 1曲の Shorts で、メンバーそれぞれのタグが付いた本数。{total（その曲の Shorts の本数）, counts（names の順）}
+  function bsSongShortTags(videos, songId, names) {
+    const list = (videos || []).filter(function (v) { return v.type === 'shorts' && bsVideoSongIds(v).indexOf(String(songId)) >= 0; });
+    const counts = names.map(function (n) {
+      const key = String(n).toUpperCase();
+      return list.filter(function (v) { return bsExtractTags(v.title).some(function (t) { return t.toUpperCase() === key; }); }).length;
+    });
+    return {total: list.length, counts: counts};
+  }
+
+  // 1人のメンバーの Shorts のタグの本数（年ごと）。[{year, count}] 古い順（0 の年も入れる）
+  function bsMemberTagYears(videos, name) {
+    const key = String(name).toUpperCase(), map = {};
+    let min = '', max = '';
+    (videos || []).forEach(function (v) {
+      if (v.type !== 'shorts' || !v.date) return;
+      const y = v.date.slice(0, 4);
+      if (!min || y < min) min = y;
+      if (!max || y > max) max = y;
+      if (bsExtractTags(v.title).some(function (t) { return t.toUpperCase() === key; })) map[y] = (map[y] || 0) + 1;
+    });
+    const out = [];
+    if (min) for (let y = Number(min); y <= Number(max); y++) out.push({year: String(y), count: map[String(y)] || 0});
+    return out;
+  }
+
+  // 1人のメンバーの歌割りのまとめ（分析に入れる曲 targets だけ。曲の情報 songs は発売日の順に並べるため）
+  // {songs: [{SongID, title, date, share, center, sec, first, last}]（発売の古い順。歌唱の無い曲は share null）,
+  //  avgShare, avgCenter, firstCount, lastCount, partners: [{id, pass, trade}], phrases: [{theme, total, words: [{word, count}]}], best: {share, sec, center}}
+  function bsMemberSummary(targets, memberIds, memberId, songs, themes) {
+    const meta = {};
+    (songs || []).forEach(function (s) { meta[String(s.SongID)] = s; });
+    const rows = (targets || []).map(function (p) {
+      const id = String(p.SongID), m = meta[id] || {};
+      const part = bsSongParts(p, memberIds), i = memberIds.indexOf(memberId);
+      const sing = part.sing ? part.sing.members[i] : null, center = part.center ? part.center.members[i] : null;
+      return {SongID: id, title: m.Title || id, date: m.ReleaseDate || '', share: sing ? sing.share : null, sec: sing ? sing.sec : null, center: center ? center.share : null,
+        first: part.first.indexOf(memberId) >= 0, last: part.last.indexOf(memberId) >= 0, hasLines: (p.lines || []).length > 0};
+    }).sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : a.SongID < b.SongID ? -1 : 1; });
+    const avg = function (key) {
+      const list = rows.filter(function (r) { return r[key] !== null; });
+      return list.length ? Math.round(list.reduce(function (a, r) { return a + r[key]; }, 0) / list.length * 10) / 10 : null;
+    };
+    const best = function (key) { return rows.reduce(function (a, r) { return r[key] !== null && (!a || r[key] > a[key]) ? r : a; }, null); };
+    const partners = bsPartPairs(targets, memberIds).filter(function (p) { return p.a === memberId || p.b === memberId; }).map(function (p) {
+      return {id: p.a === memberId ? p.b : p.a, pass: p.pass, trade: p.trade};
+    }).sort(function (x, y) { return y.pass - x.pass || memberIds.indexOf(x.id) - memberIds.indexOf(y.id); });
+    const phrases = (themes || []).map(function (t) {
+      const words = t.words.map(function (w) {
+        return {word: w, count: (targets || []).reduce(function (a, p) { return a + (((p.phrases || {})[w] || {})[memberId] || 0); }, 0)};
+      });
+      return {theme: t.name, total: words.reduce(function (a, w) { return a + w.count; }, 0), words: words};
+    });
+    return {songs: rows, avgShare: avg('share'), avgCenter: avg('center'),
+      firstCount: rows.filter(function (r) { return r.first; }).length, lastCount: rows.filter(function (r) { return r.last; }).length,
+      partners: partners, phrases: phrases, best: {share: best('share'), sec: best('sec'), center: best('center')}};
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }

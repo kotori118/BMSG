@@ -68,28 +68,23 @@ await check('BE:STATS 読み込み', async () => {
   const ok = await page.evaluate(() => typeof beStatsState !== 'undefined' && !!beStatsState.data);
   if (!ok) throw new Error('サンプルデータが読めません');
 });
-for (const view of ['home', 'metrics', 'content', 'links', 'songs']) {
-  await check('BE:STATS ' + view, () => run((v) => selectBeStatsView(v), view));
-}
-for (const [tag, extra] of [['trend'], ['after'], ['activity'], ['long'], ['select', 'all'], ['select', '365']]) {
-  await check(`つながり ${tag}${extra ? ' ' + extra : ''}`, () => run(([g, p]) => {
-    selectBeStatsView('links'); const s = bsLinksState_(); s.tag = g; if (p) s.selPeriod = p; renderBeStatsView();
-    if (g === 'select' && beStatsChart && beStatsChart.data.datasets[0].data.length) beStatsChart.options.onClick({}, [{index: 0}]);
-    document.querySelectorAll('#beStatsPanel .bestats-acc-head').forEach((b) => b.click());
-  }, [tag, extra]));
+for (const view of ['songs', 'members', 'activity', 'metrics']) {
+  await check('記録 ' + view, () => run((v) => selectBeStatsView(v), view));
 }
 const tags = await page.evaluate(() => JSON.parse(JSON.stringify(BS_CONTENT_TAGS)));
 for (const media of Object.keys(tags)) {
   for (const [tag] of tags[media]) {
     for (const [period, agg] of [['all', 'month'], ['all', 'year'], ['365', 'month']]) {
-      await check(`コンテンツ ${media}/${tag} ${period}/${agg}`, () => run(([m, t, p, a]) => {
-        selectBeStatsView('content'); const s = bsContentState_();
+      await check(`活動 ${media}/${tag} ${period}/${agg}`, () => run(([m, t, p, a]) => {
+        selectBeStatsView('activity'); const s = bsContentState_();
         s.media = m; s.tag[m] = t; s.period = p; s.agg = a; renderBeStatsView();
+        document.querySelectorAll('#beStatsPanel .bestats-acc-head[aria-expanded="false"]').forEach((b) => b.click());
       }, [media, tag, period, agg]));
     }
   }
 }
-await check('コンテンツ 選ぶ・開く', () => run(() => {
+await check('活動 選ぶ・開く・曲へ', () => run(() => {
+  selectBeStatsView('activity');
   const s = bsContentState_(); s.media = 'youtube'; s.period = 'all';
   // ジャンル・ハッシュタグの切り替えと、画面にあるチップ・行をすべて押す
   [['genre', 'genre', ['normal', 'shorts']], ['hashtag', 'tag', ['member', 'tag']]].forEach(([tag, seg, modes]) => {
@@ -98,27 +93,46 @@ await check('コンテンツ 選ぶ・開く', () => run(() => {
       document.querySelectorAll('#beStatsPanel .ui-chip[onclick*="toggleBeStatsPick"], #beStatsPanel .bestats-acc-head').forEach((b) => b.click());
     });
   });
-  s.tag.youtube = 'song'; s.song = ''; renderBeStatsView();
-  BS_SONG_RANKS.forEach((r) => { s.rank = r[0]; renderBeStatsView(); });
+  // TV の番組別を開いて、曲名を押すと楽曲のページへ
+  s.media = 'tv'; s.tag.tv = 'program'; renderBeStatsView();
+  document.querySelectorAll('#beStatsPanel .bestats-acc-head').forEach((b) => b.click());
+  const link = document.querySelector('#beStatsPanel .ui-link[onclick*="openBeStatsSongPage"]');
+  if (link) { link.click(); if (beStatsState.view !== 'songs' || !bsSongsState_().song) throw new Error('曲名から楽曲のページへ移れません'); }
 }));
 const songIds = await page.evaluate(() => beStatsState.data.songs.songs.map((x) => String(x.SongID)));
 for (const id of songIds) {
   await check('曲のページ ' + id, () => run((i) => {
-    // 楽曲の詳細（記録をすべて開く）と、YouTube の曲別
+    // 楽曲の詳細（記録をすべて開く）
     selectBeStatsView('songs'); bsSongsState_().song = i; const s = bsContentState_();
     s.open['story-all-' + i] = true; renderBeStatsView();
     document.querySelectorAll('#beStatsPanel .bestats-acc-head[aria-expanded="false"]').forEach((b) => b.click());
-    selectBeStatsView('content'); s.media = 'youtube'; s.tag.youtube = 'song'; s.song = i; renderBeStatsView();
   }, id));
 }
-await check('楽曲 一覧とつながりチェック', () => run(() => {
+await check('楽曲 一覧（並べ替え・形態・検索・制作者）とつながりチェック', () => run(() => {
   const s = bsSongsState_(); s.song = ''; s.check = false; selectBeStatsView('songs');
   ['tv', 'live', 'normal', 'shorts'].forEach((k) => toggleBeStatsSongMedia(k));
   ['tv', 'live', 'normal', 'shorts'].forEach((k) => toggleBeStatsSongMedia(k));
+  BS_SONG_SORTS.forEach((x) => setBeStatsSongSort(x[0]));
+  BS_SONG_FORMS.forEach((x) => setBeStatsSongForm(x[0]));
+  setBeStatsSongForm('all'); setBeStatsSongSort('count');
+  searchBeStatsSongs('a'); searchBeStatsSongs('');
+  const chip = (() => { selectBeStatsView('songs'); s.song = String(beStatsState.data.songs.songs[0].SongID); renderBeStatsView(); return document.querySelector('#beStatsPanel [data-name]'); })();
+  if (chip) chip.click();
+  s.creator = ''; s.song = '';
   s.check = true; renderBeStatsView();
   document.querySelectorAll('#beStatsPanel .bestats-acc-head').forEach((b) => b.click());
   s.check = false; renderBeStatsView();
 }));
+const memberIds = await page.evaluate(() => { const info = bsPartInfo_(); return info ? info.ids : []; });
+if (!memberIds.length) await check('メンバー 歌割りデータ', () => { throw new Error('サンプルの parts.json が読めません'); });
+for (const id of memberIds) {
+  await check('メンバー ' + id, () => run((i) => {
+    selectBeStatsView('members'); selectBeStatsMember(i);
+    if (!document.getElementById('beStatsMemberChart')) throw new Error('推移のグラフがありません');
+    if (beStatsChart && beStatsChart.data.datasets[0].data.length) beStatsChart.options.onClick({}, [{datasetIndex: 0, index: 0}]);
+    if (beStatsState.view !== 'songs') throw new Error('グラフの点から曲へ移れません');
+  }, id));
+}
 
 await browser.close();
 server.close();

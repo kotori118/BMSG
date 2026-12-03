@@ -162,7 +162,7 @@
 | | `ui-label` | 小さなラベル（英字・大文字・字間） |
 | | `ui-text` / `ui-muted` / `ui-strong` | 本文／補足／太字 |
 | | `ui-num`（`ui-num-xl`）/ `ui-num-hollow` | 数字／大きな数字／線だけの数字 |
-| | `ui-link` / `ui-mark` / `ui-text-danger` | 下線／文中の強調／赤字 |
+| | `ui-link` / `ui-mark` / `ui-text-danger` | 下線（`button` に付けると文中の文字ボタン：枠と背景なし）／文中の強調／赤字 |
 | 面 | `ui-panel` / `ui-panel-sunken` / `ui-frame` | 面（線つき）／一段沈んだ面／強い線の枠 |
 | | `ui-card` | 押せる面（ホバーで明るくなる）。`is-selected` で白い枠 |
 | | `ui-divider` / `ui-divider-top` | 下の線／上の線 |

@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -479,4 +479,57 @@ test('歌割りの分析に入れる曲：区分が 6人 だけ', () => {
   const r = plain(api.bsPartTargets([{SongID: '1', analysis: '6人'}, {SongID: '2', analysis: 'ユニット'}, {SongID: '3', analysis: 'コラボ'}, {SongID: '4', analysis: ''}]));
   assert.deepEqual(r.map((s) => s.SongID), ['1']);
   assert.deepEqual(plain(api.bsPartTargets(null)), []);
+});
+
+test('楽曲の一覧：形態・曲名・制作者で絞り、回数・発売日・均等度で並べる', () => {
+  const songs = [
+    {SongID: '1', Title: 'Alpha', ReleaseDate: '2024-01-01', Form: 'シングル', IsTitleTrack: true},
+    {SongID: '2', Title: 'Beta', ReleaseDate: '2025-01-01', Form: 'アルバム', IsTitleTrack: false},
+    {SongID: '3', Title: 'Gamma', ReleaseDate: '', Form: 'デジタルリリース', IsTitleTrack: false},
+  ];
+  const ex = (tv) => ({tv: Array(tv).fill('2024-05-01'), live: [], normal: [], shorts: []});
+  const exposures = {1: ex(1), 2: ex(3), 3: ex(2)};
+  const parts = {songs: [{SongID: '1', analysis: '6人', sing: {M101: 10, M102: 10, M103: 10}, lines: [['M101']], lyricists: ['A']}, {SongID: '2', analysis: 'ユニット', sing: {M101: 30, M102: 0, M103: 0}, lines: [], composers: ['A']}]};
+  const media = {tv: true, live: true, normal: true, shorts: true};
+  const ids = (rows) => rows.map((r) => r.song.SongID);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {})), ['2', '3', '1']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {sort: 'date'})), ['2', '1', '3']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {sort: 'even'})), ['1', '2', '3']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {form: 'title'})), ['1']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {form: 'album'})), ['2']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {form: 'digital'})), ['3']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {q: 'et'})), ['2']);
+  assert.deepEqual(ids(api.bsSongRows(songs, exposures, media, parts, M, {creator: 'A'})), ['2', '1']);
+  const r = plain(api.bsSongRows(songs, exposures, media, parts, M, {}));
+  assert.equal(r[0].analysis, 'ユニット');
+  assert.equal(r[1].part, null);
+  assert.equal(r[2].part.sing.evenness, 100);
+  assert.equal(plain(api.bsSongRows(songs, exposures, media, null, M, {}))[0].part, null);
+});
+
+test('1曲の Shorts のメンバーのタグ、メンバーのタグの年ごとの本数', () => {
+  const v = (title, date, songId, type = 'shorts') => ({title, date, songId, songIds: songId ? [songId] : [], type});
+  const videos = [v('a #SOTA #leo', '2023-02-01', '1'), v('b #SOTA', '2025-03-01', '1'), v('c #SOTA', '2025-03-01', '2'), v('d #SOTA', '2025-03-01', '1', 'normal'), v('e', '2024-01-01', '')];
+  assert.deepEqual(plain(api.bsSongShortTags(videos, '1', ['SOTA', 'LEO', 'JUNON'])), {total: 2, counts: [2, 1, 0]});
+  assert.deepEqual(plain(api.bsMemberTagYears(videos, 'SOTA')), [{year: '2023', count: 1}, {year: '2024', count: 0}, {year: '2025', count: 2}]);
+  assert.deepEqual(plain(api.bsMemberTagYears([], 'SOTA')), []);
+});
+
+test('メンバーのまとめ：割合の平均・歌い出し・相手・言葉・いちばんの曲', () => {
+  const targets = [
+    {SongID: '2', sing: {M101: 30, M102: 10, M103: 20}, center: {M101: 10, M102: 10, M103: 0}, lines: [['M101'], ['M102'], ['M101']], phrases: {'夢': {M101: 2, M102: 1}}},
+    {SongID: '1', sing: {M101: 10, M102: 10, M103: 20}, center: null, lines: [['M103'], ['M101']], phrases: {'君': {M101: 1}}},
+    {SongID: '3', sing: null, center: null, lines: [['M102'], ['M101']], phrases: {}},
+  ];
+  const songs = [{SongID: '1', Title: 'A', ReleaseDate: '2024-01-01'}, {SongID: '2', Title: 'B', ReleaseDate: '2025-01-01'}, {SongID: '3', Title: 'C', ReleaseDate: ''}];
+  const r = plain(api.bsMemberSummary(targets, M, 'M101', songs, [{name: '夢・未来', words: ['夢']}, {name: '仲間', words: ['君', '仲間']}]));
+  assert.deepEqual(r.songs.map((x) => [x.SongID, x.share, x.first, x.last]), [['1', 25, false, true], ['2', 50, true, true], ['3', null, false, true]]);
+  assert.equal(r.avgShare, 37.5);
+  assert.equal(r.avgCenter, 50);
+  assert.deepEqual([r.firstCount, r.lastCount], [1, 3]);
+  assert.deepEqual(r.partners.map((p) => [p.id, p.pass]), [['M102', 3], ['M103', 1]]);
+  assert.deepEqual(r.phrases.map((p) => [p.theme, p.total]), [['夢・未来', 2], ['仲間', 1]]);
+  assert.deepEqual(r.phrases[1].words, [{word: '君', count: 1}, {word: '仲間', count: 0}]);
+  assert.equal(r.best.share.SongID, '2');
+  assert.equal(r.best.sec.SongID, '2');
 });

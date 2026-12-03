@@ -1,0 +1,124 @@
+<script>
+  // 記録 メンバー：1人を選んで、その人の歌割り（6人の曲だけ）・相手・Shorts・言葉・制作した曲
+  function bsMembersState_() {
+    if (!beStatsState.membersView) beStatsState.membersView = {id: ''};
+    return beStatsState.membersView;
+  }
+  function selectBeStatsMember(id) { bsMembersState_().id = id; renderBeStatsView(); }
+
+  function renderBeStatsMembers(panel) {
+    const info = bsPartInfo_();
+    if (!info) { panel.innerHTML = '<div class="ui-empty">歌割りのデータはまだ届いていません</div>'; return; }
+    const s = bsMembersState_();
+    if (info.ids.indexOf(s.id) < 0) s.id = info.ids[0];
+    const chips = '<div class="bestats-tags" role="group" aria-label="メンバー">' + info.members.map(function (m) {
+      return '<button type="button" class="ui-chip" aria-pressed="' + (m.id === s.id ? 'true' : 'false') + '" onclick="selectBeStatsMember(\'' + escapeHtml(m.id) + '\')"><span class="ui-dot" style="--accent:' + escapeHtml(m.color) + '"></span> ' + escapeHtml(m.name) + '</button>';
+    }).join('') + '</div>';
+    panel.innerHTML = '<div class="bestats-controls">' + chips + '</div>' + bsMemberPageHtml_(info, s.id);
+    if (beStatsState.pendingMemberChart) { const c = beStatsState.pendingMemberChart; beStatsState.pendingMemberChart = null; drawBeStatsMemberChart_(c); }
+  }
+
+  function bsMemberPageHtml_(info, id) {
+    const m = info.member[id], data = beStatsState.data;
+    const r = bsMemberSummary(info.targets, info.ids, id, data.songs.songs, info.parts.themes || []);
+    const color = escapeHtml(m.color);
+    const name = bsMemberNameHtml_(info, id);
+    const withSing = r.songs.filter(function (x) { return x.share !== null; });
+    const withCenter = r.songs.filter(function (x) { return x.center !== null; });
+    const even = Math.round(1000 / info.ids.length) / 10;
+    const card = function (label, value, sub) { return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + value + '</p>' + (sub ? '<span class="ui-muted">' + sub + '</span>' : '') + '</article>'; };
+    const songBtn = function (x, extra) { return '<button type="button" class="ui-chip" onclick="openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.title) + (extra || '') + '</button>'; };
+    const bar = function (value, top) { return '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (top ? value / top * 100 : 0).toFixed(1) + '%;--accent:' + color + '"></span></span>'; };
+    const section = function (title, body, hint) { return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + title + '</h2>' + (hint ? '<p class="ui-muted bestats-hint">' + hint + '</p>' : '') + body + '</section>'; };
+
+    const head = '<section class="bestats-section"><h2 class="ui-heading-lg">' + name + '</h2><p class="ui-muted">6人で歌う曲 ' + r.songs.length + '曲（ユニット曲・コラボ曲は入れていません）</p></section>';
+    const cards = '<section class="bestats-section"><div class="bestats-cards">'
+      + card('歌唱の割合（平均）', r.avgShare === null ? '—' : r.avgShare + '%', withSing.length + '曲で集計・6人同じなら ' + even + '%')
+      + card('センターの割合（平均）', r.avgCenter === null ? '—' : r.avgCenter + '%', withCenter.length ? withCenter.length + '曲で集計（計測した曲だけ）' : 'まだ計測していません')
+      + card('歌い出し', r.firstCount + '曲', '歌詞の最初の行')
+      + card('歌い終わり', r.lastCount + '曲', '歌詞の最後の行')
+      + '</div></section>';
+
+    let trend = '';
+    if (withSing.length) {
+      beStatsState.pendingMemberChart = {labels: withSing.map(function (x) { return x.title; }), ids: withSing.map(function (x) { return x.SongID; }), values: withSing.map(function (x) { return x.share; }), even: even, color: m.color, name: m.name};
+      trend = section('歌唱の割合の推移', '<div class="ui-panel bestats-chart"><canvas id="beStatsMemberChart" aria-label="' + escapeHtml(m.name) + 'の歌唱の割合の推移"></canvas></div>',
+        '発売の古い順。点線は6人同じときの割合（' + even + '%）です。点を押すとその曲のページへ。');
+    }
+    const top = withSing.slice().sort(function (a, b) { return b.share - a.share; }).slice(0, 5);
+    const topHtml = top.length ? section('歌唱の割合が高い曲', '<div class="bestats-rank">' + top.map(function (x) {
+      return '<button type="button" class="ui-row bestats-rank-row" onclick="openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')"><span class="bestats-rank-label">' + escapeHtml(x.title) + '</span><span class="ui-strong">' + x.share + '%</span>' + bar(x.share, top[0].share) + '</button>';
+    }).join('') + '</div>') : '';
+    const firsts = r.songs.filter(function (x) { return x.first; });
+    const firstHtml = firsts.length ? section('歌い出しの曲', '<div class="bestats-tags">' + firsts.map(function (x) { return songBtn(x); }).join('') + '</div>') : '';
+
+    // 相手：歌の受け渡し（パス・掛け合い）と、Shorts で一緒にタグが付いた本数
+    const pairs = bsMemberPairs(data.youtube.videos, info.names);
+    const together = function (other) {
+      const a = m.name, b = info.member[other].name;
+      const hit = pairs.find(function (p) { return (p.a === a && p.b === b) || (p.a === b && p.b === a); });
+      return hit ? hit.count : 0;
+    };
+    const maxPass = r.partners.length ? Math.max(1, r.partners[0].pass) : 1;
+    const partnerHtml = section('よく一緒になる相手', '<div class="bestats-rank">' + r.partners.map(function (p) {
+      return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + bsMemberNameHtml_(info, p.id) + ' <span class="ui-muted">掛け合い ' + p.trade + '・Shorts で一緒 ' + together(p.id) + '本</span></span><span class="ui-strong">' + p.pass + '</span>' + bar(p.pass, maxPass) + '</div>';
+    }).join('') + '</div>', '右の数字は歌の受け渡し（前の行から次の行へ）の回数。掛け合いは A→B→A と交互に歌った回数です。');
+
+    const years = bsMemberTagYears(data.youtube.videos, m.name);
+    const maxYear = Math.max.apply(null, years.map(function (y) { return y.count; }).concat([1]));
+    const tagHtml = years.length ? section('Shorts でタグが付いた本数（年ごと）', '<div class="bestats-yearly">' + years.map(function (y) {
+      return '<div class="bestats-yearly-row"><span class="ui-muted">' + y.year + '年</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (y.count / maxYear * 100).toFixed(1) + '%;--accent:' + color + '"></span></span><span class="ui-strong bestats-yearly-value">' + y.count + '本</span></div>';
+    }).join('') + '</div>', '#' + escapeHtml(m.name) + ' が付いた Shorts の本数です。') : '';
+
+    const b = r.best;
+    const records = section('記録', '<div class="bestats-cards">'
+      + (b.sec ? card('いちばん長く歌った曲', Math.round(b.sec.sec) + '秒', escapeHtml(b.sec.title)) : '')
+      + (b.share ? card('歌唱の割合がいちばん高い曲', b.share.share + '%', escapeHtml(b.share.title)) : '')
+      + (b.center ? card('センターの割合がいちばん高い曲', b.center.center + '%', escapeHtml(b.center.title)) : '')
+      + '</div>');
+
+    const maxTheme = Math.max.apply(null, r.phrases.map(function (t) { return t.total; }).concat([1]));
+    const phraseHtml = r.phrases.length ? section('よく歌う言葉', '<div class="bestats-rank">' + r.phrases.map(function (t) {
+      const words = t.words.filter(function (w) { return w.count; }).map(function (w) { return escapeHtml(w.word) + ' ' + w.count; }).join('・');
+      return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + escapeHtml(t.theme) + (words ? ' <span class="ui-muted">' + words + '</span>' : '') + '</span><span class="ui-strong">' + t.total + '</span>' + bar(t.total, maxTheme) + '</div>';
+    }).join('') + '</div>', 'その言葉が入った行を歌った回数（テーマごと）。全員で歌った行は入れていません。') : '';
+
+    // 本人が作詞・作曲・振付に関わった曲（ユニット・コラボも入れる）と、その曲での本人の歌唱の割合
+    const roles = {lyricists: '作詞', composers: '作曲', choreographers: '振付'};
+    const own = info.parts.songs.filter(function (p) { return Object.keys(roles).some(function (k) { return (p[k] || []).indexOf(m.name) >= 0; }); });
+    const titleOf = {}; data.songs.songs.forEach(function (x) { titleOf[String(x.SongID)] = x.Title; });
+    const ownHtml = own.length ? section('本人が制作に関わった曲', '<div class="ui-list">' + own.map(function (p) {
+      const part = bsSongParts(p, info.ids), i = info.ids.indexOf(id);
+      const share = part.sing ? part.sing.members[i].share + '%' : '—';
+      const what = Object.keys(roles).filter(function (k) { return (p[k] || []).indexOf(m.name) >= 0; }).map(function (k) { return roles[k]; }).join('・');
+      return '<button type="button" class="ui-row bestats-song-row" onclick="openBeStatsSongPage(\'' + escapeHtml(p.SongID) + '\')"><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(titleOf[String(p.SongID)] || p.SongID) + '</strong><span class="ui-muted">' + what + (BS_ANALYSIS_NOTE[p.analysis] ? '・' + BS_ANALYSIS_NOTE[p.analysis] : '') + '</span></span><span class="ui-strong bestats-rank-count">' + share + '</span></button>';
+    }).join('') + '</div>', '右の数字は、その曲での本人の歌唱の割合です。') : '';
+
+    const link = '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" onclick="navigateToWithParams(\'profile\',{member:\'' + escapeHtml(id) + '\'})">' + escapeHtml(m.name) + ' のプロフィール</button></section>';
+    return head + cards + trend + topHtml + firstHtml + partnerHtml + tagHtml + records + phraseHtml + ownHtml + link;
+  }
+
+  // 歌唱の割合の推移（曲ごとの点を線でつなぐ。点線は6人同じときの割合）
+  function drawBeStatsMemberChart_(c) {
+    destroyBeStatsChart();
+    const canvas = document.getElementById('beStatsMemberChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const sub = uiCssVar('--ui-text-sub'), grid = uiCssVar('--ui-line');
+    beStatsChart = new Chart(canvas, {
+      type: 'line',
+      data: {labels: c.labels, datasets: [
+        {label: c.name, data: c.values, borderColor: c.color, backgroundColor: c.color, pointRadius: 3, pointHoverRadius: 6, borderWidth: 2, tension: 0},
+        {label: '6人同じ', data: c.labels.map(function () { return c.even; }), borderColor: sub, borderDash: [4, 4], borderWidth: 1, pointRadius: 0, pointHoverRadius: 0}
+      ]},
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        onClick: function (e, els) { const el = (els || []).find(function (x) { return x.datasetIndex === 0; }); if (el) openBeStatsSongPage(c.ids[el.index]); },
+        plugins: {legend: {display: false}, tooltip: {filter: function (item) { return item.datasetIndex === 0; }, callbacks: {label: function (ctx) { return ctx.parsed.y + '%'; }}}},
+        scales: {
+          x: {grid: {display: false}, ticks: {display: false}},
+          y: {beginAtZero: true, grid: {color: grid}, ticks: {color: sub, maxTicksLimit: 5, callback: function (v) { return v + '%'; }}}
+        }
+      }
+    });
+  }
+</script>
