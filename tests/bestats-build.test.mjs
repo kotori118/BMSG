@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {buildMembers, isHiddenTitle, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {buildMembers, isHiddenTitle, splitSongIds, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -265,4 +265,18 @@ test('ワークフロー：毎日 22:30 JST（13:30 UTC）と手動実行、秘�
   assert.match(yml, /cron: '47 20 \* \* \*'/);
   assert.match(yml, /workflow_dispatch:/);
   for (const name of ['GOOGLE_SERVICE_ACCOUNT_JSON', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']) assert.match(yml, new RegExp(`secrets\\.${name}`));
+});
+
+test('YouTube：SongID の欄が複数（「/」区切り）のときは分けて、どの曲にもつなぐ', () => {
+  assert.deepEqual(splitSongIds('1065 / 1064 / 1063'), ['1065', '1064', '1063']);
+  assert.deepEqual(splitSongIds('1013／1007'), ['1013', '1007']);
+  assert.deepEqual(splitSongIds(''), []);
+  assert.deepEqual(splitSongIds(null), []);
+  const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
+  const r = buildYoutube([head, ['A1', 'a', '2026-01-01', 'Behind', '1065 / 1064'], ['A2', 'b', '2026-01-02', 'Vlog', '']], [head]);
+  const byId = Object.fromEntries(r.json.videos.map((v) => [v.videoId, v]));
+  assert.deepEqual(byId.A1.songIds, ['1065', '1064']);
+  assert.equal(byId.A1.songId, '1065');
+  assert.deepEqual(byId.A2.songIds, []);
+  assert.equal(byId.A2.songId, null);
 });

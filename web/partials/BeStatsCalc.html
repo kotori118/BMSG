@@ -337,6 +337,12 @@
 
   // 曲ごとの露出の日付。TV＝披露曲明細、ライブ＝披露集計対象（同じ公演の同じ曲は1回）、通常動画・Shorts＝SongID が一致する動画。
   // songs は対象の曲（BE:FIRST の曲）。返り値 {songId: {tv:[日付], live:[日付], normal:[日付], shorts:[日付]}}
+  // 動画につながっている曲ID（配信の songIds。古いデータは songId の1つ）
+  function bsVideoSongIds(v) {
+    if (Array.isArray(v.songIds)) return v.songIds.map(String);
+    return v.songId ? [String(v.songId)] : [];
+  }
+
   function bsSongExposures(songs, data) {
     const map = {};
     songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], normal: [], shorts: []}; });
@@ -351,8 +357,7 @@
       });
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
-      const e = v.songId ? map[String(v.songId)] : null;
-      if (e) (v.type === 'shorts' ? e.shorts : e.normal).push(v.date);
+      bsVideoSongIds(v).forEach(function (id) { const e = map[id]; if (e) (v.type === 'shorts' ? e.shorts : e.normal).push(v.date); });
     });
     return map;
   }
@@ -426,7 +431,7 @@
       if ((sh.setlist || []).some(function (sg) { return String(sg.songId) === id && sg.counted; })) out.live.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join('　')});
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
-      if (String(v.songId) === id) (v.type === 'shorts' ? out.shorts : out.normal).push({date: v.date, title: v.title, genre: v.genre});
+      if (bsVideoSongIds(v).indexOf(id) >= 0) (v.type === 'shorts' ? out.shorts : out.normal).push({date: v.date, title: v.title, genre: v.genre});
     });
     Object.keys(out).forEach(function (k) { out[k].sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); });
     return out;
@@ -552,11 +557,11 @@
     const byGenre = {};
     videos.forEach(function (v) {
       const g = byGenre[v.genre] || (byGenre[v.genre] = {genre: v.genre, total: 0, videos: []});
-      g.total++; if (!v.songId) g.videos.push(v);
+      g.total++; if (!bsVideoSongIds(v).length) g.videos.push(v);
     });
     const noSong = Object.keys(byGenre).map(function (k) { return byGenre[k]; }).filter(function (g) { return g.videos.length; })
       .sort(function (a, b) { return b.videos.length - a.videos.length || (a.genre < b.genre ? -1 : 1); });
-    const unknownVideo = videos.filter(function (v) { return v.songId && !known[String(v.songId)]; });
+    const unknownVideo = videos.filter(function (v) { return bsVideoSongIds(v).some(function (id) { return !known[id]; }); });
     const unknownTv = [], tvNoSongs = [];
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       if (a.date > end) return;
@@ -570,7 +575,7 @@
       if (!(sh.setlist || []).length) liveNoSetlist.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join(' ')});
       (sh.setlist || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownLive.push({date: sh.date, title: sh.title, songId: String(sg.songId)}); });
     });
-    const hasVideo = {}; videos.forEach(function (v) { if (v.songId) hasVideo[String(v.songId)] = true; });
+    const hasVideo = {}; videos.forEach(function (v) { bsVideoSongIds(v).forEach(function (id) { hasVideo[id] = true; }); });
     const songsNoVideo = songs.filter(function (s) { return !hasVideo[String(s.SongID)] && (!s.ReleaseDate || s.ReleaseDate <= end); });
     const desc = function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; };
     [unknownVideo, unknownTv, tvNoSongs, unknownLive, liveNoSetlist].forEach(function (l) { l.sort(desc); });
@@ -612,8 +617,8 @@
         seen[r.songId] = true; src.push({from: r.date, kind: kind, label: '「' + title[r.songId] + '」' + suffix + (r.where ? '（' + r.where + '）' : '')});
       });
     };
-    firstOf(((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス' && v.songId; })
-      .map(function (v) { return {date: v.date, songId: String(v.songId)}; }), 'MV', 'MV公開');
+    firstOf(((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス'; })
+      .reduce(function (acc, v) { bsVideoSongIds(v).forEach(function (id) { acc.push({date: v.date, songId: id}); }); return acc; }, []), 'MV', 'MV公開');
     const programName = {}; ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
     const tv = []; ((data.tv && data.tv.appearances) || []).forEach(function (a) { (a.songs || []).forEach(function (sg) { tv.push({date: a.date, songId: String(sg.songId), where: programName[a.programId] || ''}); }); });
     firstOf(tv, 'TV', 'TV初披露');
@@ -632,6 +637,57 @@
       if (years >= 1 && days <= ahead) out.push({date: date, from: s.from, years: years, days: days, kind: s.kind, label: s.label});
     });
     return out.sort(function (a, b) { return a.days - b.days || (a.label < b.label ? -1 : 1); });
+  }
+
+  // 全曲まとめ（曲別のランキング）。対象＝動画が1本以上つながっている曲。dataEnd までの動画だけ。
+  //  mvDance / mvBehind：MV（MV・パフォーマンスの最初）から、ダンス / Behind の最初までの日数（短い順。MV より前は負の数で先頭）
+  //  shortSpan：Short の最初から最後までの日数（長い順。2本以上の曲だけ。最後が recentDays 日以内なら ongoing）
+  //  total：動画の本数（多い順）、after30：MV の日から30日以内の動画の本数（多い順）
+  //  それぞれ {rows: [{song, value, …}], excluded: 対象外の曲数}。同じ数字は発売が新しい順
+  function bsSongRankings(songs, videos, dataEnd, recentDays) {
+    const byId = {};
+    (songs || []).forEach(function (s) { byId[String(s.SongID)] = {song: s, list: []}; });
+    (videos || []).forEach(function (v) {
+      if (v.date > dataEnd) return;
+      bsVideoSongIds(v).forEach(function (id) { if (byId[id]) byId[id].list.push(v); });
+    });
+    const targets = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (e) { return e.list.length; });
+    targets.forEach(function (e) { e.list.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); });
+    const firstOf = function (list, genre) { const v = list.find(function (x) { return x.type !== 'shorts' && x.genre === genre; }); return v ? v.date : null; };
+    const newer = function (a, b) { const x = a.song.ReleaseDate || '', y = b.song.ReleaseDate || ''; return x < y ? 1 : x > y ? -1 : 0; };
+    const make = function (fn, dir) {
+      const rows = [];
+      targets.forEach(function (e) { const r = fn(e); if (r) { r.song = e.song; rows.push(r); } });
+      rows.sort(function (a, b) { return (dir === 'asc' ? a.value - b.value : b.value - a.value) || newer(a, b); });
+      return {rows: rows, excluded: targets.length - rows.length};
+    };
+    const gapTo = function (genre) {
+      return function (e) {
+        const mv = firstOf(e.list, 'MV・パフォーマンス'), to = firstOf(e.list, genre);
+        return mv && to ? {value: bsDaysBetween(mv, to), from: mv, to: to} : null;
+      };
+    };
+    return {
+      mvDance: make(gapTo('ダンス'), 'asc'),
+      mvBehind: make(gapTo('Behind'), 'asc'),
+      shortSpan: make(function (e) {
+        const s = e.list.filter(function (v) { return v.type === 'shorts'; });
+        if (s.length < 2) return null;
+        const last = s[s.length - 1].date;
+        return {value: bsDaysBetween(s[0].date, last), from: s[0].date, to: last, count: s.length, ongoing: bsDaysBetween(last, dataEnd) <= (recentDays || 90)};
+      }, 'desc'),
+      total: make(function (e) {
+        const shorts = e.list.filter(function (v) { return v.type === 'shorts'; }).length;
+        return {value: e.list.length, normal: e.list.length - shorts, shorts: shorts};
+      }, 'desc'),
+      after30: make(function (e) {
+        const mv = firstOf(e.list, 'MV・パフォーマンス');
+        if (!mv) return null;
+        const end = bsAddDays(mv, 30);
+        return {value: e.list.filter(function (v) { return v.date >= mv && v.date <= end; }).length, from: mv, to: end};
+      }, 'desc'),
+      songCount: targets.length
+    };
   }
 
   // 日付の表示（2026/11/29）と、桁区切りの数

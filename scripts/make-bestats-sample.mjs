@@ -114,27 +114,38 @@ const shortGenres = ['楽曲関連Short', 'その他Short', 'ダンスShort', '�
 const members = ['SOTA', 'SHUNTO', 'MANATO', 'RYUHEI', 'JUNON', 'LEO'];
 const videos = [];
 let vn = 0;
-const addVideo = (v) => videos.push({videoId: 'SAMPLE' + String(++vn).padStart(6, '0'), liveRef: null, tvRef: null, ...v});
+const addVideo = (v) => {
+  const songIds = v.songIds || (v.songId ? [String(v.songId)] : []);
+  videos.push({videoId: 'SAMPLE' + String(++vn).padStart(6, '0'), liveRef: null, tvRef: null, ...v, songId: songIds[0] ?? null, songIds});
+};
 // ふつうの動画（ジャンルは年によって偏らせる：バラエティは2024年に多い）
 for (let i = 0; i < 110; i++) {
   const date = dateIn('2023-02-01', 1390);
   if (date > DATA_END) continue;
   const genre = date.startsWith('2024') && rand() < 0.4 ? 'バラエティ' : pick(genres);
-  addVideo({date, title: `サンプル動画 ${i + 1}`, type: 'normal', genre, songId: rand() < 0.5 ? pick(songs).SongID : null});
+  const linkable = !['MV・パフォーマンス', 'ダンス', 'Behind'].includes(genre); // MV・ダンス・Behind は下の曲ごとの流れで作る
+  addVideo({date, title: `サンプル動画 ${i + 1}`, type: 'normal', genre, songId: linkable && rand() < 0.5 ? pick(songs).SongID : null});
 }
-// 曲ごとの動画の動き：MV→ダンス（3日後）→Behind→Short が長く続く、を2曲ぶん
-for (const song of [songs[4], songs[10]]) {
+// 曲ごとの動画の動き：MV→ダンス→Behind→Short。曲ごとに日数を変える（全曲まとめのランキング用）。
+// songs[4] と songs[10] はダンス3日後・Short が長く続く。1曲はダンスが MV より先、1曲は MV なし
+songs.forEach((song, i) => {
   const mv = song.ReleaseDate;
-  addVideo({date: mv, title: `${song.Title} -Music Video-`, type: 'normal', genre: 'MV・パフォーマンス', songId: song.SongID});
-  addVideo({date: addDays(mv, 3), title: `${song.Title} -Dance Practice-`, type: 'normal', genre: 'ダンス', songId: song.SongID});
-  addVideo({date: addDays(mv, 6), title: `${song.Title} -Behind The Scenes-`, type: 'normal', genre: 'Behind', songId: song.SongID});
-  addVideo({date: addDays(mv, 40), title: `${song.Title} -Behind The Scenes #2-`, type: 'normal', genre: 'Behind', songId: song.SongID});
-  for (let k = 0; k < 14; k++) {
+  if (mv > DATA_END) return;
+  const long = i === 4 || i === 10;
+  if (i !== 7) addVideo({date: mv, title: `${song.Title} -Music Video-`, type: 'normal', genre: 'MV・パフォーマンス', songId: song.SongID});
+  const dance = long ? 3 : i === 2 ? -2 : 1 + Math.floor(rand() * 20);
+  if (i !== 5) addVideo({date: addDays(mv, dance), title: `${song.Title} -Dance Practice-`, type: 'normal', genre: 'ダンス', songId: song.SongID});
+  addVideo({date: addDays(mv, long ? 6 : 4 + Math.floor(rand() * 30)), title: `${song.Title} -Behind The Scenes-`, type: 'normal', genre: 'Behind', songId: song.SongID});
+  if (long) addVideo({date: addDays(mv, 40), title: `${song.Title} -Behind The Scenes #2-`, type: 'normal', genre: 'Behind', songId: song.SongID});
+  const shortCount = long ? 14 : 2 + Math.floor(rand() * 5);
+  for (let k = 0; k < shortCount; k++) {
     const date = addDays(mv, 1 + k * 28);
     if (date > DATA_END) break;
     addVideo({date, title: `${song.Title} #${members[k % 6]} #BF_SAMPLE #BEFIRST`, type: 'shorts', genre: '楽曲関連Short', songId: song.SongID});
   }
-}
+});
+// 曲IDが2つ入った動画（「1001 / 1002」のような欄）
+addVideo({date: addDays(songs[1].ReleaseDate, 10), title: `${songs[0].Title} & ${songs[1].Title} -Behind-`, type: 'normal', genre: 'Behind', songIds: [songs[0].SongID, songs[1].SongID]});
 // ショート：必ずハッシュタグ付き（メンバー名・曲・共演者）。1本には隠す名前のタグも入れて、出ないことを確かめる
 for (let i = 0; i < 160; i++) {
   const date = dateIn('2023-02-01', 1390);

@@ -67,11 +67,22 @@ export function isHiddenTitle(title) {
   return HIDDEN_TITLE_WORDS.some((w) => t.includes(w.toUpperCase()));
 }
 
+/** SongID の欄は「1065 / 1064」のように複数のことがある。「/」「／」「,」「、」で分ける */
+export function splitSongIds(value) {
+  return String(value ?? '').split(/[/／,、]/).map((s) => s.trim()).filter(Boolean);
+}
+
 function youtubeRows(values, type) {
   return rowsToObjects(values).map((r) => ({
     videoId: text(r['動画ID']), date: normDate(r['公開日']), title: text(r['タイトル']), type, genre: text(r['分類']),
-    songId: orNull(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
+    ...songFields(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
   })).filter((v) => v.videoId && v.date && v.genre && !isHiddenTitle(v.title)); // 分類が空欄の行は「要確認」なので入れない。隠す名前の動画も入れない
+}
+
+/** songIds＝全部の曲ID、songId＝最初の1つ（前の画面との互換のため残す） */
+function songFields(value) {
+  const songIds = splitSongIds(value);
+  return {songId: songIds[0] ?? null, songIds};
 }
 
 /** BE:FIRST のメンバー（02_Members の G1・ACTIVE）。DisplayOrder の順。隠す名前は入れない */

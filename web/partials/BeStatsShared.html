@@ -217,7 +217,7 @@
 
   // 1曲ぶんの「動画の動き」（YouTube の曲別と、楽曲の詳細で共通）
   function bsSongMotionHtml_(songId, dataEnd) {
-    const videos = beStatsState.data.youtube.videos.filter(function (v) { return String(v.songId) === String(songId) && v.date <= dataEnd; });
+    const videos = beStatsState.data.youtube.videos.filter(function (v) { return bsVideoSongIds(v).indexOf(String(songId)) >= 0 && v.date <= dataEnd; });
     const m = bsSongMotion(videos, 30);
     if (!m) return '<div class="ui-empty">この曲に結びついた動画はまだありません</div>';
     const base = m.hasMv ? 'MV公開' : '最初の動画';

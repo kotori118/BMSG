@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversaries'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversaries', 'bsSongRankings', 'bsVideoSongIds'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -371,4 +371,28 @@ test('ホーム：今日は何の日（n 周年、1 年未満は出さない、�
   ]);
   const leap = JSON.parse(JSON.stringify(api.bsAnniversaries(data, '2027-02-27', 2)));
   assert.deepEqual(leap.map((x) => [x.date, x.label]), [['2027-02-28', 'うるう']]);
+});
+
+test('曲別：全曲まとめのランキング（複数の曲ID・MVより前・対象外・同じ数字は発売が新しい順）', () => {
+  const songs = [{SongID: '1', Title: 'A', ReleaseDate: '2024-01-01'}, {SongID: '2', Title: 'B', ReleaseDate: '2025-01-01'}, {SongID: '3', Title: 'C', ReleaseDate: '2025-06-01'}, {SongID: '4', Title: 'D', ReleaseDate: '2025-07-01'}];
+  const v = (date, genre, ids, type = 'normal') => ({date, genre, songIds: ids, type, title: ''});
+  const videos = [
+    v('2024-01-01', 'MV・パフォーマンス', ['1']), v('2024-01-04', 'ダンス', ['1']), v('2024-01-10', 'Behind', ['1']),
+    v('2024-01-02', '楽曲関連Short', ['1'], 'shorts'), v('2025-11-20', '楽曲関連Short', ['1'], 'shorts'),
+    v('2025-01-10', 'MV・パフォーマンス', ['2']), v('2025-01-08', 'ダンス', ['2', '4']), v('2025-03-01', 'Behind', ['2']),
+    v('2025-06-01', 'MV・パフォーマンス', ['3']), v('2025-06-04', 'ダンス', ['3']),
+    v('2025-07-01', 'バラエティ', ['4']),
+    {date: '2025-01-15', genre: 'ダンス', songId: '2', type: 'normal', title: ''},
+    v('2027-01-01', 'ダンス', ['4'])
+  ];
+  const r = JSON.parse(JSON.stringify(api.bsSongRankings(songs, videos, '2025-12-01', 90)));
+  assert.equal(r.songCount, 4);
+  assert.deepEqual(r.mvDance.rows.map((x) => [x.song.Title, x.value]), [['B', -2], ['C', 3], ['A', 3]]);
+  assert.equal(r.mvDance.excluded, 1);
+  assert.deepEqual(r.mvBehind.rows.map((x) => [x.song.Title, x.value]), [['A', 9], ['B', 50]]);
+  assert.deepEqual(r.shortSpan.rows.map((x) => [x.song.Title, x.count, x.ongoing]), [['A', 2, true]]);
+  assert.deepEqual(r.total.rows.map((x) => [x.song.Title, x.value]), [['A', 5], ['B', 4], ['D', 2], ['C', 2]]);
+  assert.deepEqual(r.after30.rows.map((x) => [x.song.Title, x.value]), [['A', 4], ['C', 2], ['B', 2]]);
+  assert.deepEqual(Array.from(api.bsVideoSongIds({songId: 7})), ['7']);
+  assert.deepEqual(Array.from(api.bsVideoSongIds({songId: null})), []);
 });
