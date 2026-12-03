@@ -7,6 +7,15 @@
 const BU_SERVICE_USERS_ = Object.freeze(['U001','U002','U003']);
 const BU_SERVICE_FORMS_ = Object.freeze(['シングル','アルバム','デジタルリリース','その他']);
 const BU_SERVICE_ROLES_ = Object.freeze(['MAIN','UP','DOWN','SUB']);
+// 06_Songs の PartAnalysis：BE:FIRST の曲の歌割りの分析の区分（6人だけ分析に入れる。ユニット・コラボは表示だけ）
+const BU_SERVICE_PART_ANALYSIS_ = Object.freeze(['6人','ユニット','コラボ']);
+/** BE:FIRST の曲は区分が必須。列が無い DB では何もしない */
+function universeServicePartAnalysis_(table, isBeFirst, value) {
+  if (table.map.PartAnalysis == null) return null;
+  if (!isBeFirst) return '';
+  if (!value) throw new Error('歌割りの区分（6人・ユニット・コラボ）を選んでください。');
+  return value;
+}
 
 function parseSongLyricsForUniverse(payload) {
   payload = payload || {};
@@ -112,6 +121,8 @@ function saveSongInfoForUniverse(payload) {
     afterSong[table.map.Form] = song.form;
     afterSong[table.map.CDTitle] = song.cdTitle;
     afterSong[table.map.IsTitleTrack] = song.isTitleTrack;
+    const partAnalysis = universeServicePartAnalysis_(table, universeServiceBeFirst_(table,target[0]), song.partAnalysis);
+    if (partAnalysis !== null) afterSong[table.map.PartAnalysis] = partAnalysis;
 
     const creditsSheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONG_CREDITS);
     const creditsTable = readTable_(creditsSheet);
@@ -227,10 +238,12 @@ function normalizeUniverseServiceSong_(input, allowUnassigned) {
   if (!title) throw new Error('TITLEを入力してください。');
   if (!artist && !allowUnassigned) throw new Error('ARTISTを選択してください。');
   if (form && BU_SERVICE_FORMS_.indexOf(form) < 0) throw new Error('FORMを確認してください。');
+  const partAnalysis = clean_(input.partAnalysis);
+  if (partAnalysis && BU_SERVICE_PART_ANALYSIS_.indexOf(partAnalysis) < 0) throw new Error('歌割りの区分を確認してください。');
   if ((form === 'デジタルリリース' || form === 'その他') && cdTitle) throw new Error('デジタルリリース／その他ではCD TITLEを空欄にしてください。');
   let releaseDateValue = '';
   if (releaseDate) releaseDateValue = normalizeDateForSheet_(releaseDate);
-  return { title:title, artist:artist, releaseDate:releaseDate, releaseDateValue:releaseDateValue, form:form, cdTitle:cdTitle,
+  return { title:title, artist:artist, releaseDate:releaseDate, releaseDateValue:releaseDateValue, form:form, cdTitle:cdTitle, partAnalysis:partAnalysis,
     isTitleTrack: input.isTitleTrack === true || String(input.isTitleTrack || '').toUpperCase() === 'TRUE' };
 }
 
@@ -416,6 +429,8 @@ function createSongWithPartsCore_(ss, song, credits, parsedParts, context) {
     songValues[songsTable.map.Form] = song.form;
     songValues[songsTable.map.CDTitle] = song.cdTitle;
     songValues[songsTable.map.IsTitleTrack] = song.isTitleTrack;
+    const partAnalysis = universeServicePartAnalysis_(songsTable, artist.id === UNIVERSE_CONFIG.GROUP_IDS.BE_FIRST, song.partAnalysis);
+    if (partAnalysis !== null) songValues[songsTable.map.PartAnalysis] = partAnalysis;
     if (songsTable.map.SongType != null) songValues[songsTable.map.SongType] = personal ? 'SOLO' : 'NORMAL';
     if (songsTable.map.SoloMemberID != null) songValues[songsTable.map.SoloMemberID] = personal ? artist.id : '';
     rollback.push({sheet:songsSheet,row:appendStyledRow_(songsSheet, songValues)});

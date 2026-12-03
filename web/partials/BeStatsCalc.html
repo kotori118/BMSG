@@ -750,6 +750,11 @@
     return evenness >= 80 ? 'バランス型' : evenness >= 60 ? '特化型' : '超特化型';
   }
 
+  // 歌割りの分析に入れる曲：区分が「6人」の曲だけ（ユニット・コラボは曲のページで表示だけ）。秒数や歌詞の行が無い曲も入れておき、使う側で無いものを飛ばす
+  function bsPartTargets(partSongs) {
+    return (partSongs || []).filter(function (s) { return s.analysis === '6人'; });
+  }
+
   // 1曲の歌割り。sing / center：{total, evenness, type, top（いちばん多い人の ID）, members: [{id, sec, share（%）}]}（データなしは null）
   // first / last：最初・最後に歌った人（6人と ALL。ゲストは入れず、ゲストだけの行は飛ばす）
   function bsSongParts(part, memberIds) {

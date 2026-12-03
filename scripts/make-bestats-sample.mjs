@@ -195,7 +195,7 @@ songs.slice(0, 11).forEach((sg, n) => {
   if (lead >= 0) center[lead] += 40;
   perfSheet.push([sg.SongID, ...sing.map((v) => v.toFixed(1)), ...center.map((v) => v.toFixed(1))]);
 });
-const parts = buildParts({songs}, memberSheet, creditSheet, lyricSheet, perfSheet);
+const parts = buildParts({songs}, memberSheet, creditSheet, lyricSheet, perfSheet, new Map(songs.map((sg, i) => [sg.SongID, i === 4 ? 'ユニット' : i === 9 ? 'コラボ' : '6人'])));
 
 const files = {
   'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},

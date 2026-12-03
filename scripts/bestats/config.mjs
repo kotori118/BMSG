@@ -32,6 +32,9 @@ export const PHRASE_THEMES = [
 ];
 // 試しに数えるだけの言葉（配信には入れない。試し実行のログに回数が出る）。入れるか決めたら PHRASE_THEMES に移す
 export const PHRASE_TRIAL = [];
+// 06_Songs の PartAnalysis（歌割りの分析の区分）。歌割りの分析に入れるのは「6人」だけ（ユニット・コラボは表示だけ）。空欄は「6人」として扱い、注意を出す
+export const PART_ANALYSIS_TYPES = ['6人', 'ユニット', 'コラボ'];
+export const PART_ANALYSIS_DEFAULT = '6人';
 // 歌詞の Singer 欄で「全員」を表す ID
 export const ALL_SINGER_ID = '99';
 
