@@ -85,15 +85,13 @@
       return;
     }
     if (!beStatsState.data) { panel.innerHTML = ''; return; }
-    const m = beStatsState.manifest || {};
-    const source = '<p class="ui-muted bestats-source">データ ' + escapeHtml(m.dataEnd || '') + ' まで' + (beStatsState.sample ? '（サンプル）' : '') + '</p>';
     if (BESTATS_VIEWS.indexOf(beStatsState.view) >= 0) {
-      panel.innerHTML = source + '<div id="beStatsBody"></div>';
+      panel.innerHTML = '<div id="beStatsBody"></div>';
       const body = document.getElementById('beStatsBody');
       const render = {songs: renderBeStatsSongs, members: renderBeStatsMembers, activity: renderBeStatsContent, metrics: renderBeStatsMetrics}[beStatsState.view];
       render(body);
       return;
     }
-    panel.innerHTML = source + '<div class="ui-empty">' + escapeHtml(BESTATS_VIEW_LABELS[beStatsState.view]) + 'は準備中です。</div>';
+    panel.innerHTML = '<div class="ui-empty">' + escapeHtml(BESTATS_VIEW_LABELS[beStatsState.view]) + 'は準備中です。</div>';
   }
 </script>

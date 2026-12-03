@@ -118,10 +118,8 @@
     if (!beStatsState.data) { panel.innerHTML = ''; return; }
     const range = ovRange_();
     if (period) period.innerHTML = overviewState.tab === 'compare' ? '' : ovPeriodHtml_(range);
-    const m = beStatsState.manifest || {};
-    const source = '<p class="ui-muted bestats-source">データ ' + escapeHtml(m.dataEnd || '') + ' まで' + (beStatsState.sample ? '（サンプル）' : '') + '</p>';
     const body = {summary: ovSummaryHtml_, activity: ovActivityHtml_, parts: ovPartsHtml_, credits: ovCreditsHtml_, compare: ovCompareHtml_}[overviewState.tab];
-    panel.innerHTML = source + (body ? body(range) : '<div class="ui-empty">このタブは次の段階で作ります。</div>');
+    panel.innerHTML = (body ? body(range) : '<div class="ui-empty">このタブは次の段階で作ります。</div>');
     overviewPending.forEach(function (fn) { fn(); });
     overviewPending = [];
   }

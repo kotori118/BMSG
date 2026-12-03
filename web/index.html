@@ -9186,10 +9186,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!beStatsState.data) { panel.innerHTML = ''; return; }
     const range = ovRange_();
     if (period) period.innerHTML = overviewState.tab === 'compare' ? '' : ovPeriodHtml_(range);
-    const m = beStatsState.manifest || {};
-    const source = '<p class="ui-muted bestats-source">データ ' + escapeHtml(m.dataEnd || '') + ' まで' + (beStatsState.sample ? '（サンプル）' : '') + '</p>';
     const body = {summary: ovSummaryHtml_, activity: ovActivityHtml_, parts: ovPartsHtml_, credits: ovCreditsHtml_, compare: ovCompareHtml_}[overviewState.tab];
-    panel.innerHTML = source + (body ? body(range) : '<div class="ui-empty">このタブは次の段階で作ります。</div>');
+    panel.innerHTML = (body ? body(range) : '<div class="ui-empty">このタブは次の段階で作ります。</div>');
     overviewPending.forEach(function (fn) { fn(); });
     overviewPending = [];
   }
@@ -9917,16 +9915,14 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return;
     }
     if (!beStatsState.data) { panel.innerHTML = ''; return; }
-    const m = beStatsState.manifest || {};
-    const source = '<p class="ui-muted bestats-source">データ ' + escapeHtml(m.dataEnd || '') + ' まで' + (beStatsState.sample ? '（サンプル）' : '') + '</p>';
     if (BESTATS_VIEWS.indexOf(beStatsState.view) >= 0) {
-      panel.innerHTML = source + '<div id="beStatsBody"></div>';
+      panel.innerHTML = '<div id="beStatsBody"></div>';
       const body = document.getElementById('beStatsBody');
       const render = {songs: renderBeStatsSongs, members: renderBeStatsMembers, activity: renderBeStatsContent, metrics: renderBeStatsMetrics}[beStatsState.view];
       render(body);
       return;
     }
-    panel.innerHTML = source + '<div class="ui-empty">' + escapeHtml(BESTATS_VIEW_LABELS[beStatsState.view]) + 'は準備中です。</div>';
+    panel.innerHTML = '<div class="ui-empty">' + escapeHtml(BESTATS_VIEW_LABELS[beStatsState.view]) + 'は準備中です。</div>';
   }
 </script>
 
