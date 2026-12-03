@@ -158,7 +158,7 @@ test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回�
   const songs = buildSongs(songs06).json;
   const credits = [['SongID', 'Lyricists', 'Composers', 'Choreographers'], ['1001', 'SKY-HI', 'SKY-HI, ☆Taku Takahashi', 'NOPPO'], ['2036', 'X', 'X', 'X']];
   const lyrics = [['SongID', 'PartOrder', 'Singer', 'Lyrics'],
-    ['1001', '2', 'M102', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 LOVE 今'], ['1001', '4', 'M107', '秘密の歌詞 夢'], ['2036', '1', 'M201', 'ちがうグループ']];
+    ['1001', '2', 'M102', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 LOVE'], ['1001', '4', 'M107', '秘密の歌詞 夢'], ['2036', '1', 'M201', 'ちがうグループ']];
   const performance = [['SongID', '歌唱秒数', '', 'センター秒数', ''], ['', 'M101', 'M102', 'M101', 'M102'], ['1001', '10', '20', '5', '5']];
   const r = buildParts(songs, members02, credits, lyrics, performance);
   assert.deepEqual(r.json.members.map((m) => m.id), ['M101', 'M102']);
@@ -171,9 +171,7 @@ test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回�
   assert.deepEqual(s.phrases['夢'], {M101: 1, M102: 1, ALL: 1});
   assert.deepEqual(s.phrases['君'], {M101: 1});
   assert.deepEqual(s.phrases.Love, {ALL: 1});
-  assert.equal(s.phrases['今'], undefined, '試しの言葉は配信に入れない');
-  assert.deepEqual(r.wordStats['今'], {lines: 1, songs: 1});
-  assert.deepEqual(r.wordStats['夢'], {lines: 4, songs: 1});
+    assert.deepEqual(r.wordStats['夢'], {lines: 4, songs: 1});
   assert.deepEqual(r.wordStats['光'], {lines: 0, songs: 0});
   assert.deepEqual(r.json.themes[0], {name: '夢・未来', words: ['夢', '未来', '明日']});
   assert.deepEqual(r.json.songs[1], {SongID: '1061', sing: null, center: null, lines: [], lyricists: [], composers: [], choreographers: [], phrases: {}});

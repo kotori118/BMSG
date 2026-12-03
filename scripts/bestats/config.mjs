@@ -25,12 +25,13 @@ export const PHRASE_THEMES = [
   {name: '光と夜', words: ['光', '輝', '夜', '星', '空']},
   {name: '仲間', words: ['君', '僕ら', '仲間']},
   {name: '気持ち', words: ['心', '愛', '涙']},
-  {name: '意志', words: ['変わ', '進', '証明']},
+  {name: '意志', words: ['変わ', '進', '証明', '自分', '生き', '走']},
+  {name: '歌と踊り', words: ['声', '踊', 'Dance']},
   {name: '上を目指す', words: ['世界', '時代']},
-  {name: '英語', words: ['Love', 'Dance', 'First', 'Fly']},
+  {name: '英語', words: ['Love', 'First', 'Fly']},
 ];
 // 試しに数えるだけの言葉（配信には入れない。試し実行のログに回数が出る）。入れるか決めたら PHRASE_THEMES に移す
-export const PHRASE_TRIAL = ['自分', '声', '今', '走', '踊', '生き', 'One', 'Up', 'Go'];
+export const PHRASE_TRIAL = [];
 // 歌詞の Singer 欄で「全員」を表す ID
 export const ALL_SINGER_ID = '99';
 
