@@ -1149,6 +1149,81 @@
       })};
   }
 
+  // ---- 総合分析の制作 ----
+  const BS_CREATOR_ROLES = [['lyricists', '作詞'], ['composers', '作曲'], ['choreographers', '振付']];
+  // 曲の形（表題曲・カップリング・アルバム曲・デジタル・その他）
+  function bsSongKind(song) {
+    const f = String(song.Form || '');
+    if (song.IsTitleTrack) return '表題曲';
+    if (f === 'シングル') return 'カップリング';
+    if (f.indexOf('アルバム') >= 0) return 'アルバム曲';
+    if (f === 'デジタルリリース') return 'デジタル';
+    return 'その他';
+  }
+
+  // 範囲の曲（発売日が from〜to、filter に合う。ユニット・コラボも入れる）の制作者。role を選ぶとその役だけ。bsCreators の形
+  function bsCreatorsIn(partSongs, songs, from, to, filter, role) {
+    const byId = {};
+    (songs || []).forEach(function (x) { byId[String(x.SongID)] = x; });
+    const list = (partSongs || []).filter(function (p) {
+      const s = byId[String(p.SongID)];
+      return s && s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to && bsSongFilter(s, filter);
+    }).map(function (p) {
+      if (!role) return p;
+      const out = {SongID: p.SongID, lyricists: [], composers: [], choreographers: []};
+      out[role] = p[role] || [];
+      return out;
+    });
+    return bsCreators(list);
+  }
+
+  // 1人の制作者のまとめ（範囲の曲）。歌割りは6人の曲だけ、ほかはユニット・コラボも入れる
+  // {songs: [song], roles: {lyricists: n, ...}, years: [{year, count}], kinds: {表題曲: n, ...}, evenness: {mine, all}, stage: {mine, all}, gap（bsShareGap）}
+  function bsCreatorSummary(partSongs, songs, exposures, memberIds, name, from, to) {
+    const byId = {};
+    (songs || []).forEach(function (x) { byId[String(x.SongID)] = x; });
+    const inRange = (partSongs || []).filter(function (p) { const s = byId[String(p.SongID)]; return s && s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to; });
+    const mine = inRange.filter(function (p) { return BS_CREATOR_ROLES.some(function (r) { return (p[r[0]] || []).indexOf(name) >= 0; }); });
+    const roles = {};
+    BS_CREATOR_ROLES.forEach(function (r) { roles[r[0]] = mine.filter(function (p) { return (p[r[0]] || []).indexOf(name) >= 0; }).length; });
+    const mineSongs = mine.map(function (p) { return byId[String(p.SongID)]; }).sort(function (a, b) { return a.ReleaseDate < b.ReleaseDate ? -1 : a.ReleaseDate > b.ReleaseDate ? 1 : 0; });
+    const yearMap = {};
+    mineSongs.forEach(function (x) { const y = x.ReleaseDate.slice(0, 4); yearMap[y] = (yearMap[y] || 0) + 1; });
+    const years = [];
+    if (mineSongs.length) for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) years.push({year: String(y), count: yearMap[y] || 0});
+    const kinds = {'表題曲': 0, 'カップリング': 0, 'アルバム曲': 0, 'デジタル': 0, 'その他': 0};
+    mineSongs.forEach(function (x) { kinds[bsSongKind(x)]++; });
+    const targets = bsPartTargets(inRange);
+    const mineIds = mine.map(function (p) { return p.SongID; });
+    const evenOf = function (list) {
+      const v = list.map(function (p) { return bsSongParts(p, memberIds).sing; }).filter(Boolean).map(function (x) { return x.evenness; });
+      return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length) : null;
+    };
+    const stageOf = function (list) {
+      const v = list.map(function (p) { const e = exposures[String(p.SongID)]; return e ? e.tv.concat(e.live).filter(function (d) { return d >= from && d <= to; }).length : null; }).filter(function (n) { return n !== null; });
+      return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length * 10) / 10 : null;
+    };
+    return {songs: mineSongs, roles: roles, years: years, kinds: kinds,
+      evenness: {mine: evenOf(targets.filter(function (p) { return mineIds.indexOf(p.SongID) >= 0; })), all: evenOf(targets)},
+      stage: {mine: stageOf(mine), all: stageOf(inRange)},
+      gap: bsShareGap(targets, mineIds, memberIds, 'sing')};
+  }
+
+  // メンバーが制作に関わった6人の曲での、本人の歌唱の割合（範囲の曲）。[{id, songs, roles: {lyricists: n, ...}, mine, all}]
+  function bsMemberCredits(partSongs, songs, memberIds, memberNames, from, to) {
+    const byId = {};
+    (songs || []).forEach(function (x) { byId[String(x.SongID)] = x; });
+    const targets = bsPartTargets((partSongs || []).filter(function (p) { const s = byId[String(p.SongID)]; return s && s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to; }));
+    return memberIds.map(function (id, i) {
+      const name = memberNames[i];
+      const mine = targets.filter(function (p) { return BS_CREATOR_ROLES.some(function (r) { return (p[r[0]] || []).indexOf(name) >= 0; }); });
+      const roles = {};
+      BS_CREATOR_ROLES.forEach(function (r) { roles[r[0]] = mine.filter(function (p) { return (p[r[0]] || []).indexOf(name) >= 0; }).length; });
+      const gap = bsShareGap(targets, mine.map(function (p) { return p.SongID; }), memberIds, 'sing').members[i];
+      return {id: id, songs: mine.length, roles: roles, mine: mine.length ? gap.avg : null, all: gap.overall};
+    });
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }

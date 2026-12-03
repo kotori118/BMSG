@@ -102,6 +102,14 @@
   .overview-grid-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .overview-grid .ui-strong { text-align: right; }
   .overview-strip { display: block; width: 100%; height: 14px; }
+  .overview-gap { display: grid; grid-template-columns: 76px minmax(0, 1fr) 64px; align-items: center; gap: 8px 10px; }
+  .overview-gap .ui-strong { text-align: right; }
+  .overview-person { margin: 14px 0 2px; }
+  .overview-compare { display: grid; gap: 14px; }
+  .overview-compare-side { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; }
+  .overview-compare-side > .overview-range, .overview-compare-side > .overview-range-note { grid-column: 1 / -1; }
+  .overview-cmp { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); align-items: center; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+  .overview-cmp-label { display: grid; gap: 2px; min-width: 0; }
   .overview-web { display: block; width: 100%; max-width: 340px; margin: 0 auto 12px; overflow: visible; }
   .overview-web + .bestats-tags, .overview-grid { margin-bottom: 14px; }
 </style>

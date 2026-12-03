@@ -141,7 +141,7 @@ await check('総合分析 読み込み', async () => {
   const ok = await page.evaluate(() => !!document.querySelector('#overviewPanel .bestats-section'));
   if (!ok) throw new Error('総合分析が出ません');
 });
-for (const [tab, sub] of [['summary'], ['activity', 'trend'], ['activity', 'songs'], ['parts', 'share'], ['parts', 'links'], ['credits'], ['compare']]) {
+for (const [tab, sub] of [['summary'], ['activity', 'trend'], ['activity', 'songs'], ['parts', 'share'], ['parts', 'links'], ['credits', 'person'], ['credits', 'people'], ['compare']]) {
   for (const unit of ['all', 'year', 'release']) {
     await check(`総合分析 ${tab}${sub ? '/' + sub : ''} ${unit}`, () => run(([t, sb, u]) => {
       selectOverviewTab(t); if (sb) setOverviewSub(t, sb); setOverviewUnit(u);
@@ -162,6 +162,25 @@ await check('総合分析 歌割りの切り替え', () => run(() => {
   setOverviewSub('parts', 'links'); setOverviewGrid('last'); setOverviewGrid('first');
   setOverviewWeb('shorts'); setOverviewWebFocus(bsPartInfo_().ids[0]); setOverviewWeb('parts'); setOverviewWebFocus(bsPartInfo_().ids[0]);
   if (!document.querySelector('#overviewPanel .overview-web line')) throw new Error('関係図の線がありません');
+}));
+await check('総合分析 制作の切り替え', () => run(() => {
+  selectOverviewTab('credits'); setOverviewUnit('all'); setOverviewSub('credits', 'people');
+  ['composers', 'choreographers', 'lyricists', 'all'].forEach((r) => setOverviewCreatorRole(r));
+  document.querySelectorAll('#overviewPanel .bestats-more').forEach((b) => b.click());
+  const row = document.querySelector('#overviewPanel button.ui-row[onclick*="setOverviewCreator"]');
+  if (!row) throw new Error('制作者の行がありません');
+  row.click();
+  if (overviewState.sub.credits !== 'person' || !document.querySelector('#overviewPanel .overview-gap, #overviewPanel .ui-empty')) throw new Error('人で見るに移れません');
+  OVERVIEW_FILTERS.forEach((f) => setOverviewFilter(f[0])); setOverviewFilter('all');
+}));
+await check('総合分析 比べるの切り替え', () => run(() => {
+  selectOverviewTab('compare');
+  ['a', 'b'].forEach((k) => ['release', 'all', 'year'].forEach((u) => {
+    setOverviewCompareUnit(k, u);
+    const list = u === 'all' ? [] : ovBase_().units[u];
+    if (list.length > 1) { setOverviewCompareFrom(k, list[0].key); setOverviewCompareTo(k, list[1].key); }
+  }));
+  if (document.querySelectorAll('#overviewPanel .overview-cmp').length < 10) throw new Error('比べる行が足りません');
 }));
 await check('総合分析 切り替え・もっと見る・曲へ', () => run(() => {
   selectOverviewTab('activity'); setOverviewUnit('all'); setOverviewSub('activity', 'songs');
