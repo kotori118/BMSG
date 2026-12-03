@@ -295,7 +295,7 @@
       const videos = list.filter(function (v) { return v.genre === g.genre; });
       return bsAccordion_('yg-' + g.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g.genre) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (g.total / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">' + (g.share * 100).toFixed(1) + '%</span></span><span class="ui-strong bestats-rank-count">' + g.total + '</span>', bsVideoLinks_(videos, 30));
     }).join('') + '</div>';
-    return seg + '<p class="ui-muted bestats-hint">比べるジャンルを' + BS_PICK_MAX + 'つまで選べます。下の行を押すと動画が開きます。</p>'
+    return seg
       + bsPickChips_('genre-' + type, options, picks, 'ほかのジャンル') + chart
       + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">ジャンルの割合（' + (type === 'shorts' ? 'Shorts' : '通常動画') + '）</h2>' + rows + '</section>';
   }
@@ -329,9 +329,9 @@
     const ranking = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">タグのランキング</h2><div class="ui-list">' + st.tags.slice(0, 30).map(function (t) {
       return bsAccordion_('yt-' + t.key, '<span class="bestats-row-main"><span class="bestats-rank-label">#' + escapeHtml(t.tag) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (t.count / topCount * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + t.count + '</span>', bsVideoLinks_(t.videos, 30));
     }).join('') + '</div></section>';
-    return '<p class="ui-muted bestats-hint">Shorts ' + shorts.length + ' 本のタイトルの # を数えています（通常動画は対象外）。</p>'
+    return ''
       + members + pairs + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">推移を比べる</h2>' + bsSegTabs_('tag', [['member', 'メンバー'], ['tag', 'タグ']], mode)
-      + '<p class="ui-muted bestats-hint">比べる' + (mode === 'member' ? 'メンバー' : 'タグ') + 'を' + BS_PICK_MAX + 'つまで選べます。</p>' + bsPickChips_('tag-' + mode, options, picks, 'ほかのタグ') + '</section>' + chart + ranking;
+      + bsPickChips_('tag-' + mode, options, picks, 'ほかのタグ') + '</section>' + chart + ranking;
   }
 
 </script>

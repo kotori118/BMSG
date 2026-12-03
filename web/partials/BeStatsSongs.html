@@ -87,25 +87,24 @@
     const r = bsLinkCheck(beStatsState.data, dataEnd);
     const tile = function (label, n) { return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + n + '</p></article>'; };
     const lines = function (list, fn) { return list.length ? list.map(function (x) { return '<p class="bestats-acc-line">' + fn(x) + '</p>'; }).join('') : '<p class="ui-muted">ありません</p>'; };
-    const group = function (key, label, list, body, note) {
-      return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + label + '</h2>' + (note ? '<p class="ui-muted bestats-hint">' + note + '</p>' : '')
+    const group = function (key, label, list, body) {
+      return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + label + '</h2>'
         + (list.length ? '<div class="ui-list">' + bsAccordion_('lc-' + key, '<span class="bestats-row-main"><span class="bestats-rank-label">一覧を開く</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', body) + '</div>' : '<p class="ui-muted">ありません</p>') + '</section>';
     };
     const top = r.noSong.length ? r.noSong[0].videos.length : 1;
     const genres = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">曲が付いていない動画（ジャンル別）</h2>'
-      + '<p class="ui-muted bestats-hint">全 ' + r.videoTotal + ' 本のうち ' + r.noSongTotal + ' 本です。バラエティなど、曲が無いのが正しい動画も含みます。行を押すと動画が開きます。</p>'
       + (r.noSong.length ? '<div class="ui-list">' + r.noSong.map(function (g) {
         return bsAccordion_('lcg-' + g.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g.genre) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (g.videos.length / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">曲なし ' + g.videos.length + ' ／ 全 ' + g.total + '</span></span><span class="ui-strong bestats-rank-count">' + g.videos.length + '</span>', bsVideoLinks_(g.videos, 100));
       }).join('') + '</div>' : '<p class="ui-muted">ありません</p>') + '</section>';
     const idLine = function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + '　<span class="ui-muted">曲ID ' + escapeHtml(x.songId) + '</span>'; };
     return '<div class="bestats-controls"><button type="button" class="ui-btn ui-btn-compact" onclick="toggleBeStatsLinkCheck()">楽曲一覧へ</button></div>'
-      + '<section class="bestats-section"><h2 class="ui-heading-lg">曲とのつながりチェック</h2><p class="ui-muted">集計データ ' + bsSlashDate(dataEnd) + ' まで。シートを直すと、次の日の更新で反映されます。</p></section>'
+      + '<section class="bestats-section"><h2 class="ui-heading-lg">曲とのつながりチェック</h2></section>'
       + '<section class="bestats-section"><div class="bestats-cards">' + tile('曲なしの動画', r.noSongTotal) + tile('曲IDが分からない', r.unknownVideo.length + r.unknownTv.length + r.unknownLive.length) + tile('披露曲なしの出演', r.tvNoSongs.length) + tile('動画が無い曲', r.songsNoVideo.length) + '</div></section>'
       + genres
-      + group('uv', '動画：BE:FIRST の曲一覧に無い曲ID', r.unknownVideo, bsVideoLinks_(r.unknownVideo, 100), '他のアーティストの曲のこともあります。')
-      + group('ut', 'TV出演：曲名の分からない曲ID', r.unknownTv, lines(r.unknownTv, idLine), 'Universe の楽曲の表（06_Songs）に無い曲IDです。')
-      + group('ul', 'ライブ：曲名の分からない曲ID', r.unknownLive, lines(r.unknownLive, idLine), 'Universe の楽曲の表（06_Songs）に無い曲IDです。')
-      + group('tn', 'TV出演：披露曲が入っていない回', r.tvNoSongs, lines(r.tvNoSongs, function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title); }), 'トークだけの回も含みます。')
+      + group('uv', '動画：BE:FIRST の曲一覧に無い曲ID', r.unknownVideo, bsVideoLinks_(r.unknownVideo, 100))
+      + group('ut', 'TV出演：曲名の分からない曲ID', r.unknownTv, lines(r.unknownTv, idLine))
+      + group('ul', 'ライブ：曲名の分からない曲ID', r.unknownLive, lines(r.unknownLive, idLine))
+      + group('tn', 'TV出演：披露曲が入っていない回', r.tvNoSongs, lines(r.tvNoSongs, function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title); }))
       + group('ln', 'ライブ：セットリストが無い公演', r.liveNoSetlist, lines(r.liveNoSetlist, function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + (x.detail ? '　<span class="ui-muted">' + escapeHtml(x.detail) + '</span>' : ''); }))
       + group('sv', '動画が1本も結びついていない曲', r.songsNoVideo, lines(r.songsNoVideo, function (x) { return escapeHtml(x.Title) + (x.ReleaseDate ? '　<span class="ui-muted">発売 ' + bsSlashDate(x.ReleaseDate) + '</span>' : ''); }));
   }

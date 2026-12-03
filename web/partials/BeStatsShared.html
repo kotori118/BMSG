@@ -253,7 +253,7 @@
       + '</div></section>';
     // ③ この曲のあゆみ
     const j = bsSongJourney(song, records, dataEnd, 9);
-    const journey = j ? '<section class="bestats-section"><h2 class="ui-label bestats-section-title">この曲のあゆみ</h2><p class="ui-muted bestats-hint">' + (j.baseKind === 'MV' ? 'MV公開' : j.baseKind === '発売' ? '発売日' : '最初の記録') + '（' + bsSlashDate(j.base) + '）から数えた日数です。</p>'
+    const journey = j ? '<section class="bestats-section"><h2 class="ui-label bestats-section-title">この曲のあゆみ</h2>'
       + '<ol class="ui-accent-left bestats-journey" style="--accent:var(--ui-line-strong)">' + j.steps.map(function (x) {
         return '<li class="bestats-journey-row"><span class="ui-heading bestats-journey-day">' + bsOffsetText_(x.days) + '</span><span class="bestats-row-main"><span>' + (x.days === 0 ? '<span class="ui-badge is-active">' + escapeHtml(x.label) + '</span>' : '<strong class="ui-strong">' + escapeHtml(x.label) + '</strong>')
           + '</span><span class="ui-muted">' + bsSlashDate(x.date) + (x.note ? '　' + escapeHtml(x.note) : '') + '</span></span></li>';
@@ -268,7 +268,7 @@
       const sum = function (i) { return y.tv[i] + y.live[i] + y.video[i]; };
       y.years.forEach(function (v, i) { if (sum(i) > sum(bi)) bi = i; });
       yearly = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">年ごとの露出</h2><div class="ui-panel bestats-chart"><canvas id="beStatsBarChart" aria-label="年ごとの露出"></canvas></div>'
-        + '<p class="ui-muted bestats-hint">いちばん多いのは ' + y.years[bi] + '年 の ' + sum(bi) + ' 件（TV ' + y.tv[bi] + '・ライブ ' + y.live[bi] + '・動画 ' + y.video[bi] + '）</p></section>';
+        + '</section>';
     }
     return head + cards + bsSongPartsHtml_(id) + journey + yearly + bsSongCreditsHtml_(song) + bsSongRecordsHtml_(id, records, dataEnd)
       + '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" onclick="navigateToWithParams(\'lyrics\',{song:\'' + escapeHtml(id) + '\'})">歌詞ページで見る</button></section>';
@@ -281,7 +281,6 @@
     const title = '<h2 class="ui-label bestats-section-title">歌割り</h2>';
     if (!p) return '<section class="bestats-section">' + title + '<div class="ui-empty">この曲の歌割りはまだ登録されていません</div></section>';
     const part = bsSongParts(p, info.ids);
-    const note = BS_ANALYSIS_NOTE[p.analysis] ? '<p class="ui-muted bestats-hint">' + BS_ANALYSIS_NOTE[p.analysis] + 'なので、グループ全体の歌割りの分析には入れていません。</p>' : '';
     const legend = function (side) {
       return '<div class="bestats-tags bestats-part-legend">' + side.members.map(function (m) {
         return '<span class="bestats-key"><span class="ui-dot" style="--accent:' + escapeHtml(bsSingerColor_(info, m.id)) + '"></span> ' + bsMemberNameHtml_(info, m.id) + ' <span class="ui-muted">' + m.share + '%</span></span>';
@@ -293,10 +292,9 @@
       return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + side.evenness + '</p><span class="ui-muted">' + side.type + top + '</span></article>';
     };
     const names = function (list) { return list.length ? list.map(function (x) { return bsMemberNameHtml_(info, x); }).join('・') : '—'; };
-    let html = note;
+    let html = '';
     if (part.sing || part.center) {
-      html += '<div class="bestats-cards">' + evenCard('歌唱の均等度', part.sing) + evenCard('センターの均等度', part.center) + '</div>'
-        + '<p class="ui-muted bestats-hint">均等度は 100 が6人同じ。数字が小さいほど特定の人に寄っています。</p>';
+      html += '<div class="bestats-cards">' + evenCard('歌唱の均等度', part.sing) + evenCard('センターの均等度', part.center) + '</div>';
       if (part.sing) html += '<h3 class="ui-label bestats-sub-title">歌唱の割合</h3>' + bsPartStackHtml_(info, part.sing) + legend(part.sing);
       if (part.center) html += '<h3 class="ui-label bestats-sub-title">センターの割合</h3>' + bsPartStackHtml_(info, part.center) + legend(part.center);
     } else {
@@ -318,7 +316,7 @@
     const tags = bsSongShortTags(beStatsState.data.youtube.videos, id, info.names);
     if (tags.total) {
       const top = Math.max.apply(null, tags.counts) || 1;
-      html += '<h3 class="ui-label bestats-sub-title">Shorts にタグが付いた本数</h3><p class="ui-muted bestats-hint">この曲の Shorts ' + tags.total + ' 本のうち、メンバーのタグが付いた本数。左は歌唱の割合です。</p><div class="bestats-rank">'
+      html += '<h3 class="ui-label bestats-sub-title">Shorts にタグが付いた本数</h3><div class="bestats-rank">'
         + info.ids.map(function (mid, i) {
           const share = part.sing ? part.sing.members[i].share + '%' : '—';
           return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + bsMemberNameHtml_(info, mid) + ' <span class="ui-muted">歌唱 ' + share + '</span></span><span class="ui-strong">' + tags.counts[i] + '</span>'
@@ -339,7 +337,7 @@
     const form = [song.Form, song.CDTitle ? '「' + song.CDTitle + '」' : '', song.IsTitleTrack ? '表題曲' : ''].filter(Boolean).join('　');
     const same = song.CDTitle ? beStatsState.data.songs.songs.filter(function (x) { return x.CDTitle === song.CDTitle && String(x.SongID) !== String(song.SongID); }) : [];
     return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">制作</h2>'
-      + (p ? people('作詞', p.lyricists) + people('作曲', p.composers) + people('振付', p.choreographers) + '<p class="ui-muted bestats-hint">名前を押すと、その人が関わった曲の一覧になります。</p>' : '')
+      + (p ? people('作詞', p.lyricists) + people('作曲', p.composers) + people('振付', p.choreographers) : '')
       + (form ? '<p class="bestats-acc-line">' + escapeHtml(form) + '</p>' : '')
       + (same.length ? '<h3 class="ui-label bestats-sub-title">同じ CD の曲</h3><div class="bestats-tags">' + same.map(function (x) {
         return '<button type="button" class="ui-chip" onclick="openBeStatsSong(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.Title) + '</button>';

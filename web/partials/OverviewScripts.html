@@ -143,13 +143,12 @@
       picks = list.length ? '<div class="overview-range">' + select(s.from, 'から', 'setOverviewFrom') + '<span class="ui-muted">から</span>' + select(s.to, 'まで', 'setOverviewTo') + '<span class="ui-muted">まで</span></div>'
         : '<p class="ui-muted">選べる' + (s.unit === 'year' ? '年' : 'リリース期') + 'がありません。</p>';
     }
-    const prev = range.prev ? '前の同じ長さ ' + bsSlashDate(range.prev.from) + '〜' + bsSlashDate(range.prev.to) + (range.prev.partial ? '（記録のある分だけ）' : '') : 'くらべる前の期間はありません';
-    return '<div class="bestats-controls">' + units + picks + '<p class="ui-muted overview-range-note">' + bsSlashDate(range.from) + '〜' + bsSlashDate(range.to) + '・' + prev + '</p></div>';
+    return '<div class="bestats-controls">' + units + picks + '<p class="ui-muted overview-range-note">' + bsSlashDate(range.from) + '〜' + bsSlashDate(range.to) + '</p></div>';
   }
 
   // ---- 部品 ----
-  function ovSection_(title, body, hint) {
-    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + title + '</h2>' + (hint ? '<p class="ui-muted bestats-hint">' + hint + '</p>' : '') + body + '</section>';
+  function ovSection_(title, body) {
+    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + title + '</h2>' + body + '</section>';
   }
   // 前の期間との差のバッジ（前の期間が無ければ出さない）
   function ovDelta_(cur, prev, unit) {
@@ -243,7 +242,7 @@
       const ids = ps.released.map(function (x) { return String(x.SongID); });
       const avg = bsPartsAverage(b.info.targets, b.info.ids, ids, 'sing');
       const pavg = pp ? bsPartsAverage(b.info.targets, b.info.ids, pp.released.map(function (x) { return String(x.SongID); }), 'sing') : null;
-      parts = ovCard_('歌割り（この期間に出た6人の曲）', avg.songs ? '均等度 ' + avg.evenness : '—', avg.songs ? avg.songs + '曲の平均' : '6人で歌う曲の発売がありません',
+      parts = ovCard_('歌割り', avg.songs ? '均等度 ' + avg.evenness : '—', avg.songs ? '' : '6人で歌う曲の発売がありません',
         avg.songs ? bsPartStackHtml_(b.info, avg) : '', pavg && pavg.songs && avg.songs ? ovDelta_(avg.evenness, pavg.evenness) : '');
     }
 
@@ -253,7 +252,7 @@
       const series = bsSeries(beStatsState.data.metrics.daily, metric.id);
       const ch = bsMetricChange(series, range.from, range.to), pch = prev ? bsMetricChange(series, prev.from, prev.to) : null;
       numbers = ovCard_(escapeHtml(metric.name) + ' の増え方', ch ? bsFormatSigned(ch.delta) : '—',
-        ch ? (ch.rate === null ? '' : bsFormatPercent(ch.rate) + '・') + bsSlashDate(ch.start.date) + '〜' + bsSlashDate(ch.end.date) : 'この期間の記録がありません',
+        ch ? (ch.rate === null ? '' : bsFormatPercent(ch.rate)) : 'この期間の記録がありません',
         ovMiniLine_(series, range.from, range.to, bsMetricAccent(metric.id)), ch && pch ? ovDelta_(ch.delta, pch.delta) : '');
     }
 
@@ -266,25 +265,22 @@
     const metricChips = '<div class="bestats-tags" role="group" aria-label="数字の種類">' + beStatsState.data.metrics.metrics.map(function (x) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (x.id === overviewState.metric ? 'true' : 'false') + '" onclick="setOverviewMetric(\'' + escapeHtml(x.id) + '\')"><span class="ui-dot" style="--accent:' + bsMetricAccent(x.id) + '"></span> ' + escapeHtml(x.name) + '</button>';
     }).join('') + '</div>';
-    return ovSection_('この期間のまとめ（' + escapeHtml(range.label) + '）', '<div class="bestats-cards">' + activity + release + performed + parts + numbers + topCard + '</div>',
-      prev ? 'バッジは前の同じ長さの期間との差です。' : '')
+    return ovSection_('この期間のまとめ（' + escapeHtml(range.label) + '）', '<div class="bestats-cards">' + activity + release + performed + parts + numbers + topCard + '</div>')
       + ovSection_('数字のカードで見る指標', metricChips);
   }
 
   // ---- 活動 ----
-  const OVERVIEW_NOTE = '<p class="ui-muted bestats-hint">同じ時期に並べて見せているだけで、関係を示すものではありません。</p>';
   function ovActivityHtml_(range) {
     const head = ovSubTabs_('activity', [['trend', '活動と数字'], ['songs', '曲']]);
     if (overviewState.sub.activity === 'songs') {
-      return head + ovSection_('曲の絞り込み', ovFilterChips_()) + ovMapHtml_(range) + ovLastHtml_(range) + ovAfterHtml_(range) + ovRanksHtml_(range) + OVERVIEW_NOTE;
+      return head + ovSection_('曲の絞り込み', ovFilterChips_()) + ovMapHtml_(range) + ovLastHtml_(range) + ovAfterHtml_(range) + ovRanksHtml_(range);
     }
     const b = ovBase_(), s = overviewState, metric = ovMetric_();
     const i1 = s.unit === 'all' ? null : ovMonthIndex_(b.months, range.from), i2 = s.unit === 'all' ? null : ovMonthIndex_(b.months, range.to);
     const marks = b.releases.map(function (r) { return ovMonthIndex_(b.months, r.from); }).filter(function (i) { return i >= 0; });
     const legend = '<div class="bestats-tags">' + OVERVIEW_ACTIVITY.map(function (a) { return '<span class="bestats-key" style="--accent:var(' + a[2] + ')"><span class="ui-dot"></span> ' + a[1] + '</span>'; }).join('') + '</div>';
     overviewPending.push(function () { ovDrawActivity_(b, i1, i2, marks); });
-    const activity = ovSection_('活動の量（月ごと）', legend + '<div class="ui-panel bestats-chart"><canvas id="overviewActivityChart" aria-label="活動の量（月ごと）"></canvas></div>',
-      (s.unit === 'all' ? '' : '色の付いた所が選んだ期間です。') + '上の短い線は発売（リリース期の始まり）です。');
+    const activity = ovSection_('活動の量（月ごと）', legend + '<div class="ui-panel bestats-chart"><canvas id="overviewActivityChart" aria-label="活動の量（月ごと）"></canvas></div>');
 
     let numbers = '';
     if (metric) {
@@ -305,11 +301,10 @@
           + '<span class="ui-muted">後</span>' + bar(r.after, '--ui-series-1') + '<span class="ui-strong">' + (r.after === null ? '—' : bsFormatSigned(r.after)) + '</span></span></div>';
       }).join('') + '</div>' : '<div class="ui-empty">この期間の発売で、前後の記録がそろうものはありません</div>';
       numbers = ovSection_('数字', chips + '<div class="ui-panel bestats-chart"><canvas id="overviewMetricChart" aria-label="' + escapeHtml(metric.name) + '"></canvas></div>'
-        + '<p class="ui-muted bestats-hint">' + (ch ? '選んだ期間で ' + escapeHtml(bsFormatSigned(ch.delta)) + (ch.rate === null ? '' : '（' + escapeHtml(bsFormatPercent(ch.rate)) + '）') : '選んだ期間の記録はありません') + '</p>',
-        '月末の値です。点線は記録の無い月をつないだ所です。')
-        + ovSection_('発売の前後30日の ' + escapeHtml(metric.name), aroundHtml, '発売日の前の30日と、発売日からの30日で増えた数を並べています。');
+        + '<p class="ui-muted bestats-hint">' + (ch ? '選んだ期間で ' + escapeHtml(bsFormatSigned(ch.delta)) + (ch.rate === null ? '' : '（' + escapeHtml(bsFormatPercent(ch.rate)) + '）') : '選んだ期間の記録はありません') + '</p>')
+        + ovSection_('発売の前後30日の ' + escapeHtml(metric.name), aroundHtml);
     }
-    return head + activity + numbers + OVERVIEW_NOTE;
+    return head + activity + numbers;
   }
 
   function ovFilteredSongs_() { return ovBase_().songs.filter(function (x) { return bsSongFilter(x, overviewState.filter); }); }
@@ -329,7 +324,7 @@
       return '<div class="ui-row ui-row-plain overview-pair"><span class="bestats-row-main">' + bsMemberNameHtml_(b.info, r.id) + '</span><span class="overview-pair-bars">'
         + '<span class="ui-muted">多い曲</span>' + bar(r.high.avg, color) + '<span class="ui-strong">' + (r.high.avg === null ? '—' : r.high.avg) + '</span>'
         + '<span class="ui-muted">その他</span>' + bar(r.low.avg, 'var(--ui-series-2)') + '<span class="ui-strong">' + (r.low.avg === null ? '—' : r.low.avg) + '</span></span></div>';
-    }).join('') + '</div>', '6人で歌う曲で、その人の歌唱の割合が ' + even + '%（6人同じ）より多い曲と、それ以外の曲の、選んだ期間の披露回数（TV＋ライブ）の平均です。');
+    }).join('') + '</div>');
   }
 
   // 全曲マップ：横＝ライブ、縦＝TV（選んだ期間の回数）
@@ -342,8 +337,7 @@
     const shown = rows.filter(function (p) { return p.x + p.y > 0; });
     if (!shown.length) return ovSection_('全曲マップ', '<div class="ui-empty">この期間の披露はありません</div>');
     overviewPending.push(function () { ovDrawMap_(shown); });
-    return ovSection_('全曲マップ', '<div class="ui-panel bestats-chart"><canvas id="overviewMapChart" aria-label="全曲マップ"></canvas></div><div id="overviewMapPick" class="bestats-tags"></div>',
-      '横はライブ、縦は TV の披露回数です（選んだ期間）。点を押すと、その位置の曲が出ます。' + (rows.length > shown.length ? '披露の無い曲 ' + (rows.length - shown.length) + '曲は出していません。' : ''));
+    return ovSection_('全曲マップ', '<div class="ui-panel bestats-chart"><canvas id="overviewMapChart" aria-label="全曲マップ"></canvas></div><div id="overviewMapPick" class="bestats-tags"></div>');
   }
 
   // 最後に披露した日：発売から最後の披露までを線で（選んだ期間の終わりの時点）
@@ -362,8 +356,7 @@
       return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main">' + ovSongButton_(r.song)
         + '<span class="ui-muted">' + (r.last ? '最後 ' + bsSlashDate(r.last) + '・' + r.days + '日前' : 'まだ披露なし（発売から ' + r.days + '日）') + '</span>' + track + '</span></div>';
     }).join('');
-    return ovSection_('最後に披露した日', '<div class="ui-list">' + html + '</div>' + (rows.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'last\')">もっと見る</button>' : ''),
-      '選んだ期間の終わり（' + bsSlashDate(range.to) + '）の時点で、最後の披露（TV・ライブ）から長い順。太い線が発売から最後の披露まで、細い線はその後です。');
+    return ovSection_('最後に披露した日', '<div class="ui-list">' + html + '</div>' + (rows.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'last\')">もっと見る</button>' : ''));
   }
 
   // 発売後30日の露出（この期間に発売した曲）
@@ -381,8 +374,7 @@
         return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main">' + ovSongButton_(x.song)
           + '<span class="ui-progress bestats-stack" style="width:' + (c.total / top * 100).toFixed(1) + '%">' + keys.map(function (k) { return c[k[0]] ? '<span class="ui-progress-fill" style="width:' + (c[k[0]] / (c.total || 1) * 100).toFixed(1) + '%;--accent:var(' + k[2] + ')"></span>' : ''; }).join('') + '</span>'
           + '<span class="ui-muted">' + keys.map(function (k) { return k[1] + ' ' + c[k[0]]; }).join('・') + '</span></span><span class="ui-strong bestats-rank-count">' + c.total + '</span></div>';
-      }).join('') + '</div>' + (r.ranked.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'after\')">もっと見る</button>' : '')
-      + (r.pending.length ? '<p class="ui-muted bestats-hint">まだ30日たっていない曲：' + escapeHtml(r.pending.join('、')) + '</p>' : ''));
+      }).join('') + '</div>' + (r.ranked.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'after\')">もっと見る</button>' : ''));
   }
 
   // 曲ごとの動画の動き（この期間に発売した曲）
@@ -399,7 +391,7 @@
     const top = Math.max.apply(null, rows.map(function (x) { return x.value; })) || 1;
     const shown = s.shown.rank || OVERVIEW_STEP;
     const isDays = def[0] === 'mvDance' || def[0] === 'mvBehind' || def[0] === 'shortSpan';
-    return ovSection_('曲ごとの動画の動き', chips + '<p class="ui-muted bestats-hint">' + escapeHtml(def[2]) + '</p><div class="bestats-rank">' + rows.slice(0, shown).map(function (x, i) {
+    return ovSection_('曲ごとの動画の動き', chips + '<div class="bestats-rank">' + rows.slice(0, shown).map(function (x, i) {
       return '<div class="bestats-rank-row"><span class="bestats-rank-label"><span class="ui-muted">' + (i + 1) + '</span>　' + ovSongButton_(x.song) + '</span><span class="ui-strong">' + x.value + (isDays ? '日' : '本') + '</span>'
         + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (x.value / top * 100).toFixed(1) + '%"></span></span></div>';
     }).join('') + '</div>' + (rows.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'rank\')">もっと見る</button>' : ''));
@@ -411,9 +403,9 @@
     if (!b.info) return '<div class="ui-empty">歌割りのデータはまだ届いていません</div>';
     const head = ovSubTabs_('parts', [['share', '割合'], ['links', 'つながり']]);
     const list = bsPartSongsIn(b.info.targets, b.songs, range.from, range.to, s.filter);
-    const top = ovSection_('曲の絞り込み', ovFilterChips_(), 'この期間に発売した、6人で歌う曲 ' + list.length + '曲（ユニット曲・コラボ曲は入れていません）。');
+    const top = ovSection_('曲の絞り込み', ovFilterChips_());
     if (!list.length) return head + top + '<div class="ui-empty">この期間に発売した6人の曲はありません</div>';
-    return head + top + (s.sub.parts === 'links' ? ovPartsLinksHtml_(range, list) : ovPartsShareHtml_(range, list)) + OVERVIEW_NOTE;
+    return head + top + (s.sub.parts === 'links' ? ovPartsLinksHtml_(range, list) : ovPartsShareHtml_(range, list));
   }
 
   function ovMemberLegend_(info) {
@@ -430,15 +422,13 @@
     const kindChips = ovToggle_([['sing', '歌唱'], ['center', 'センター']], kind, 'setOverviewPartKind', '秒数の種類');
     const trend = ovSection_('6人の割合の推移（リリース期ごと）', kindChips + ovMemberLegend_(info) + (rows.length ? '<div class="ui-list">' + rows.map(function (r) {
       return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main"><span><strong class="ui-strong">' + escapeHtml(r.name) + '</strong>　<span class="ui-muted">' + r.avg.songs + '曲・均等度 ' + r.avg.evenness + '</span></span>' + bsPartStackHtml_(info, r.avg) + '</span></div>';
-    }).join('') + '</div>' : '<div class="ui-empty">' + (kind === 'center' ? 'センターを計測した曲がありません' : '秒数のある曲がありません') + '</div>'),
-      'その期に発売した曲の平均です。' + (kind === 'center' ? 'センターは計測した曲だけです。' : ''));
+    }).join('') + '</div>' : '<div class="ui-empty">' + (kind === 'center' ? 'センターを計測した曲がありません' : '秒数のある曲がありません') + '</div>'));
 
     const pts = bsEvenPoints(list, info.ids, kind);
     let even = '';
     if (pts.length) {
       overviewPending.push(function () { ovDrawEven_(pts, rows); });
-      even = ovSection_('均等度の推移', '<div class="ui-panel bestats-chart"><canvas id="overviewEvenChart" aria-label="均等度の推移"></canvas></div>',
-        '点が1曲（100＝6人同じ。数字が小さいほど特定の人に寄っています）。横線はリリース期ごとの平均です。点を押すとその曲へ。');
+      even = ovSection_('均等度の推移', '<div class="ui-panel bestats-chart"><canvas id="overviewEvenChart" aria-label="均等度の推移"></canvas></div>');
     }
 
     const typeKeys = [['バランス型', '--ui-series-1'], ['特化型', '--ui-series-2'], ['超特化型', '--ui-series-3']];
@@ -448,7 +438,7 @@
         return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(r.name) + '</strong><span class="ui-progress bestats-stack">'
           + typeKeys.map(function (k) { return r.types[k[0]] ? '<span class="ui-progress-fill" style="width:' + (r.types[k[0]] / n * 100).toFixed(1) + '%;--accent:var(' + k[1] + ')"></span>' : ''; }).join('')
           + '</span><span class="ui-muted">' + typeKeys.map(function (k) { return k[0] + ' ' + r.types[k[0]]; }).join('・') + '</span></span></div>';
-      }).join('') + '</div>', '均等度 80 以上がバランス型、60 以上が特化型、それより下が超特化型です。') : '';
+      }).join('') + '</div>') : '';
 
     const ids = list.map(function (x) { return String(x.part.SongID); });
     const sing = bsPartsAverage(info.targets, info.ids, ids, 'sing'), center = bsPartsAverage(info.targets, info.ids, ids, 'center');
@@ -459,7 +449,7 @@
       return '<div class="ui-row ui-row-plain overview-pair"><span class="bestats-row-main">' + bsMemberNameHtml_(info, id) + '</span><span class="overview-pair-bars">'
         + '<span class="ui-muted">歌唱</span>' + bar(sing.members[i].share, color) + '<span class="ui-strong">' + (sing.songs ? sing.members[i].share + '%' : '—') + '</span>'
         + '<span class="ui-muted">センター</span>' + bar(center.members[i].share, 'var(--ui-series-2)') + '<span class="ui-strong">' + (center.songs ? center.members[i].share + '%' : '—') + '</span></span></div>';
-    }).join('') + '</div>', '平均の割合です（歌唱 ' + sing.songs + '曲、センター ' + center.songs + '曲。センターは計測した曲だけ）。');
+    }).join('') + '</div>');
     return trend + even + types + sc;
   }
 
@@ -476,8 +466,7 @@
     const opening = ovSection_(s.grid === 'last' ? '歌い終わりの表' : '歌い出しの表', ovToggle_([['first', '歌い出し'], ['last', '歌い終わり']], s.grid, 'setOverviewGrid', '歌い出しか歌い終わりか')
       + (n ? '<div class="overview-grid">' + grid.rows.map(function (r) {
         return '<span class="overview-grid-name">' + bsMemberNameHtml_(info, r.id) + '</span>' + strip(r) + '<span class="ui-strong">' + r.count + '</span>';
-      }).join('') + '</div><p class="ui-muted bestats-hint">' + escapeHtml(grid.songs[0].title) + '（' + bsSlashDate(grid.songs[0].date) + '）→ ' + escapeHtml(grid.songs[n - 1].title) + '（' + bsSlashDate(grid.songs[n - 1].date) + '）</p>' : '<div class="ui-empty">歌詞の行がある曲がありません</div>'),
-      '横に曲が発売の古い順に並び、' + (s.grid === 'last' ? '歌詞の最後の行' : '歌詞の最初の行') + 'を歌った人に色が付きます（全員の行は全員に）。');
+      }).join('') + '</div><p class="ui-muted bestats-hint">' + escapeHtml(grid.songs[0].title) + '（' + bsSlashDate(grid.songs[0].date) + '）→ ' + escapeHtml(grid.songs[n - 1].title) + '（' + bsSlashDate(grid.songs[n - 1].date) + '）</p>' : '<div class="ui-empty">歌詞の行がある曲がありません</div>'));
     return opening + ovWebHtml_(range, list) + ovShareStageHtml_(range);
   }
 
@@ -515,8 +504,7 @@
         + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (p.value / max * 100).toFixed(1) + '%"></span></span></div>';
     }).join('') + '</div>';
     return ovSection_('6人の関係図', ovToggle_([['parts', '歌の受け渡し'], ['shorts', 'Shorts で一緒']], s.web, 'setOverviewWeb', '線の中身')
-      + '<svg class="overview-web" viewBox="0 0 100 100" role="img" aria-label="6人の関係図">' + lines + nodes + '</svg>' + chips + listHtml,
-      (s.web === 'shorts' ? '線が太いほど、選んだ期間に Shorts で一緒にタグが付いた本数が多い組み合わせです。' : '線が太いほど、歌詞の前の行から次の行へ歌が受け渡された回数（パス）が多い組み合わせです。') + 'メンバーを押すと、その人の線だけを濃くします。');
+      + '<svg class="overview-web" viewBox="0 0 100 100" role="img" aria-label="6人の関係図">' + lines + nodes + '</svg>' + chips + listHtml);
   }
 
   // ---- 制作（作詞・作曲・振付を、歌割り・披露と並べる） ----
@@ -525,7 +513,7 @@
     if (!b.info) return '<div class="ui-empty">制作のデータはまだ届いていません</div>';
     const head = ovSubTabs_('credits', [['creators', 'クリエイター'], ['members', 'メンバー制作']]);
     const body = overviewState.sub.credits === 'members' ? ovMemberCreditsHtml_(range) : overviewState.creator ? ovPersonHtml_(range) : ovCreatorListHtml_(range);
-    return head + ovSection_('曲の絞り込み', ovFilterChips_(), '選んだ期間に発売した曲（ユニット曲・コラボ曲も入れます。歌割りは6人の曲だけ）。') + body + OVERVIEW_NOTE;
+    return head + ovSection_('曲の絞り込み', ovFilterChips_()) + body;
   }
 
   function ovPersonHtml_(range) {
@@ -547,8 +535,7 @@
       return '<span class="overview-grid-name">' + bsMemberNameHtml_(info, m.id) + '</span>'
         + '<svg class="overview-strip" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><line x1="50" x2="50" y1="0" y2="10" vector-effect="non-scaling-stroke" style="stroke:var(--ui-line-strong)"/><rect x="' + x.toFixed(2) + '" y="2" width="' + w.toFixed(2) + '" height="6" style="fill:' + color + '"/></svg>'
         + '<span class="ui-strong">' + (m.diff === null ? '—' : (m.diff > 0 ? '+' : m.diff < 0 ? '−' : '±') + Math.abs(m.diff) + 'pt') + '</span>';
-    }).join('') + '</div>' : '<div class="ui-empty">この人が関わった6人の曲で、歌唱秒数のある曲がありません</div>',
-      g.songs ? 'この人が関わった6人の曲 ' + g.songs + '曲での歌唱の割合の平均と、選んだ期間の6人の曲全体の平均との差です。右が多く、左が少ない側です。' : '');
+    }).join('') + '</div>' : '<div class="ui-empty">この人が関わった6人の曲で、歌唱秒数のある曲がありません</div>');
 
     // 2. 年ごとの曲数
     const maxYear = Math.max.apply(null, r.years.map(function (y) { return y.count; }).concat([1]));
@@ -570,8 +557,7 @@
         + '<span class="ui-muted">この人</span>' + bar(mine, '--ui-series-1') + '<span class="ui-strong">' + (mine === null ? '—' : mine + unit) + '</span>'
         + '<span class="ui-muted">全曲</span>' + bar(all, '--ui-series-2') + '<span class="ui-strong">' + (all === null ? '—' : all + unit) + '</span></span></div>';
     };
-    const compare = ovSection_('均等度と披露', '<div class="ui-list">' + pair('均等度の平均', r.evenness.mine, r.evenness.all, '') + pair('1曲あたりの披露', r.stage.mine, r.stage.all, '回') + '</div>',
-      '均等度は6人の曲だけ。披露は選んだ期間の TV＋ライブの回数を1曲あたりにしたものです。');
+    const compare = ovSection_('均等度と披露', '<div class="ui-list">' + pair('均等度の平均', r.evenness.mine, r.evenness.all, '') + pair('1曲あたりの披露', r.stage.mine, r.stage.all, '回') + '</div>');
     return head + gap + years + kinds + compare;
   }
 
@@ -581,12 +567,11 @@
     const people = bsCreatorsIn(info.parts.songs, b.songs, range.from, range.to, s.filter, s.creatorRole);
     const shown = s.shown.people || OVERVIEW_STEP;
     const top = people.length ? people[0].songIds.length : 1;
-    const ranking = ovSection_('クリエイター（関わった曲の多い順）', roleChips + (people.length ? '<div class="ui-list">' + people.slice(0, shown).map(function (c) {
+    const ranking = ovSection_('クリエイター', roleChips + (people.length ? '<div class="ui-list">' + people.slice(0, shown).map(function (c) {
       const roles = BS_CREATOR_ROLES.filter(function (x) { return c[x[0]].length; }).map(function (x) { return x[1] + ' ' + c[x[0]].length; }).join('・');
       return '<button type="button" class="ui-row overview-last" onclick="setOverviewCreator(\'' + escapeHtml(c.name).replace(/'/g, '&#39;') + '\')"><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(c.name) + '</strong>'
         + '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + (c.songIds.length / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">' + roles + '</span></span><span class="ui-strong bestats-rank-count">' + c.songIds.length + '</span></button>';
-    }).join('') + '</div>' + (people.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'people\')">もっと見る</button>' : '') : '<div class="ui-empty">この期間の記録はありません</div>'),
-      '選んだ期間に発売した曲で、関わった曲の多い順です。押すと、その人の曲の歌割りや形が出ます。');
+    }).join('') + '</div>' + (people.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'people\')">もっと見る</button>' : '') : '<div class="ui-empty">この期間の記録はありません</div>'));
     return ranking;
   }
 
@@ -602,7 +587,7 @@
         + '<span class="ui-muted">' + (m.songs ? m.songs + '曲（' + roles + '）' : '関わった曲なし') + '</span></span><span class="overview-pair-bars">'
         + '<span class="ui-muted">関わった曲</span>' + bar(m.mine, escapeHtml(info.member[m.id].color)) + '<span class="ui-strong">' + (m.mine === null ? '—' : m.mine + '%') + '</span>'
         + '<span class="ui-muted">全曲</span>' + bar(m.all, 'var(--ui-series-2)') + '<span class="ui-strong">' + (m.all === null ? '—' : m.all + '%') + '</span></span></div>';
-    }).join('') + '</div>', '6人の曲で、本人が作詞・作曲・振付に関わった曲での本人の歌唱の割合と、選んだ期間の全曲での本人の割合です。');
+    }).join('') + '</div>');
     return members;
   }
 
@@ -646,8 +631,6 @@
     };
     const ra = ovCompareRange_('a'), rb = ovCompareRange_('b');
     const A = ovPeriodNumbers_(ra), B = ovPeriodNumbers_(rb);
-    const days = function (r) { return bsDaysBetween(r.from, r.to) + 1; };
-    const lenNote = days(ra) !== days(rb) ? '<p class="ui-muted bestats-hint">左は ' + days(ra) + '日、右は ' + days(rb) + '日です。長さが違うので、回数はそのまま比べられません。</p>' : '';
     // 左右の2列の表（見出しは期間の名前）
     const table = function (rows) {
       return '<div class="bestats-table-wrap"><table class="ui-table overview-cmp-table"><thead><tr><th></th><th class="num">' + escapeHtml(ra.label) + '</th><th class="num">' + escapeHtml(rb.label) + '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
@@ -658,20 +641,19 @@
       return '<tr><td>' + label + '</td><td class="num">' + (a === null || a === undefined ? '—' : fmt(a)) + '</td><td class="num">' + (bv === null || bv === undefined ? '—' : fmt(bv)) + '</td></tr>';
     };
     const textRow = function (label, a, bv) { return '<tr><td>' + label + '</td><td class="num">' + a + '</td><td class="num">' + bv + '</td></tr>'; };
-    const controls = ovSection_('比べる期間', '<div class="overview-compare">' + side('a', '左の列') + side('b', '右の列') + '</div>' + lenNote);
+    const controls = ovSection_('比べる期間', '<div class="overview-compare">' + side('a', '左の列') + side('b', '右の列') + '</div>');
     const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('ライブ', A.live, B.live, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('Shorts', A.shorts, B.shorts, {unit: '本'})]));
     const topCell = function (x) { return x ? ovSongButton_(x.song) + '<br><span class="ui-muted">' + x.count + '回</span>' : '—'; };
     const songs = ovSection_('曲', ovFilterChips_() + table([row('発売', A.released, B.released, {unit: '曲'}), row('うち表題曲', A.title, B.title, {unit: '曲'}),
       row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('そのうち期間の新曲', A.newShare, B.newShare, {unit: '%'}), textRow('いちばん披露された曲', topCell(A.top), topCell(B.top))]));
     let parts = '';
     if (b.info && A.parts && B.parts) {
-      parts = ovSection_('歌割り（その期間に出た6人の曲）', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('均等度', A.parts.songs ? A.parts.evenness : null, B.parts.songs ? B.parts.evenness : null)]
-        .concat(b.info.ids.map(function (id, i) { return row(bsMemberNameHtml_(b.info, id), A.parts.songs ? A.parts.members[i].share : null, B.parts.songs ? B.parts.members[i].share : null, {unit: '%'}); }))),
-        'メンバーの数字は歌唱の割合の平均です。');
+      parts = ovSection_('歌割り', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('均等度', A.parts.songs ? A.parts.evenness : null, B.parts.songs ? B.parts.evenness : null)]
+        .concat(b.info.ids.map(function (id, i) { return row(bsMemberNameHtml_(b.info, id), A.parts.songs ? A.parts.members[i].share : null, B.parts.songs ? B.parts.members[i].share : null, {unit: '%'}); }))));
     }
     const numbers = metric ? ovSection_('数字（' + escapeHtml(metric.name) + ' の増え方）', table([row('増えた数', A.metric ? A.metric.delta : null, B.metric ? B.metric.delta : null, {fmt: function (v) { return bsFormatSigned(v); }}),
-      row('増えた割合', A.metric && A.metric.rate !== null ? Math.round(A.metric.rate * 1000) / 10 : null, B.metric && B.metric.rate !== null ? Math.round(B.metric.rate * 1000) / 10 : null, {unit: '%'})]), 'まとめタブで選んだ指標です。') : '';
-    return controls + activity + songs + parts + numbers + OVERVIEW_NOTE;
+      row('増えた割合', A.metric && A.metric.rate !== null ? Math.round(A.metric.rate * 1000) / 10 : null, B.metric && B.metric.rate !== null ? Math.round(B.metric.rate * 1000) / 10 : null, {unit: '%'})])) : '';
+    return controls + activity + songs + parts + numbers;
   }
 
   // ---- グラフ ----
