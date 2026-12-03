@@ -141,17 +141,30 @@ await check('総合分析 読み込み', async () => {
   const ok = await page.evaluate(() => !!document.querySelector('#overviewPanel .bestats-section'));
   if (!ok) throw new Error('総合分析が出ません');
 });
-for (const tab of ['summary', 'activity', 'parts', 'credits', 'compare']) {
+for (const [tab, sub] of [['summary'], ['activity', 'trend'], ['activity', 'songs'], ['parts', 'share'], ['parts', 'links'], ['credits'], ['compare']]) {
   for (const unit of ['all', 'year', 'release']) {
-    await check(`総合分析 ${tab} ${unit}`, () => run(([t, u]) => {
-      selectOverviewTab(t); setOverviewUnit(u);
+    await check(`総合分析 ${tab}${sub ? '/' + sub : ''} ${unit}`, () => run(([t, sb, u]) => {
+      selectOverviewTab(t); if (sb) setOverviewSub(t, sb); setOverviewUnit(u);
       const list = u === 'all' ? [] : ovBase_().units[u];
       if (list.length > 1) { setOverviewFrom(list[0].key); setOverviewTo(list[list.length - 1].key); setOverviewTo(list[0].key); }
-    }, [tab, unit]));
+    }, [tab, sub, unit]));
   }
 }
+await check('総合分析 歌割りの切り替え', () => run(() => {
+  selectOverviewTab('parts'); setOverviewUnit('all');
+  ['share', 'links'].forEach((v) => {
+    setOverviewSub('parts', v);
+    OVERVIEW_FILTERS.forEach((f) => setOverviewFilter(f[0])); setOverviewFilter('all');
+  });
+  setOverviewSub('parts', 'share'); setOverviewPartKind('center'); setOverviewPartKind('sing');
+  const even = overviewCharts.find((c) => c.config.type === 'scatter');
+  if (!even) throw new Error('均等度のグラフがありません');
+  setOverviewSub('parts', 'links'); setOverviewGrid('last'); setOverviewGrid('first');
+  setOverviewWeb('shorts'); setOverviewWebFocus(bsPartInfo_().ids[0]); setOverviewWeb('parts'); setOverviewWebFocus(bsPartInfo_().ids[0]);
+  if (!document.querySelector('#overviewPanel .overview-web line')) throw new Error('関係図の線がありません');
+}));
 await check('総合分析 切り替え・もっと見る・曲へ', () => run(() => {
-  selectOverviewTab('activity'); setOverviewUnit('all');
+  selectOverviewTab('activity'); setOverviewUnit('all'); setOverviewSub('activity', 'songs');
   OVERVIEW_FILTERS.forEach((f) => setOverviewFilter(f[0]));
   BS_SONG_RANKS.forEach((r) => setOverviewRank(r[0]));
   beStatsState.data.metrics.metrics.forEach((m) => setOverviewMetric(m.id));

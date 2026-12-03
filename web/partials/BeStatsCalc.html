@@ -1110,6 +1110,45 @@
     });
   }
 
+  // 総合分析の歌割り：対象の曲（6人の曲で、発売日が from〜to、filter に合うもの）を発売の古い順に。[{part, song}]
+  function bsPartSongsIn(targets, songs, from, to, filter) {
+    const byId = {};
+    (songs || []).forEach(function (x) { byId[String(x.SongID)] = x; });
+    return (targets || []).map(function (p) { return {part: p, song: byId[String(p.SongID)]}; })
+      .filter(function (x) { return x.song && x.song.ReleaseDate && x.song.ReleaseDate >= from && x.song.ReleaseDate <= to && bsSongFilter(x.song, filter); })
+      .sort(function (a, b) { return a.song.ReleaseDate < b.song.ReleaseDate ? -1 : a.song.ReleaseDate > b.song.ReleaseDate ? 1 : 0; });
+  }
+
+  // 期間（リリース期など）ごとの歌割りの平均と曲の型の数。[{name, from, to, avg（bsPartsAverage）, types: {バランス型, 特化型, 超特化型}}]（曲の無い期間は出さない）
+  function bsPartsByPeriod(list, memberIds, periods, kind) {
+    return (periods || []).map(function (per) {
+      const inside = list.filter(function (x) { return x.song.ReleaseDate >= per.from && x.song.ReleaseDate <= per.to; });
+      const ids = inside.map(function (x) { return String(x.part.SongID); });
+      const types = {'バランス型': 0, '特化型': 0, '超特化型': 0};
+      inside.forEach(function (x) { const side = bsSongParts(x.part, memberIds)[kind || 'sing']; if (side) types[side.type]++; });
+      return {name: per.name, from: per.from, to: per.to, avg: bsPartsAverage(inside.map(function (x) { return x.part; }), memberIds, ids, kind), types: types};
+    }).filter(function (r) { return r.avg.songs > 0; });
+  }
+
+  // 曲ごとの均等度（発売の古い順）。[{SongID, title, date, evenness, type}]（秒数の無い曲は入れない）
+  function bsEvenPoints(list, memberIds, kind) {
+    return list.map(function (x) {
+      const side = bsSongParts(x.part, memberIds)[kind || 'sing'];
+      return side ? {SongID: String(x.part.SongID), title: x.song.Title, date: x.song.ReleaseDate, evenness: side.evenness, type: side.type} : null;
+    }).filter(Boolean);
+  }
+
+  // 歌い出し（which = first）か歌い終わり（last）の表：曲（発売の古い順）× メンバー。{songs: [{SongID, title, date}], rows: [{id, cells: [bool], count}]}
+  // 全員（ALL）の行は、全員にしるしを付ける。歌詞の行が無い曲は入れない
+  function bsOpeningGrid(list, memberIds, which) {
+    const used = list.map(function (x) { return {x: x, who: bsSongParts(x.part, memberIds)[which === 'last' ? 'last' : 'first']}; }).filter(function (r) { return r.who.length; });
+    return {songs: used.map(function (r) { return {SongID: String(r.x.part.SongID), title: r.x.song.Title, date: r.x.song.ReleaseDate}; }),
+      rows: memberIds.map(function (id) {
+        const cells = used.map(function (r) { return r.who.indexOf(id) >= 0 || r.who.indexOf('ALL') >= 0; });
+        return {id: id, cells: cells, count: cells.filter(Boolean).length};
+      })};
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }
