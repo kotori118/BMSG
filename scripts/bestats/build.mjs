@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {SOURCES, BUCKET, PUBLIC_URL, FILES} from './config.mjs';
+import {SOURCES, BUCKET, PUBLIC_URL, FILES, PHRASE_TRIAL} from './config.mjs';
 import {getAccessToken, readSheets} from './lib/sheets.mjs';
 import {putObject} from './lib/sigv4.mjs';
 import {buildAll, checkBuild} from './lib/transform.mjs';
@@ -74,8 +74,8 @@ async function main() {
   for (const [name, info] of Object.entries(result.manifest.files)) console.log(`  ${name}: ${info.rows} 件, ${Buffer.byteLength(bodies[name])} バイト`);
 
   // 歌割りの言葉ごとの回数（歌詞の本文は出さない。言葉を見直すとき用）
-  console.log('言葉の回数（入った行・曲）:');
-  for (const [word, st] of Object.entries(result.wordStats || {})) console.log(`  ${word}: ${st.lines} 行, ${st.songs} 曲`);
+  console.log('言葉の回数（入った行・曲。「試し」は配信に入れていない言葉）:');
+  for (const [word, st] of Object.entries(result.wordStats || {})) console.log(`  ${word}: ${st.lines} 行, ${st.songs} 曲${PHRASE_TRIAL.includes(word) ? '（試し）' : ''}`);
 
   if (!upload) { console.log('--upload が無いので、R2 には送っていません。'); return; }
 

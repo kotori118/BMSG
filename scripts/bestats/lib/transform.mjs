@@ -1,6 +1,6 @@
 // シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
 // ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
-import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, ALL_SINGER_ID} from '../config.mjs';
+import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, PHRASE_TRIAL, ALL_SINGER_ID} from '../config.mjs';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -299,13 +299,22 @@ export function splitCredit(value) {
   return String(value ?? '').split(/[,、]/).map((s) => s.trim()).filter((s) => s && s !== 'その他' && !isHiddenName(s));
 }
 
+/** 言葉が行に入っているか。英語は単語の頭から（大文字・小文字は区別しない）、日本語はどこにあっても */
+export function phraseMatcher(word) {
+  if (/^[A-Za-z]/.test(word)) {
+    const re = new RegExp(`(^|[^A-Za-z])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    return (line) => re.test(line);
+  }
+  return (line) => String(line).includes(word);
+}
+
 /**
  * parts.json：BE:FIRST の曲ごとの歌割り・制作。歌詞の本文は入れない。
  * {members: [{id, name, color}], themes: [{name, words}], songs: [{SongID, sing, center, lines, lyricists, composers, choreographers, phrases}]}
  *   sing / center … {メンバーID: 秒}（無ければ null）
  *   lines … 歌詞の行の順に、歌った人の ID の配列（'ALL' は全員、'GUEST' はゲスト）
  *   phrases … {言葉: {メンバーID か ALL: その言葉が入った行を歌った回数}}（1回以上のものだけ。ゲストは数えない）
- * wordStats（配信しない。ログ用）… {言葉: {lines: 入った行の数, songs: 入った曲の数}}
+ * wordStats（配信しない。ログ用）… {言葉: {lines: 入った行の数, songs: 入った曲の数}}（試しの言葉 PHRASE_TRIAL も）
  */
 export function buildParts(songsJson, memberValues, creditValues, lyricValues, performanceValues) {
   const members = buildMemberList(memberValues);
@@ -320,19 +329,22 @@ export function buildParts(songsJson, memberValues, creditValues, lyricValues, p
     lyricRows.get(id).push({order: toNumber(r.PartOrder) ?? 0, singers: parseSingers(r.Singer, memberIds), text: String(r.Lyrics ?? '')});
   }
   const words = PHRASE_THEMES.flatMap((t) => t.words);
-  const wordStats = Object.fromEntries(words.map((w) => [w, {lines: 0, songs: 0}]));
+  const counted = [...words, ...PHRASE_TRIAL.filter((w) => !words.includes(w))];
+  const wordStats = Object.fromEntries(counted.map((w) => [w, {lines: 0, songs: 0}]));
   const songs = songsJson.songs.map((song) => {
     const id = String(song.SongID);
     const c = credits.get(id) || {};
     const p = performance.get(id) || {sing: null, center: null};
     const lines = (lyricRows.get(id) || []).slice().sort((a, b) => a.order - b.order);
     const phrases = {};
-    for (const word of words) {
-      const w = word.toLowerCase();
+    for (const word of counted) {
+      const match = phraseMatcher(word);
+      const trial = !words.includes(word);
       let hit = 0;
       for (const line of lines) {
-        if (!line.text.toLowerCase().includes(w)) continue;
+        if (!match(line.text)) continue;
         hit++;
+        if (trial) continue;
         for (const who of line.singers) {
           if (who === 'GUEST') continue;
           phrases[word] = phrases[word] || {};

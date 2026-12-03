@@ -18,16 +18,19 @@ export const HIDDEN_MEMBER_NAMES = ['RYOKI'];
 export const HIDDEN_TITLE_WORDS = ['RYOKI', 'リョウキ', 'りょうき', 'ﾘｮｳｷ'];
 
 // 歌割り（parts.json）で、歌った行の回数を数える言葉（テーマごと）。歌詞の本文は配信しない（数だけ）。
-// 言葉の頭で探す（「輝」は輝く・輝き、「変わ」は変わる・変われ）。英語は大文字・小文字を区別しない。
+// 日本語は言葉の頭で探す（「輝」は輝く・輝き、「変わ」は変わる・変われ）。英語は単語の頭から探し、大文字・小文字を区別しない（Fly は butterfly に当たらない）。
+// 5曲未満にしか出ない言葉は入れない（2026-12-03 に本物の歌詞で数えて決めた）。
 export const PHRASE_THEMES = [
-  {name: '夢・未来', words: ['夢', '未来', '明日', '希望']},
+  {name: '夢・未来', words: ['夢', '未来', '明日']},
   {name: '光と夜', words: ['光', '輝', '夜', '星', '空']},
-  {name: '仲間', words: ['君', '僕ら', '仲間', '一緒']},
-  {name: '気持ち', words: ['心', '愛', '涙', '信じ']},
-  {name: '意志', words: ['変わ', '進', '自由', '証明']},
-  {name: '上を目指す', words: ['世界', '時代', '頂点', '一番']},
-  {name: '英語', words: ['Dream', 'Love', 'Shine', 'Fly', 'Dance', 'First']},
+  {name: '仲間', words: ['君', '僕ら', '仲間']},
+  {name: '気持ち', words: ['心', '愛', '涙']},
+  {name: '意志', words: ['変わ', '進', '証明']},
+  {name: '上を目指す', words: ['世界', '時代']},
+  {name: '英語', words: ['Love', 'Dance', 'First', 'Fly']},
 ];
+// 試しに数えるだけの言葉（配信には入れない。試し実行のログに回数が出る）。入れるか決めたら PHRASE_THEMES に移す
+export const PHRASE_TRIAL = ['自分', '声', '今', '走', '踊', '生き', 'One', 'Up', 'Go'];
 // 歌詞の Singer 欄で「全員」を表す ID
 export const ALL_SINGER_ID = '99';
 

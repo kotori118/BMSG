@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {phraseMatcher, buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -138,6 +138,16 @@ test('歌割り：歌唱秒数・センター秒数（見出し2行）。空の�
   assert.deepEqual(r.get('1003'), {sing: {M101: 1000}, center: null});
 });
 
+test('言葉の探し方：英語は単語の頭から（大文字・小文字は区別しない）、日本語はどこでも', () => {
+  assert.equal(phraseMatcher('Fly')('fly high'), true);
+  assert.equal(phraseMatcher('Fly')('FLYING'), true);
+  assert.equal(phraseMatcher('Fly')('butterfly'), false);
+  assert.equal(phraseMatcher('Go')('good'), true);
+  assert.equal(phraseMatcher('Go')('ego'), false);
+  assert.equal(phraseMatcher('First')('BE:FIRST'), true);
+  assert.equal(phraseMatcher('輝')('輝きを'), true);
+});
+
 test('歌割り：制作者は「その他」と隠す名前を入れない', () => {
   assert.deepEqual(splitCredit('SOTA, SHUNTO, その他, Matt Cab'), ['SOTA', 'SHUNTO', 'Matt Cab']);
   assert.deepEqual(splitCredit('RYOKI, SKY-HI'), ['SKY-HI']);
@@ -148,7 +158,7 @@ test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回�
   const songs = buildSongs(songs06).json;
   const credits = [['SongID', 'Lyricists', 'Composers', 'Choreographers'], ['1001', 'SKY-HI', 'SKY-HI, ☆Taku Takahashi', 'NOPPO'], ['2036', 'X', 'X', 'X']];
   const lyrics = [['SongID', 'PartOrder', 'Singer', 'Lyrics'],
-    ['1001', '2', 'M102', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 DREAM'], ['1001', '4', 'M107', '秘密の歌詞 夢'], ['2036', '1', 'M201', 'ちがうグループ']];
+    ['1001', '2', 'M102', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 LOVE 今'], ['1001', '4', 'M107', '秘密の歌詞 夢'], ['2036', '1', 'M201', 'ちがうグループ']];
   const performance = [['SongID', '歌唱秒数', '', 'センター秒数', ''], ['', 'M101', 'M102', 'M101', 'M102'], ['1001', '10', '20', '5', '5']];
   const r = buildParts(songs, members02, credits, lyrics, performance);
   assert.deepEqual(r.json.members.map((m) => m.id), ['M101', 'M102']);
@@ -160,10 +170,12 @@ test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回�
   assert.deepEqual([s.lyricists, s.composers, s.choreographers], [['SKY-HI'], ['SKY-HI', '☆Taku Takahashi'], ['NOPPO']]);
   assert.deepEqual(s.phrases['夢'], {M101: 1, M102: 1, ALL: 1});
   assert.deepEqual(s.phrases['君'], {M101: 1});
-  assert.deepEqual(s.phrases.Dream, {ALL: 1});
+  assert.deepEqual(s.phrases.Love, {ALL: 1});
+  assert.equal(s.phrases['今'], undefined, '試しの言葉は配信に入れない');
+  assert.deepEqual(r.wordStats['今'], {lines: 1, songs: 1});
   assert.deepEqual(r.wordStats['夢'], {lines: 4, songs: 1});
   assert.deepEqual(r.wordStats['光'], {lines: 0, songs: 0});
-  assert.deepEqual(r.json.themes[0], {name: '夢・未来', words: ['夢', '未来', '明日', '希望']});
+  assert.deepEqual(r.json.themes[0], {name: '夢・未来', words: ['夢', '未来', '明日']});
   assert.deepEqual(r.json.songs[1], {SongID: '1061', sing: null, center: null, lines: [], lyricists: [], composers: [], choreographers: [], phrases: {}});
   assert.equal(r.rows, 1);
   const out = JSON.stringify(r.json);
