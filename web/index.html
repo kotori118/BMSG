@@ -1070,8 +1070,8 @@
   .overview-compare { display: grid; gap: 14px; }
   .overview-compare-side { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; }
   .overview-compare-side > .overview-range, .overview-compare-side > .overview-range-note { grid-column: 1 / -1; }
-  .overview-cmp { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); align-items: center; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
-  .overview-cmp-label { display: grid; gap: 2px; min-width: 0; }
+  .overview-cmp-table { width: 100%; }
+  .overview-cmp-table th:not(:first-child), .overview-cmp-table td:not(:first-child) { width: 34%; }
   .overview-web { display: block; width: 100%; max-width: 340px; margin: 0 auto 12px; overflow: visible; }
   .overview-web + .bestats-tags, .overview-grid { margin-bottom: 14px; }
 </style>
@@ -9963,7 +9963,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   const OVERVIEW_FILTERS = [['all', '全曲'], ['title', '表題曲'], ['other', '表題曲以外']];
   const OVERVIEW_ACTIVITY = [['tv', 'TV', '--ui-series-1'], ['live', 'ライブ', '--ui-series-3'], ['video', '動画', '--ui-series-2']];
   const OVERVIEW_STEP = 10;
-  let overviewState = {tab: 'summary', unit: 'all', from: '', to: '', metric: 'youtube_subscribers', filter: 'all', rank: 'mvDance', shown: {}, sub: {activity: 'trend', parts: 'share', credits: 'person'}, creator: '', creatorRole: '', compare: null, partKind: 'sing', grid: 'first', web: 'parts', webFocus: '', base: null};
+  let overviewState = {tab: 'summary', unit: 'all', from: '', to: '', metric: 'youtube_subscribers', filter: 'all', rank: 'mvDance', shown: {}, sub: {activity: 'trend', parts: 'share', credits: 'creators'}, creator: '', creatorRole: '', compare: null, partKind: 'sing', grid: 'first', web: 'parts', webFocus: '', base: null};
   let overviewCharts = [];
   let overviewPending = [];
 
@@ -10003,7 +10003,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function setOverviewGrid(which) { overviewState.grid = which; renderOverviewView(); }
   function setOverviewWeb(kind) { overviewState.web = kind; renderOverviewView(); }
   function setOverviewWebFocus(id) { overviewState.webFocus = overviewState.webFocus === id ? '' : id; renderOverviewView(); }
-  function setOverviewCreator(name) { overviewState.creator = name; overviewState.sub.credits = 'person'; renderOverviewView(); scrollAppToTop('auto'); }
+  function setOverviewCreator(name) { overviewState.creator = name; overviewState.sub.credits = 'creators'; renderOverviewView(); scrollAppToTop('auto'); }
   function setOverviewCreatorRole(role) { overviewState.creatorRole = role === 'all' ? '' : role; overviewState.shown.people = 0; renderOverviewView(); }
   // 比べる：A と B の期間。{unit, from, to}
   function ovCompareState_() {
@@ -10479,24 +10479,22 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function ovCreditsHtml_(range) {
     const b = ovBase_();
     if (!b.info) return '<div class="ui-empty">制作のデータはまだ届いていません</div>';
-    const head = ovSubTabs_('credits', [['person', '人で見る'], ['people', '顔ぶれ']]);
-    return head + ovSection_('曲の絞り込み', ovFilterChips_(), '選んだ期間に発売した曲（ユニット曲・コラボ曲も入れます。歌割りは6人の曲だけ）。')
-      + (overviewState.sub.credits === 'people' ? ovPeopleHtml_(range) : ovPersonHtml_(range)) + OVERVIEW_NOTE;
+    const head = ovSubTabs_('credits', [['creators', 'クリエイター'], ['members', 'メンバー制作']]);
+    const body = overviewState.sub.credits === 'members' ? ovMemberCreditsHtml_(range) : overviewState.creator ? ovPersonHtml_(range) : ovCreatorListHtml_(range);
+    return head + ovSection_('曲の絞り込み', ovFilterChips_(), '選んだ期間に発売した曲（ユニット曲・コラボ曲も入れます。歌割りは6人の曲だけ）。') + body + OVERVIEW_NOTE;
   }
 
   function ovPersonHtml_(range) {
     const b = ovBase_(), s = overviewState, info = b.info;
     const people = bsCreatorsIn(info.parts.songs, b.songs, range.from, range.to, s.filter);
-    if (!people.length) return '<div class="ui-empty">この期間の曲に、制作の記録がありません</div>';
-    if (!people.some(function (c) { return c.name === s.creator; })) s.creator = people[0].name;
-    const picker = '<select class="ui-input" aria-label="人を選ぶ" onchange="setOverviewCreator(this.value)">' + people.map(function (c) {
-      return '<option value="' + escapeHtml(c.name) + '"' + (c.name === s.creator ? ' selected' : '') + '>' + escapeHtml(c.name) + '（' + c.songIds.length + '曲）</option>';
-    }).join('') + '</select>';
+    // 期間や絞り込みを変えて、その人の曲が無くなったら一覧に戻す
+    if (!people.some(function (c) { return c.name === s.creator; })) { s.creator = ''; return ovCreatorListHtml_(range); }
+    const back = '<button type="button" class="ui-btn ui-btn-compact" onclick="setOverviewCreator(\'\')">クリエイターの一覧へ</button>';
     const filteredIds = b.songs.filter(function (x) { return bsSongFilter(x, s.filter); }).map(function (x) { return String(x.SongID); });
     const r = bsCreatorSummary(info.parts.songs.filter(function (p) { return filteredIds.indexOf(String(p.SongID)) >= 0; }), b.songs, b.exposures, info.ids, s.creator, range.from, range.to);
     const roles = BS_CREATOR_ROLES.filter(function (x) { return r.roles[x[0]]; }).map(function (x) { return x[1] + ' ' + r.roles[x[0]]; }).join('・');
-    const head = ovSection_('人を選ぶ', picker + '<p class="ui-heading-lg overview-person">' + escapeHtml(s.creator) + '</p><p class="ui-muted">' + r.songs.length + '曲（' + roles + '）</p>'
-      + '<div class="bestats-tags">' + r.songs.map(function (x) { return '<button type="button" class="ui-chip" onclick="openOverviewSong(\'' + escapeHtml(String(x.SongID)).replace(/'/g, '&#39;') + '\')">' + escapeHtml(x.Title) + '</button>'; }).join('') + '</div>');
+    const head = '<section class="bestats-section">' + back + '<p class="ui-heading-lg overview-person">' + escapeHtml(s.creator) + '</p><p class="ui-muted">' + r.songs.length + '曲（' + roles + '）</p>'
+      + '<div class="bestats-tags">' + r.songs.map(function (x) { return '<button type="button" class="ui-chip" onclick="openOverviewSong(\'' + escapeHtml(String(x.SongID)).replace(/'/g, '&#39;') + '\')">' + escapeHtml(x.Title) + '</button>'; }).join('') + '</div></section>';
 
     // 1. 6人の歌割り：全曲の平均との差（左右の棒）
     const g = r.gap, top = Math.max.apply(null, g.members.map(function (m) { return Math.abs(m.diff || 0); }).concat([1]));
@@ -10533,19 +10531,23 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return head + gap + years + kinds + compare;
   }
 
-  function ovPeopleHtml_(range) {
+  function ovCreatorListHtml_(range) {
     const b = ovBase_(), s = overviewState, info = b.info;
     const roleChips = ovToggle_([['all', 'すべて']].concat(BS_CREATOR_ROLES), s.creatorRole || 'all', 'setOverviewCreatorRole', '役割');
     const people = bsCreatorsIn(info.parts.songs, b.songs, range.from, range.to, s.filter, s.creatorRole);
     const shown = s.shown.people || OVERVIEW_STEP;
     const top = people.length ? people[0].songIds.length : 1;
-    const ranking = ovSection_('多く関わった人', roleChips + (people.length ? '<div class="ui-list">' + people.slice(0, shown).map(function (c) {
+    const ranking = ovSection_('クリエイター（関わった曲の多い順）', roleChips + (people.length ? '<div class="ui-list">' + people.slice(0, shown).map(function (c) {
       const roles = BS_CREATOR_ROLES.filter(function (x) { return c[x[0]].length; }).map(function (x) { return x[1] + ' ' + c[x[0]].length; }).join('・');
       return '<button type="button" class="ui-row overview-last" onclick="setOverviewCreator(\'' + escapeHtml(c.name).replace(/'/g, '&#39;') + '\')"><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(c.name) + '</strong>'
         + '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + (c.songIds.length / top * 100).toFixed(1) + '%"></span></span><span class="ui-muted">' + roles + '</span></span><span class="ui-strong bestats-rank-count">' + c.songIds.length + '</span></button>';
     }).join('') + '</div>' + (people.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreOverview(\'people\')">もっと見る</button>' : '') : '<div class="ui-empty">この期間の記録はありません</div>'),
-      '選んだ期間に発売した曲で、関わった曲の多い順です。押すとその人を「人で見る」で開きます。');
+      '選んだ期間に発売した曲で、関わった曲の多い順です。押すと、その人の曲の歌割りや形が出ます。');
+    return ranking;
+  }
 
+  function ovMemberCreditsHtml_(range) {
+    const b = ovBase_(), s = overviewState, info = b.info;
     const filteredIds = b.songs.filter(function (x) { return bsSongFilter(x, s.filter); }).map(function (x) { return String(x.SongID); });
     const mc = bsMemberCredits(info.parts.songs.filter(function (p) { return filteredIds.indexOf(String(p.SongID)) >= 0; }), b.songs, info.ids, info.names, range.from, range.to);
     const t = Math.max.apply(null, mc.map(function (m) { return Math.max(m.mine || 0, m.all || 0); }).concat([1]));
@@ -10557,7 +10559,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         + '<span class="ui-muted">関わった曲</span>' + bar(m.mine, escapeHtml(info.member[m.id].color)) + '<span class="ui-strong">' + (m.mine === null ? '—' : m.mine + '%') + '</span>'
         + '<span class="ui-muted">全曲</span>' + bar(m.all, 'var(--ui-series-2)') + '<span class="ui-strong">' + (m.all === null ? '—' : m.all + '%') + '</span></span></div>';
     }).join('') + '</div>', '6人の曲で、本人が作詞・作曲・振付に関わった曲での本人の歌唱の割合と、選んだ期間の全曲での本人の割合です。');
-    return ranking + members;
+    return members;
   }
 
   // ---- 比べる（A と B の期間を1項目1行で） ----
@@ -10601,32 +10603,30 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const ra = ovCompareRange_('a'), rb = ovCompareRange_('b');
     const A = ovPeriodNumbers_(ra), B = ovPeriodNumbers_(rb);
     const days = function (r) { return bsDaysBetween(r.from, r.to) + 1; };
-    const lenNote = days(ra) !== days(rb) ? '<p class="ui-muted bestats-hint">A は ' + days(ra) + '日、B は ' + days(rb) + '日です。長さが違うので、回数はそのまま比べられません。</p>' : '';
+    const lenNote = days(ra) !== days(rb) ? '<p class="ui-muted bestats-hint">左は ' + days(ra) + '日、右は ' + days(rb) + '日です。長さが違うので、回数はそのまま比べられません。</p>' : '';
+    // 左右の2列の表（見出しは期間の名前）
+    const table = function (rows) {
+      return '<div class="bestats-table-wrap"><table class="ui-table overview-cmp-table"><thead><tr><th></th><th class="num">' + escapeHtml(ra.label) + '</th><th class="num">' + escapeHtml(rb.label) + '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+    };
     const row = function (label, a, bv, opts) {
       opts = opts || {};
       const fmt = opts.fmt || function (v) { return v.toLocaleString('en-US') + (opts.unit || ''); };
-      const t = Math.max(Math.abs(a || 0), Math.abs(bv || 0), 1);
-      const bar = function (v, colorVar) { return '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + (v === null ? 0 : Math.abs(v) / t * 100).toFixed(1) + '%;--accent:' + colorVar + '"></span></span>'; };
-      const d = a === null || bv === null ? null : Math.round((bv - a) * 10) / 10;
-      return '<div class="ui-row ui-row-plain overview-cmp"><span class="overview-cmp-label"><strong class="ui-strong">' + label + '</strong>'
-        + (d === null ? '' : '<span class="ui-muted">B−A ' + (d > 0 ? '+' : d < 0 ? '−' : '±') + fmt(Math.abs(d)) + '</span>') + '</span>'
-        + '<span class="overview-pair-bars"><span class="ui-muted">A</span>' + bar(a, opts.color || 'var(--ui-series-2)') + '<span class="ui-strong">' + (a === null ? '—' : fmt(a)) + '</span>'
-        + '<span class="ui-muted">B</span>' + bar(bv, opts.color || 'var(--ui-series-1)') + '<span class="ui-strong">' + (bv === null ? '—' : fmt(bv)) + '</span></span></div>';
+      return '<tr><td>' + label + '</td><td class="num">' + (a === null || a === undefined ? '—' : fmt(a)) + '</td><td class="num">' + (bv === null || bv === undefined ? '—' : fmt(bv)) + '</td></tr>';
     };
-    const controls = ovSection_('比べる期間', '<div class="overview-compare">' + side('a', 'A') + side('b', 'B') + '</div>' + lenNote);
-    const activity = ovSection_('活動', '<div class="ui-list">' + row('TV', A.tv, B.tv, {unit: '回'}) + row('ライブ', A.live, B.live, {unit: '公演'}) + row('動画', A.normal, B.normal, {unit: '本'}) + row('Shorts', A.shorts, B.shorts, {unit: '本'}) + '</div>');
-    const songs = ovSection_('曲', ovFilterChips_() + '<div class="ui-list">' + row('発売', A.released, B.released, {unit: '曲'}) + row('うち表題曲', A.title, B.title, {unit: '曲'})
-      + row('披露した曲', A.performed, B.performed, {unit: '曲'}) + row('そのうち期間の新曲', A.newShare, B.newShare, {unit: '%'}) + '</div>'
-      + '<p class="ui-muted bestats-hint">いちばん披露された曲：A ' + (A.top ? ovSongButton_(A.top.song) + '（' + A.top.count + '回）' : '—') + '　B ' + (B.top ? ovSongButton_(B.top.song) + '（' + B.top.count + '回）' : '—') + '</p>');
+    const textRow = function (label, a, bv) { return '<tr><td>' + label + '</td><td class="num">' + a + '</td><td class="num">' + bv + '</td></tr>'; };
+    const controls = ovSection_('比べる期間', '<div class="overview-compare">' + side('a', '左の列') + side('b', '右の列') + '</div>' + lenNote);
+    const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('ライブ', A.live, B.live, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('Shorts', A.shorts, B.shorts, {unit: '本'})]));
+    const topCell = function (x) { return x ? ovSongButton_(x.song) + '<br><span class="ui-muted">' + x.count + '回</span>' : '—'; };
+    const songs = ovSection_('曲', ovFilterChips_() + table([row('発売', A.released, B.released, {unit: '曲'}), row('うち表題曲', A.title, B.title, {unit: '曲'}),
+      row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('そのうち期間の新曲', A.newShare, B.newShare, {unit: '%'}), textRow('いちばん披露された曲', topCell(A.top), topCell(B.top))]));
     let parts = '';
     if (b.info && A.parts && B.parts) {
-      parts = ovSection_('歌割り（その期間に出た6人の曲）', '<div class="ui-list">' + row('均等度', A.parts.songs ? A.parts.evenness : null, B.parts.songs ? B.parts.evenness : null)
-        + b.info.ids.map(function (id, i) {
-          return row(bsMemberNameHtml_(b.info, id), A.parts.songs ? A.parts.members[i].share : null, B.parts.songs ? B.parts.members[i].share : null, {unit: '%', color: escapeHtml(b.info.member[id].color)});
-        }).join('') + '</div>', 'A ' + A.parts.songs + '曲・B ' + B.parts.songs + '曲の歌唱の割合の平均です。');
+      parts = ovSection_('歌割り（その期間に出た6人の曲）', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('均等度', A.parts.songs ? A.parts.evenness : null, B.parts.songs ? B.parts.evenness : null)]
+        .concat(b.info.ids.map(function (id, i) { return row(bsMemberNameHtml_(b.info, id), A.parts.songs ? A.parts.members[i].share : null, B.parts.songs ? B.parts.members[i].share : null, {unit: '%'}); }))),
+        'メンバーの数字は歌唱の割合の平均です。');
     }
-    const numbers = metric ? ovSection_('数字（' + escapeHtml(metric.name) + ' の増え方）', '<div class="ui-list">' + row('増えた数', A.metric ? A.metric.delta : null, B.metric ? B.metric.delta : null, {fmt: function (v) { return bsFormatCount(v); }})
-      + row('増えた割合', A.metric && A.metric.rate !== null ? Math.round(A.metric.rate * 1000) / 10 : null, B.metric && B.metric.rate !== null ? Math.round(B.metric.rate * 1000) / 10 : null, {unit: '%'}) + '</div>', 'まとめタブで選んだ指標です。') : '';
+    const numbers = metric ? ovSection_('数字（' + escapeHtml(metric.name) + ' の増え方）', table([row('増えた数', A.metric ? A.metric.delta : null, B.metric ? B.metric.delta : null, {fmt: function (v) { return bsFormatSigned(v); }}),
+      row('増えた割合', A.metric && A.metric.rate !== null ? Math.round(A.metric.rate * 1000) / 10 : null, B.metric && B.metric.rate !== null ? Math.round(B.metric.rate * 1000) / 10 : null, {unit: '%'})]), 'まとめタブで選んだ指標です。') : '';
     return controls + activity + songs + parts + numbers + OVERVIEW_NOTE;
   }
 
