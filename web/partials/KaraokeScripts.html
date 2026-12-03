@@ -30,6 +30,7 @@
   }
 
   function applyKaraokeCatalog(data,params){
+    data=data||{};
     karaokeState.songs=data.songs||[];
     if(data.partsBySong){karaokeState.partsBySong=data.partsBySong;}else{karaokeState.partsBySong=lyricsState.partsBySong;ensureLyricsParts_();}
     if(params&&params.mode==='latest'){
@@ -49,6 +50,7 @@
   function loadKaraokeRoom(roomId,done){
     karaokeState.roomReady=false;
     google.script.run.withSuccessHandler(function(data){
+      data=data||{};
       karaokeState.roomReady=true;
       karaokeState.users=data.users&&data.users.length?data.users:karaokeState.users;
       karaokeState.room=data.room||null;

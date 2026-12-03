@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser/smoke.mjs"
+    "test:browser": "node tests/browser/smoke.mjs",
+    "test:screens": "node tests/browser/all-screens.mjs"
   },
   "devDependencies": {
     "acorn": "8.14.0",

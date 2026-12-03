@@ -5796,6 +5796,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
   function renderLyrics(){return document.getElementById('lyricsPageTemplate').innerHTML.replace('__LYRICS_LOADING__',renderUniverseLoading());}
   function applyLyricsData(data){
+    data=data||{};
     lyricsState.catalog=data.songs||[];
     if(Array.isArray(data.mainGroups)){LYRICS_GROUPS.splice(0,LYRICS_GROUPS.length,...data.mainGroups.filter(function(n){return n!==UNIVERSE_ALLSTARS_NAME;}),UNIVERSE_ALLSTARS_NAME);}
     if(Array.isArray(data.unitGroups)){const tail=[UNIVERSE_ALLSTARS_NAME];LYRICS_UNITS.splice(0,LYRICS_UNITS.length,'ALL',...data.unitGroups.filter(function(n){return n!=='ALL'&&tail.indexOf(n)<0;}),...tail,'その他ユニット');}
@@ -5865,6 +5866,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }
 
     google.script.run.withSuccessHandler(function(data){
+      data=data||{};
       if(requestId!==lyricsState.karaokeRoomRequestId)return;
       lyricsState.karaokeRoomReady=true;
       lyricsState.karaokeRoomUserId=userId;
@@ -6390,6 +6392,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
 
   function applyKaraokeCatalog(data,params){
+    data=data||{};
     karaokeState.songs=data.songs||[];
     if(data.partsBySong){karaokeState.partsBySong=data.partsBySong;}else{karaokeState.partsBySong=lyricsState.partsBySong;ensureLyricsParts_();}
     if(params&&params.mode==='latest'){
@@ -6409,6 +6412,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function loadKaraokeRoom(roomId,done){
     karaokeState.roomReady=false;
     google.script.run.withSuccessHandler(function(data){
+      data=data||{};
       karaokeState.roomReady=true;
       karaokeState.users=data.users&&data.users.length?data.users:karaokeState.users;
       karaokeState.room=data.room||null;
@@ -9155,7 +9159,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function renderCards(){const template=document.getElementById('cardPageTemplate');return template?template.innerHTML:'<section class="view"><h1 class="title">TRADING CARD</h1></section>';}
   function portalizeCardOverlays(){['cardReveal','cardCollectionOverlay'].forEach(function(id){const local=document.getElementById('pageContent')?document.getElementById('pageContent').querySelector('#'+id):null;if(!local)return;document.querySelectorAll('body > #'+id).forEach(function(old){old.remove();});document.body.appendChild(local);});}
   function setCardPageMode(mode){const root=document.getElementById('cardPageRoot');if(!root)return;root.classList.toggle('is-gacha-mode',mode==='gacha');}
-  function initCardPage(){portalizeCardOverlays();const userId=typeof getUniverseUserId==='function'?getUniverseUserId():'';if(!userId){cardState.ready=false;cardState.userId='';const host=document.getElementById('cardApp');if(host)host.innerHTML='<div class="placeholder"><p>USERを選択してください。</p></div>';if(typeof openUserChooser==='function')openUserChooser(true);return;}cardState.userId=userId;renderCardLoading();google.script.run.withSuccessHandler(function(data){cardState.ready=true;cardState.groups=data.groups||[];cardState.cards=data.cards||[];cardState.totalCount=Number(data.totalCount||0);cardState.collectedCount=Number(data.collectedCount||0);const preferred=typeof getUniversePreferredGroupName==='function'?getUniversePreferredGroupName():'';const hasPreferred=preferred&&cardState.groups.some(function(group){return group.name===preferred;});cardState.currentGroup=hasPreferred?preferred:'ALL';if(hasPreferred)renderCardGacha();else renderCardGroupSelection();if(typeof syncUniverseCrossLinks==='function')syncUniverseCrossLinks();}).withFailureHandler(cardFailure).getTradingCardBootstrap(userId);}
+  function initCardPage(){portalizeCardOverlays();const userId=typeof getUniverseUserId==='function'?getUniverseUserId():'';if(!userId){cardState.ready=false;cardState.userId='';const host=document.getElementById('cardApp');if(host)host.innerHTML='<div class="placeholder"><p>USERを選択してください。</p></div>';if(typeof openUserChooser==='function')openUserChooser(true);return;}cardState.userId=userId;renderCardLoading();google.script.run.withSuccessHandler(function(data){data=data||{};cardState.ready=true;cardState.groups=data.groups||[];cardState.cards=data.cards||[];cardState.totalCount=Number(data.totalCount||0);cardState.collectedCount=Number(data.collectedCount||0);const preferred=typeof getUniversePreferredGroupName==='function'?getUniversePreferredGroupName():'';const hasPreferred=preferred&&cardState.groups.some(function(group){return group.name===preferred;});cardState.currentGroup=hasPreferred?preferred:'ALL';if(hasPreferred)renderCardGacha();else renderCardGroupSelection();if(typeof syncUniverseCrossLinks==='function')syncUniverseCrossLinks();}).withFailureHandler(cardFailure).getTradingCardBootstrap(userId);}
   function renderCardLoading(){setCardPageMode('groups');const host=document.getElementById('cardApp');if(!host)return;host.innerHTML='<div class="card-group-grid" aria-hidden="true">'+Array.from({length:6},function(){return '<button type="button" class="ui-card card-group-btn" disabled><span class="ui-heading card-group-name ui-skeleton" style="display:block;width:58%;height:18px"></span><span class="ui-muted card-group-sub ui-skeleton" style="display:block;width:34%;height:10px;margin-top:9px"></span></button>';}).join('')+'</div>';}
   function renderCardGroupSelection(){setCardPageMode('groups');const host=document.getElementById('cardApp');if(!host)return;host.innerHTML='<div class="ui-group-tiles card-group-grid">'+cardState.groups.filter(function(group){if(group.name==='ALL')return true;if(group.name===UNIVERSE_ALLSTARS_NAME)return false;return group.id?!isUniverseUnitGroup(group.id,group.name):!!universeGroupPhotoUrl(group.name);}).map(function(group){const count=getCardGroupCards(group.name).length;return renderUniverseGroupTile({name:group.name,photoName:group.name==='ALL'?UNIVERSE_ALLSTARS_NAME:group.name,color:group.color,sub:count+' CARDS',onclick:'selectTradingCardGroup(\''+escapeHtml(group.name).replaceAll("'","\\'")+'\')'});}).join('')+'</div>';}
   function selectTradingCardGroup(groupName){cardState.currentGroup=groupName||'ALL';renderCardGacha();scrollAppToTop('smooth');}
@@ -9229,7 +9233,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   const pokerState={userId:'',users:[],cards:[],room:null,screen:'menu',busy:false,pollTimer:null,sortIndex:-1,exchangeIndices:[],interaction:'sort',onlineRevealCount:0,offline:null,flipIndices:[],flipTimer:null,highlightConfirmAction:null};
 
   function renderPoker(){const template=document.getElementById('pokerPageTemplate');return template?template.innerHTML:'<section class="view"><h1 class="title">POKER</h1></section>';}
-  function initPokerPage(params){stopPokerPolling();const uid=typeof getUniverseUserId==='function'?getUniverseUserId():'';if(!uid){const host=document.getElementById('pokerApp');if(host)host.innerHTML='<div class="ui-panel poker-panel"><p>USERを選択してください。</p></div>';if(typeof openUserChooser==='function')openUserChooser(true);return;}pokerState.userId=uid;pokerState.screen='menu';pokerLoading();google.script.run.withSuccessHandler(function(data){pokerState.users=data.users||[];pokerState.cards=data.cards||[];pokerState.room=data.room||null;if(data.room){pokerState.screen='online';renderPokerRoom();startPokerPolling();}else renderPokerMenu();}).withFailureHandler(pokerFailure).getPokerBootstrap(uid,params&&params.room?params.room:'');}
+  function initPokerPage(params){stopPokerPolling();const uid=typeof getUniverseUserId==='function'?getUniverseUserId():'';if(!uid){const host=document.getElementById('pokerApp');if(host)host.innerHTML='<div class="ui-panel poker-panel"><p>USERを選択してください。</p></div>';if(typeof openUserChooser==='function')openUserChooser(true);return;}pokerState.userId=uid;pokerState.screen='menu';pokerLoading();google.script.run.withSuccessHandler(function(data){data=data||{};pokerState.users=data.users||[];pokerState.cards=data.cards||[];pokerState.room=data.room||null;if(data.room){pokerState.screen='online';renderPokerRoom();startPokerPolling();}else renderPokerMenu();}).withFailureHandler(pokerFailure).getPokerBootstrap(uid,params&&params.room?params.room:'');}
   function pokerLoading(){const host=document.getElementById('pokerApp');if(host)host.innerHTML=renderUniverseLoading('ポーカーを準備中…');}
 
   function pokerRuleLabel(rule){return rule==='A'?'交換無制限モード':'交換1回モード';}

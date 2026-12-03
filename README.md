@@ -20,7 +20,7 @@ BMSG Universe の移行先リポジトリ。フロントを Cloudflare Pages、�
 | `web/config.js` | API の URL（`/exec` で終わる Apps Script の URL）。デプロイ後に設定（手で管理） |
 | `scripts/build-web.mjs` | `web/index.html` を組み立てる |
 | `scripts/css-rules.mjs` | CSS の持ち方の検査（`npm test` で実行） |
-| `tests/` | GAS・画面・CSS の検査（`npm test`）。`tests/fixtures/` は移行時の API 一覧（検査の基準）。ブラウザの確認は `npm run test:browser` |
+| `tests/` | GAS・画面・CSS の検査（`npm test`）。`tests/fixtures/` は移行時の API 一覧（検査の基準）。ブラウザの確認は `npm run test:browser`、全画面を開いてエラーが無いかは `npm run test:screens`（デプロイ前に実行） |
 
 ## API
 
@@ -37,6 +37,7 @@ BMSG Universe の移行先リポジトリ。フロントを Cloudflare Pages、�
 node scripts/build-web.mjs          # web/index.html を作る
 npm test                            # 組み立て忘れもここで検出
 npm run test:browser                # Chromium が必要
+npm run test:screens                # 全画面と BE:STATS の全タブを開き、スクリプトのエラーが無いか確かめる（Chromium が必要）
 node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を撮る（確認用）
 ```
 

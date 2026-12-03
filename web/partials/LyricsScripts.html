@@ -22,6 +22,7 @@
   }
   function renderLyrics(){return document.getElementById('lyricsPageTemplate').innerHTML.replace('__LYRICS_LOADING__',renderUniverseLoading());}
   function applyLyricsData(data){
+    data=data||{};
     lyricsState.catalog=data.songs||[];
     if(Array.isArray(data.mainGroups)){LYRICS_GROUPS.splice(0,LYRICS_GROUPS.length,...data.mainGroups.filter(function(n){return n!==UNIVERSE_ALLSTARS_NAME;}),UNIVERSE_ALLSTARS_NAME);}
     if(Array.isArray(data.unitGroups)){const tail=[UNIVERSE_ALLSTARS_NAME];LYRICS_UNITS.splice(0,LYRICS_UNITS.length,'ALL',...data.unitGroups.filter(function(n){return n!=='ALL'&&tail.indexOf(n)<0;}),...tail,'その他ユニット');}
@@ -91,6 +92,7 @@
     }
 
     google.script.run.withSuccessHandler(function(data){
+      data=data||{};
       if(requestId!==lyricsState.karaokeRoomRequestId)return;
       lyricsState.karaokeRoomReady=true;
       lyricsState.karaokeRoomUserId=userId;
