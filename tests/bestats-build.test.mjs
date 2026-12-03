@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {buildMembers, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -107,6 +107,64 @@ test('メンバー：G1 の ACTIVE だけ。表示順。隠す名前は入れな
   assert.deepEqual(buildMembers([]), []);
 });
 
+// ---- 歌割り（parts.json） ----
+const members02 = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder', 'RecordStatus'],
+  ['M101', 'G1', 'SOTA', '#00AFCC', '1', 'ACTIVE'], ['M102', 'G1', 'SHUNTO', '#868686', '2', 'ACTIVE'], ['M107', 'G1', 'RYOKI', '#000000', '7', 'ACTIVE'], ['M201', 'G2', 'KAIRYU', '#334080', '7', 'ACTIVE']];
+
+test('歌割り：メンバーは ID・名前・色。隠す名前は入れない', () => {
+  assert.deepEqual(buildMemberList(members02), [{id: 'M101', name: 'SOTA', color: '#00AFCC'}, {id: 'M102', name: 'SHUNTO', color: '#868686'}]);
+});
+
+test('歌割り：歌った人の読み方（99 は ALL、ハモリは入れる、_sub と6人以外は入れない）', () => {
+  const ids = new Set(['M101', 'M102', 'M103']);
+  assert.deepEqual(parseSingers('M101', ids), ['M101']);
+  assert.deepEqual(parseSingers('99', ids), ['ALL']);
+  assert.deepEqual(parseSingers('M102,M103_down', ids), ['M102', 'M103']);
+  assert.deepEqual(parseSingers('M102_down,M101_up', ids), ['M102', 'M101']);
+  assert.deepEqual(parseSingers('99,M101_sub', ids), ['ALL']);
+  assert.deepEqual(parseSingers('M103,109_up', ids), ['M103']);
+  assert.deepEqual(parseSingers('M107', ids), []);
+  assert.deepEqual(parseSingers('M201,M101', ids), ['M101']);
+  assert.deepEqual(parseSingers('', ids), []);
+});
+
+test('歌割り：歌唱秒数・センター秒数（見出し2行）。空の曲は null', () => {
+  const values = [['SongID', '歌唱秒数', '', 'センター秒数', ''], ['', 'M101', 'M102', 'M101', 'M102'], ['1001', '19.3', '25.7', '71.0', ''], ['1002'], ['1003', '1,000', 'x', '', '']];
+  const r = readPerformance(values, new Set(['M101', 'M102']));
+  assert.deepEqual(r.get('1001'), {sing: {M101: 19.3, M102: 25.7}, center: {M101: 71}});
+  assert.deepEqual(r.get('1002'), {sing: null, center: null});
+  assert.deepEqual(r.get('1003'), {sing: {M101: 1000}, center: null});
+});
+
+test('歌割り：制作者は「その他」と隠す名前を入れない', () => {
+  assert.deepEqual(splitCredit('SOTA, SHUNTO, その他, Matt Cab'), ['SOTA', 'SHUNTO', 'Matt Cab']);
+  assert.deepEqual(splitCredit('RYOKI, SKY-HI'), ['SKY-HI']);
+  assert.deepEqual(splitCredit(''), []);
+});
+
+test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回数・歌詞の本文は入れない）', () => {
+  const songs = buildSongs(songs06).json;
+  const credits = [['SongID', 'Lyricists', 'Composers', 'Choreographers'], ['1001', 'SKY-HI', 'SKY-HI, ☆Taku Takahashi', 'NOPPO'], ['2036', 'X', 'X', 'X']];
+  const lyrics = [['SongID', 'PartOrder', 'Singer', 'Lyrics'],
+    ['1001', '2', 'M102', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 AMAZING'], ['1001', '4', 'M107', '秘密の歌詞'], ['2036', '1', 'M201', 'ちがうグループ']];
+  const performance = [['SongID', '歌唱秒数', '', 'センター秒数', ''], ['', 'M101', 'M102', 'M101', 'M102'], ['1001', '10', '20', '5', '5']];
+  const r = buildParts(songs, members02, credits, lyrics, performance);
+  assert.deepEqual(r.json.members.map((m) => m.id), ['M101', 'M102']);
+  assert.deepEqual(r.json.songs.map((s) => s.SongID), ['1001', '1061', '1075']);
+  const s = r.json.songs[0];
+  assert.deepEqual(s.lines, [['M101'], ['M102'], ['ALL'], []]);
+  assert.deepEqual(s.sing, {M101: 10, M102: 20});
+  assert.deepEqual(s.center, {M101: 5, M102: 5});
+  assert.deepEqual([s.lyricists, s.composers, s.choreographers], [['SKY-HI'], ['SKY-HI', '☆Taku Takahashi'], ['NOPPO']]);
+  assert.deepEqual(s.phrases['夢'], {M101: 1, M102: 1, ALL: 1});
+  assert.deepEqual(s.phrases['君'], {M101: 1});
+  assert.deepEqual(s.phrases.Amazing, {ALL: 1});
+  assert.deepEqual(r.json.songs[1], {SongID: '1061', sing: null, center: null, lines: [], lyricists: [], composers: [], choreographers: [], phrases: {}});
+  assert.equal(r.rows, 1);
+  const out = JSON.stringify(r.json);
+  for (const word of ['君と夢を見る', '秘密の歌詞', 'ちがうグループ', 'RYOKI', 'M107', 'M201']) assert.equal(out.includes(word), false, word);
+});
+
 test('楽曲：BE:FIRST（G1）だけ。発売日を直す。空行は飛ばす。曲名は全曲ぶん引ける', () => {
   const r = buildSongs(songs06);
   assert.deepEqual(r.json.songs.map((s) => s.SongID), ['1001', '1061', '1075']);
@@ -180,7 +238,8 @@ test('出来事：リリースは CD ごとに1つ。発売日はリリース一
 function fakeSheets() {
   const many = [['date', 'metric', 'value']];
   for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
-  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases: [['CDタイトル', '形態', '発売日'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06};
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases: [['CDタイトル', '形態', '発売日'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
+    members: members02, credits: [['SongID', 'Lyricists']], lyrics: [['SongID', 'PartOrder', 'Singer', 'Lyrics'], ['1001', '1', 'M101', 'a']], performance: []};
 }
 
 test('全部：manifest（日本時間の version・dataEnd・件数）と、配信してよいかの確認', () => {
@@ -189,8 +248,10 @@ test('全部：manifest（日本時間の version・dataEnd・件数）と、配
   assert.equal(r.manifest.dataEnd, '2026-11-09');
   assert.equal(r.manifest.files['metrics.json'].rows, 40);
   assert.equal(r.manifest.files['songs.json'].rows, 3);
-  assert.deepEqual(Object.keys(r.files), ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json']);
+  assert.deepEqual(Object.keys(r.files), ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json', 'parts.json']);
+  assert.equal(r.manifest.files['parts.json'].rows, 1);
   assert.deepEqual(checkBuild(r), []);
+  assert.deepEqual(checkBuild(buildAll({...fakeSheets(), lyrics: []})), [], '歌割りが0曲でも配信は止めない');
   assert.equal(r.warnings.length >= 1, true);
   const broken = buildAll({...fakeSheets(), metrics: [['date', 'metric', 'value']]});
   assert.equal(checkBuild(broken).length > 0, true);
@@ -199,13 +260,15 @@ test('全部：manifest（日本時間の version・dataEnd・件数）と、配
 test('出力は画面（BE:STATS）が読む形：サンプルと同じキー', () => {
   const r = buildAll(fakeSheets());
   const sample = (name) => JSON.parse(fs.readFileSync(new URL(`../web/bestats-sample/${name}`, import.meta.url), 'utf8'));
-  for (const name of ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json']) {
+  for (const name of ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'parts.json']) {
     assert.deepEqual(Object.keys(r.files[name]).sort(), Object.keys(sample(name)).sort(), name);
   }
   assert.deepEqual(Object.keys(r.files['metrics.json'].daily[0]).sort(), Object.keys(sample('metrics.json').daily[0]).sort());
   assert.deepEqual(Object.keys(r.files['youtube.json'].videos[0]).sort(), Object.keys(sample('youtube.json').videos[0]).sort());
   assert.deepEqual(Object.keys(r.files['live.json'].shows[0]).sort(), Object.keys(sample('live.json').shows[0]).sort());
   assert.deepEqual(Object.keys(r.files['songs.json'].songs[0]).sort(), Object.keys(sample('songs.json').songs[0]).sort());
+  assert.deepEqual(Object.keys(r.files['parts.json'].songs[0]).sort(), Object.keys(sample('parts.json').songs[0]).sort());
+  assert.deepEqual(Object.keys(r.files['parts.json'].members[0]).sort(), Object.keys(sample('parts.json').members[0]).sort());
 });
 
 // ---- R2 の署名（AWS の公開されている例と同じ結果になるか） ----

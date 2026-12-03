@@ -23,6 +23,9 @@
     },
     "anniversaries.json": {
       "rows": 47
+    },
+    "parts.json": {
+      "rows": 11
     }
   }
 }

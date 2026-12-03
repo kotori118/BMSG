@@ -731,6 +731,120 @@
     };
   }
 
+  // ---- 歌割り（parts.json） ----
+  // 均等度：6人の秒数がどれだけ同じか（100＝全員同じ、0＝1人だけ）。ジニ係数を 0〜100 に直して逆にしたもの。合計 0 は null
+  function bsEvenness(values) {
+    const v = (values || []).map(function (x) { return Number(x) || 0; });
+    const n = v.length, sum = v.reduce(function (a, b) { return a + b; }, 0);
+    if (n < 2 || !sum) return null;
+    const sorted = v.slice().sort(function (a, b) { return a - b; });
+    let num = 0;
+    sorted.forEach(function (x, i) { num += (i + 1) * x; });
+    const gini = ((2 * num) / (n * sum) - (n + 1) / n) / ((n - 1) / n);
+    return 100 - Math.round(gini * 100);
+  }
+
+  // 均等度の型：80 以上＝バランス型、60 以上＝特化型、それ未満＝超特化型（前のパート分析と同じ境目）
+  function bsEvenType(evenness) {
+    if (evenness === null || evenness === undefined) return '';
+    return evenness >= 80 ? 'バランス型' : evenness >= 60 ? '特化型' : '超特化型';
+  }
+
+  // 1曲の歌割り。sing / center：{total, evenness, type, top（いちばん多い人の ID）, members: [{id, sec, share（%）}]}（データなしは null）
+  // first / last：最初・最後に歌った人（6人と ALL。6人以外だけの行は飛ばす）
+  function bsSongParts(part, memberIds) {
+    const side = function (map) {
+      if (!map) return null;
+      const list = memberIds.map(function (id) { return {id: id, sec: Number(map[id]) || 0}; });
+      const total = list.reduce(function (a, m) { return a + m.sec; }, 0);
+      if (!total) return null;
+      list.forEach(function (m) { m.share = Math.round(m.sec / total * 1000) / 10; });
+      const top = list.reduce(function (a, m) { return m.sec > a.sec ? m : a; }, list[0]);
+      const evenness = bsEvenness(list.map(function (m) { return m.sec; }));
+      return {total: Math.round(total * 10) / 10, evenness: evenness, type: bsEvenType(evenness), top: top.id, members: list};
+    };
+    const sung = ((part && part.lines) || []).filter(function (l) { return l.length; });
+    return {sing: side(part && part.sing), center: side(part && part.center),
+      first: sung.length ? sung[0].slice() : [], last: sung.length ? sung[sung.length - 1].slice() : []};
+  }
+
+  // 歌の受け渡し：2人ずつ（6人なら15組）の「パス」（前の行の人 → 次の行の別の人）と「掛け合い」（A→B→A。続く間は1回）の回数。
+  // 全員（ALL）は数えない。[{a, b, pass, trade}] パスの多い順（同じなら memberIds の順）
+  function bsPartPairs(partSongs, memberIds) {
+    const order = {};
+    memberIds.forEach(function (id, i) { order[id] = i; });
+    const map = {};
+    for (let i = 0; i < memberIds.length; i++) for (let j = i + 1; j < memberIds.length; j++) {
+      map[memberIds[i] + '|' + memberIds[j]] = {a: memberIds[i], b: memberIds[j], pass: 0, trade: 0};
+    }
+    const key = function (x, y) { return order[x] < order[y] ? x + '|' + y : y + '|' + x; };
+    (partSongs || []).forEach(function (song) {
+      const lines = (song.lines || []).map(function (l) { return l.filter(function (id) { return id in order; }); });
+      let active = {};
+      lines.forEach(function (cur, i) {
+        const prev = i > 0 ? lines[i - 1] : [], prev2 = i > 1 ? lines[i - 2] : [];
+        prev.forEach(function (p) { cur.forEach(function (c) { if (p !== c) map[key(p, c)].pass++; }); });
+        const next = {};
+        prev2.forEach(function (pp) { prev.forEach(function (p) {
+          if (pp === p || cur.indexOf(pp) < 0) return;
+          const k = key(pp, p);
+          next[k] = true;
+          if (!active[k]) map[k].trade++;
+        }); });
+        active = next;
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (x, y) { return y.pass - x.pass || order[x.a] - order[y.a] || order[x.b] - order[y.b]; });
+  }
+
+  // リリース期：CD・デジタルの発売日（先行は区切りにしない）から、次の発売日の前日まで。最後は dataEnd まで。
+  // events の release から作る。同じ日の発売は1つの期にまとめる。[{name, from, to}] 古い順
+  function bsReleasePeriods(events, dataEnd) {
+    const byDate = {};
+    (events || []).forEach(function (e) {
+      if (e.kind !== 'release' || e.pre || !e.date || (dataEnd && e.date > dataEnd)) return;
+      (byDate[e.date] = byDate[e.date] || []).push(e.name);
+    });
+    const dates = Object.keys(byDate).sort();
+    return dates.map(function (d, i) {
+      return {name: byDate[d].join('・'), from: d, to: i + 1 < dates.length ? bsAddDays(dates[i + 1], -1) : (dataEnd || d)};
+    });
+  }
+
+  // 制作者の一覧：名前ごとに、作詞・作曲・振付で関わった曲。[{name, songIds, lyricists, composers, choreographers}]（曲数の多い順、同じなら名前順）
+  function bsCreators(partSongs) {
+    const map = {};
+    (partSongs || []).forEach(function (song) {
+      ['lyricists', 'composers', 'choreographers'].forEach(function (role) {
+        (song[role] || []).forEach(function (name) {
+          const e = map[name] || (map[name] = {name: name, songIds: [], lyricists: [], composers: [], choreographers: []});
+          if (e[role].indexOf(song.SongID) < 0) e[role].push(song.SongID);
+          if (e.songIds.indexOf(song.SongID) < 0) e.songIds.push(song.SongID);
+        });
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return b.songIds.length - a.songIds.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  }
+
+  // 選んだ曲の、6人それぞれの割合（%）の平均と、全曲の平均との差。kind は 'sing' か 'center'。データのある曲だけで平均する。
+  // {songs（使った曲数）, members: [{id, avg, overall, diff}]}（平均は小数1桁。曲が0なら avg・diff は null）
+  function bsShareGap(partSongs, songIds, memberIds, kind) {
+    const shares = function (list) {
+      const rows = list.map(function (s) { return bsSongParts(s, memberIds)[kind]; }).filter(Boolean);
+      return {count: rows.length, avg: memberIds.map(function (id, i) {
+        return rows.length ? Math.round(rows.reduce(function (a, r) { return a + r.members[i].share; }, 0) / rows.length * 10) / 10 : null;
+      })};
+    };
+    const all = shares(partSongs || []);
+    const picked = shares((partSongs || []).filter(function (s) { return songIds.indexOf(s.SongID) >= 0; }));
+    return {songs: picked.count, members: memberIds.map(function (id, i) {
+      const avg = picked.avg[i], overall = all.avg[i];
+      return {id: id, avg: avg, overall: overall, diff: avg === null || overall === null ? null : Math.round((avg - overall) * 10) / 10};
+    })};
+  }
+
   // 日付の表示（2026/11/29）と、桁区切りの数
   function bsSlashDate(iso) { return String(iso || '').replace(/-/g, '/'); }
   function bsFullNumber(v, unit) { return Math.round(v).toLocaleString('en-US') + (unit || ''); }

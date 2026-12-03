@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {buildEvents, buildAnniversaries} from './bestats/lib/transform.mjs';
+import {buildEvents, buildAnniversaries, buildParts} from './bestats/lib/transform.mjs';
 
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'bestats-sample');
 const DATA_END = '2026-11-29';
@@ -165,6 +165,37 @@ const events = buildEvents({songs}, {programs, appearances}, daily[0].date, DATA
 
 const anniversaries = buildAnniversaries({songs}, {videos}, {programs, appearances}, {shows}, {events}).json.items;
 
+// 歌割り：配信と同じ関数で、作り物のシートから作る（最後の曲は歌割りのデータなし）。他のサンプルを変えないよう、乱数はここで最後に使う
+const memberSheet = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder', 'RecordStatus'],
+  ...['#00AFCC', '#868686', '#948BDB', '#00552E', '#E60033', '#EE7800'].map((c, i) => [`M10${i + 1}`, 'G1', members[i], c, String(i + 1), 'ACTIVE'])];
+const ids = memberSheet.slice(1).map((r) => r[0]);
+const creators = {lyricists: ['作詞者A', '作詞者B', '作詞者C', members[0], members[2]], composers: ['作曲者A', '作曲者B', '作曲者C', members[1]], choreographers: ['振付A', '振付B', members[0], members[4]]};
+const creditSheet = [['SongID', 'Lyricists', 'Composers', 'Choreographers']];
+const lyricSheet = [['SongID', 'PartOrder', 'Singer', 'Lyrics']];
+const perfSheet = [['SongID', '歌唱秒数', '', '', '', '', '', 'センター秒数'], ['', ...ids, ...ids]];
+const words = ['夢', '君', '光', '未来', '明日', 'ここ', 'いま'];
+songs.slice(0, 11).forEach((sg, n) => {
+  const two = (list) => [...new Set([pick(list), pick(list)])].join(', ');
+  creditSheet.push([sg.SongID, two(creators.lyricists), two(creators.composers), pick(creators.choreographers)]);
+  const lead = n % 4 === 1 ? Math.floor(rand() * 6) : -1; // 4曲に1曲は1人が多い曲
+  const weight = ids.map((_, i) => (i === lead ? 4 : 1) + rand());
+  const choose = () => { let r = rand() * weight.reduce((a, b) => a + b, 0); for (let i = 0; i < 6; i++) { r -= weight[i]; if (r <= 0) return i; } return 5; };
+  const sing = Array(6).fill(0);
+  const center = ids.map(() => Math.round(10 + rand() * 40));
+  for (let k = 0; k < 30; k++) {
+    const roll = rand();
+    const a = choose();
+    let singer = ids[a];
+    if (roll < 0.12) singer = '99';
+    else if (roll < 0.2) singer = `${ids[a]},${ids[(a + 1 + Math.floor(rand() * 5)) % 6]}_down`;
+    if (singer !== '99') sing[a] += 3 + Math.round(rand() * 6);
+    lyricSheet.push([sg.SongID, String(k + 1), singer, `${pick(words)}の歌詞 ${k + 1}`]);
+  }
+  if (lead >= 0) center[lead] += 40;
+  perfSheet.push([sg.SongID, ...sing.map((v) => v.toFixed(1)), ...center.map((v) => v.toFixed(1))]);
+});
+const parts = buildParts({songs}, memberSheet, creditSheet, lyricSheet, perfSheet);
+
 const files = {
   'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
   'youtube.json': {videos, members},
@@ -173,8 +204,9 @@ const files = {
   'songs.json': {songs},
   'events.json': {events},
   'anniversaries.json': {items: anniversaries},
+  'parts.json': parts.json,
 };
-const rows = {'metrics.json': daily.length, 'youtube.json': videos.length, 'tv.json': appearances.length, 'live.json': shows.length, 'songs.json': songs.length, 'events.json': events.length, 'anniversaries.json': anniversaries.length};
+const rows = {'metrics.json': daily.length, 'youtube.json': videos.length, 'tv.json': appearances.length, 'live.json': shows.length, 'songs.json': songs.length, 'events.json': events.length, 'anniversaries.json': anniversaries.length, 'parts.json': parts.rows};
 
 fs.mkdirSync(OUT, {recursive: true});
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(OUT, name), JSON.stringify(body) + '\n');

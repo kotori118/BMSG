@@ -1,6 +1,6 @@
 // シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
 // ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
-import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS} from '../config.mjs';
+import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_WORDS, ALL_SINGER_ID} from '../config.mjs';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -85,13 +85,24 @@ function songFields(value) {
   return {songId: songIds[0] ?? null, songIds};
 }
 
-/** BE:FIRST のメンバー（02_Members の G1・ACTIVE）。DisplayOrder の順。隠す名前は入れない */
-export function buildMembers(memberValues) {
+/** BE:FIRST のメンバー（02_Members の G1・ACTIVE）。DisplayOrder の順。隠す名前は入れない。[{id, name, color}] */
+export function buildMemberList(memberValues) {
   return rowsToObjects(memberValues)
     .filter((r) => text(r.GroupID) === BEFIRST_ARTIST_ID && text(r.RecordStatus || 'ACTIVE') !== 'ARCHIVED')
     .sort((a, b) => (toNumber(a.DisplayOrder) ?? 999) - (toNumber(b.DisplayOrder) ?? 999))
-    .map((r) => text(r.DisplayName))
-    .filter((name) => name && !HIDDEN_MEMBER_NAMES.includes(name.toUpperCase()));
+    .map((r) => ({id: text(r.MemberID), name: text(r.DisplayName), color: text(r.ColorHex)}))
+    .filter((m) => m.id && m.name && !isHiddenName(m.name));
+}
+
+/** メンバーの名前だけ（youtube.json の members） */
+export function buildMembers(memberValues) {
+  return buildMemberList(memberValues).map((m) => m.name);
+}
+
+/** 隠す名前か（メンバー名・制作者名。表記ゆれも） */
+function isHiddenName(name) {
+  const t = text(name).toUpperCase();
+  return HIDDEN_MEMBER_NAMES.includes(t) || HIDDEN_TITLE_WORDS.some((w) => t.includes(w.toUpperCase()));
 }
 
 export function buildYoutube(normalValues, shortValues, memberValues = []) {
@@ -243,13 +254,98 @@ export function buildEvents(songsJson, tvJson, firstDate, dataEnd, releaseDates 
   return {json: {events}, rows: events.length, warnings: release.warnings};
 }
 
+// ---- 歌割り ----
+/**
+ * 歌詞の Singer 欄（「M104」「99」「M105,M103_down」「M106,M104_sub」）を、歌った人の ID にする。
+ * 99 は 'ALL'。_up / _down（ハモリ）は歌った人に入れ、_sub（後ろで重ねる声）は入れない。BE:FIRST の6人と ALL 以外は捨てる。
+ */
+export function parseSingers(value, memberIds) {
+  const out = [];
+  for (const part of String(value ?? '').split(',')) {
+    const m = part.trim().match(/^(.+?)(?:_(up|down|sub))?$/i);
+    if (!m || (m[2] || '').toLowerCase() === 'sub') continue;
+    const id = m[1] === ALL_SINGER_ID ? 'ALL' : m[1];
+    if ((id === 'ALL' || memberIds.has(id)) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** 10_PerformanceMetrics（1行目「歌唱秒数」「センター秒数」、2行目メンバー ID）→ Map<SongID, {sing, center}> */
+export function readPerformance(values, memberIds) {
+  const [groups = [], ids = [], ...rows] = values || [];
+  let mode = '';
+  const cols = ids.map((id, i) => {
+    const g = text(groups[i]);
+    if (g) mode = g === '歌唱秒数' ? 'sing' : g === 'センター秒数' ? 'center' : '';
+    return {i, mode, id: text(id)};
+  }).filter((c) => c.i > 0 && c.mode && memberIds.has(c.id));
+  const map = new Map();
+  for (const row of rows) {
+    const songId = text(row[0]);
+    if (!songId) continue;
+    const entry = {sing: {}, center: {}};
+    for (const c of cols) {
+      const v = toNumber(row[c.i]);
+      if (v !== null) entry[c.mode][c.id] = v;
+    }
+    map.set(songId, {sing: Object.keys(entry.sing).length ? entry.sing : null, center: Object.keys(entry.center).length ? entry.center : null});
+  }
+  return map;
+}
+
+/** 制作者の欄（「SKY-HI, SOTA, その他」）→ 名前の配列。「その他」と隠す名前は入れない */
+export function splitCredit(value) {
+  return String(value ?? '').split(/[,、]/).map((s) => s.trim()).filter((s) => s && s !== 'その他' && !isHiddenName(s));
+}
+
+/**
+ * parts.json：BE:FIRST の曲ごとの歌割り・制作。歌詞の本文は入れない。
+ * {members: [{id, name, color}], words: [...], songs: [{SongID, sing, center, lines, lyricists, composers, choreographers, phrases}]}
+ *   sing / center … {メンバーID: 秒}（無ければ null）
+ *   lines … 歌詞の行の順に、歌った人の ID の配列（'ALL' は全員。6人以外だけの行は []）
+ *   phrases … {言葉: {メンバーID か ALL: その言葉が入った行を歌った回数}}（1回以上のものだけ）
+ */
+export function buildParts(songsJson, memberValues, creditValues, lyricValues, performanceValues) {
+  const members = buildMemberList(memberValues);
+  const memberIds = new Set(members.map((m) => m.id));
+  const credits = new Map(rowsToObjects(creditValues).map((r) => [text(r.SongID), r]));
+  const performance = readPerformance(performanceValues, memberIds);
+  const lyricRows = new Map();
+  for (const r of rowsToObjects(lyricValues)) {
+    const id = text(r.SongID);
+    if (!id) continue;
+    if (!lyricRows.has(id)) lyricRows.set(id, []);
+    lyricRows.get(id).push({order: toNumber(r.PartOrder) ?? 0, singers: parseSingers(r.Singer, memberIds), text: String(r.Lyrics ?? '')});
+  }
+  const songs = songsJson.songs.map((song) => {
+    const id = String(song.SongID);
+    const c = credits.get(id) || {};
+    const p = performance.get(id) || {sing: null, center: null};
+    const lines = (lyricRows.get(id) || []).slice().sort((a, b) => a.order - b.order);
+    const phrases = {};
+    for (const word of PHRASE_WORDS) {
+      const w = word.toLowerCase();
+      for (const line of lines) {
+        if (!line.text.toLowerCase().includes(w)) continue;
+        for (const who of line.singers) {
+          phrases[word] = phrases[word] || {};
+          phrases[word][who] = (phrases[word][who] || 0) + 1;
+        }
+      }
+    }
+    return {SongID: id, sing: p.sing, center: p.center, lines: lines.map((l) => l.singers),
+      lyricists: splitCredit(c.Lyricists), composers: splitCredit(c.Composers), choreographers: splitCredit(c.Choreographers), phrases};
+  });
+  const rows = songs.filter((s) => s.sing || s.lines.length).length;
+  return {json: {members, words: PHRASE_WORDS, songs}, rows};
+}
+
 // ---- 全部 ----
 const jstIso = (date) => {
   const j = new Date(date.getTime() + 9 * 3600 * 1000);
   return `${j.toISOString().slice(0, 19)}+09:00`;
 };
 
-/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases, songs} それぞれ2次元配列 */
 /**
  * 記念日のもとになる日（Universe のホームの「今日は何の日」用）。今日に当たるかは画面で見る。
  * リリース（events の release）と、曲ごとの MV 公開（通常動画の MV・パフォーマンスの最初）・TV 初披露・ライブ初披露（集計対象の曲）。
@@ -274,6 +370,7 @@ export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eve
   return {json: {items}, rows: items.length};
 }
 
+/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
 export function buildAll(sheets, now = new Date()) {
   const releaseDates = readReleaseDates(sheets.liveReleases || []);
   const songs = buildSongs(sheets.songs);
@@ -283,8 +380,9 @@ export function buildAll(sheets, now = new Date()) {
   const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
   const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);
   const anniversaries = buildAnniversaries(songs.json, youtube.json, tv.json, live.json, events.json);
-  const files = {'metrics.json': metrics.json, 'youtube.json': youtube.json, 'tv.json': tv.json, 'live.json': live.json, 'songs.json': songs.json, 'events.json': events.json, 'anniversaries.json': anniversaries.json};
-  const rows = {'metrics.json': metrics.rows, 'youtube.json': youtube.rows, 'tv.json': tv.rows, 'live.json': live.rows, 'songs.json': songs.rows, 'events.json': events.rows, 'anniversaries.json': anniversaries.rows};
+  const parts = buildParts(songs.json, sheets.members || [], sheets.credits || [], sheets.lyrics || [], sheets.performance || []);
+  const files = {'metrics.json': metrics.json, 'youtube.json': youtube.json, 'tv.json': tv.json, 'live.json': live.json, 'songs.json': songs.json, 'events.json': events.json, 'anniversaries.json': anniversaries.json, 'parts.json': parts.json};
+  const rows = {'metrics.json': metrics.rows, 'youtube.json': youtube.rows, 'tv.json': tv.rows, 'live.json': live.rows, 'songs.json': songs.rows, 'events.json': events.rows, 'anniversaries.json': anniversaries.rows, 'parts.json': parts.rows};
   const manifest = {
     version: jstIso(now), generatedAt: jstIso(now), dataEnd: metrics.dataEnd,
     files: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, {rows: v}])),
@@ -293,6 +391,7 @@ export function buildAll(sheets, now = new Date()) {
   if (metrics.unknownMetrics.length) warnings.push(`指標 ${metrics.unknownMetrics.join(', ')} は使わない（7つの外）`);
   if (youtube.skippedUnclassified) warnings.push(`YouTube の分類が空欄の ${youtube.skippedUnclassified} 行は入れていない`);
   warnings.push(...events.warnings);
+  if (!parts.rows) warnings.push('歌割り（parts.json）が0曲です（07_SongCredits・08_LyricsParts・10_PerformanceMetrics を確認してください）');
   if (live.songsWithoutTitle.length) warnings.push(`曲名が見つからない SongID（ライブ）: ${live.songsWithoutTitle.join(', ')}`);
   return {files, manifest, warnings};
 }
@@ -301,8 +400,8 @@ export function buildAll(sheets, now = new Date()) {
 export function checkBuild({files, manifest}) {
   const problems = [];
   if (!manifest.dataEnd) problems.push('dataEnd が決まらない（指標_日次が空？）');
-  // 記念日は 0 件でも配信を止めない（ほかのデータから作るおまけなので）
-  for (const [name, info] of Object.entries(manifest.files)) if (!info.rows && name !== 'anniversaries.json') problems.push(`${name} の件数が0`);
+  // 記念日・歌割りは 0 件でも配信を止めない（ほかの画面は動くので。歌割りは注意を出す）
+  for (const [name, info] of Object.entries(manifest.files)) if (!info.rows && name !== 'anniversaries.json' && name !== 'parts.json') problems.push(`${name} の件数が0`);
   if (files['metrics.json'].daily.length < 30) problems.push('指標の日数が少なすぎる');
   return problems;
 }

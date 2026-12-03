@@ -5,17 +5,22 @@ export const SOURCES = {
   youtube: {id: '1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU', label: 'BE:FIRST｜YouTube', sheets: ['動画', 'short']},
   tv: {id: '1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY', label: 'BE:FIRST｜TV番組', sheets: ['出演明細', '披露曲明細', '番組マスター', 'マトリクス']},
   live: {id: '1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM', label: 'BE:FIRST｜ライブ', sheets: ['ツアー一覧', '公演一覧', '公演別セトリ', 'リリース一覧']},
-  songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）', sheets: ['06_Songs', '02_Members']},
+  songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）', sheets: ['06_Songs', '02_Members', '07_SongCredits', '08_LyricsParts', '10_PerformanceMetrics']},
 };
 
 export const BUCKET = 'bmsg-bestats-json';
 export const PUBLIC_URL = 'https://pub-8a6efe7a6b2148ea98d189fb30dce283.r2.dev';
-export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json'];
+export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json', 'parts.json'];
 export const BEFIRST_ARTIST_ID = 'G1';
 // 画面にも集計にも出さない名前（どんな場合も、メンバー一覧から外す）
 export const HIDDEN_MEMBER_NAMES = ['RYOKI'];
 // 題名にこれが入っている動画は、データから丸ごと外す（表記ゆれも）
 export const HIDDEN_TITLE_WORDS = ['RYOKI', 'リョウキ', 'りょうき', 'ﾘｮｳｷ'];
+
+// 歌割り（parts.json）で、歌った行の回数を数える言葉。歌詞の本文は配信しない（数だけ）
+export const PHRASE_WORDS = ['夢', '愛', '涙', '君', '僕', '未来', '世界', '時代', '頂点', '光', '明日', 'Amazing', 'Crazy'];
+// 歌詞の Singer 欄で「全員」を表す ID
+export const ALL_SINGER_ID = '99';
 
 // 指標（この7つだけ使う。ほかが出てきたら無視して、ログに出す）
 export const METRICS = [

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BE:STATS のデータ配信：正本のスプレッドシートを読み、6つの JSON と manifest.json を作って R2 に置く。
+ * BE:STATS のデータ配信：正本のスプレッドシートを読み、JSON と manifest.json を作って R2 に置く。
  *
  *   node scripts/bestats/build.mjs --dry-run      … 作るだけ（bestats-out/ に書く。何も送らない）
  *   node scripts/bestats/build.mjs --upload       … 作って R2 に置く（GitHub Actions はこれ）
@@ -34,6 +34,7 @@ async function readAll(token) {
     metrics: metrics['指標_日次'], youtubeNormal: youtube['動画'], youtubeShorts: youtube['short'],
     tvAppearances: tv['出演明細'], tvSongs: tv['披露曲明細'], tvPrograms: tv['番組マスター'], tvMatrix: tv['マトリクス'],
     liveTours: live['ツアー一覧'], liveShows: live['公演一覧'], liveSetlist: live['公演別セトリ'], liveReleases: live['リリース一覧'], songs: songs['06_Songs'], members: songs['02_Members'],
+    credits: songs['07_SongCredits'], lyrics: songs['08_LyricsParts'], performance: songs['10_PerformanceMetrics'],
   };
 }
 

@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsEvenness', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -412,4 +412,65 @@ test('曲別：全曲まとめのランキング（複数の曲ID・MVより前�
   assert.deepEqual(r.after30.rows.map((x) => [x.song.Title, x.value]), [['A', 4], ['C', 2], ['B', 2]]);
   assert.deepEqual(Array.from(api.bsVideoSongIds({songId: 7})), ['7']);
   assert.deepEqual(Array.from(api.bsVideoSongIds({songId: null})), []);
+});
+
+// ---- 歌割り ----
+const plain = (x) => JSON.parse(JSON.stringify(x));
+const M = ['M101', 'M102', 'M103'];
+
+test('均等度：全員同じ 100、1人だけ 0、型の境目は 80・60', () => {
+  assert.equal(api.bsEvenness([10, 10, 10, 10, 10, 10]), 100);
+  assert.equal(api.bsEvenness([60, 0, 0, 0, 0, 0]), 0);
+  assert.equal(api.bsEvenness([0, 0, 0]), null);
+  assert.equal(api.bsEvenness([]), null);
+  const mid = api.bsEvenness([30, 20, 10, 10, 5, 5]);
+  assert.ok(mid > 0 && mid < 100);
+  assert.deepEqual([80, 79, 60, 59, null].map(api.bsEvenType), ['バランス型', '特化型', '特化型', '超特化型', '']);
+});
+
+test('1曲の歌割り：割合・いちばん多い人・最初と最後（6人以外だけの行は飛ばす）', () => {
+  const r = plain(api.bsSongParts({sing: {M101: 10, M102: 30}, center: null, lines: [[], ['M102'], ['ALL'], ['M101', 'M103'], []]}, M));
+  assert.deepEqual(r.sing.members.map((m) => m.share), [25, 75, 0]);
+  assert.equal(r.sing.top, 'M102');
+  assert.equal(r.sing.total, 40);
+  assert.equal(r.center, null);
+  assert.deepEqual(r.first, ['M102']);
+  assert.deepEqual(r.last, ['M101', 'M103']);
+  assert.deepEqual(plain(api.bsSongParts(null, M)), {sing: null, center: null, first: [], last: []});
+});
+
+test('受け渡し：パスと掛け合い（A→B→A は続いても1回）、全員は数えない', () => {
+  const r = plain(api.bsPartPairs([{lines: [['M101'], ['M102'], ['M101'], ['M102'], ['ALL'], ['M103'], ['M103', 'M101']]}], M));
+  const get = (a, b) => r.find((p) => p.a === a && p.b === b);
+  assert.equal(r.length, 3);
+  assert.deepEqual([get('M101', 'M102').pass, get('M101', 'M102').trade], [3, 1]);
+  assert.deepEqual([get('M101', 'M103').pass, get('M101', 'M103').trade], [1, 0]);
+  assert.deepEqual([get('M102', 'M103').pass, get('M102', 'M103').trade], [0, 0]);
+  assert.equal(r[0].a + r[0].b, 'M101M102');
+});
+
+test('リリース期：先行は区切りにしない・同じ日はまとめる・最後は dataEnd まで', () => {
+  const r = plain(api.bsReleasePeriods([
+    {date: '2024-01-10', kind: 'release', name: 'CD1（シングル）'}, {date: '2024-03-01', kind: 'release', name: '曲A（先行）', pre: true},
+    {date: '2024-04-01', kind: 'release', name: 'CD2'}, {date: '2024-04-01', kind: 'release', name: '曲B'}, {date: '2024-05-01', kind: 'tv', name: 'TV'},
+    {date: '2027-01-01', kind: 'release', name: '未来'},
+  ], '2024-12-31'));
+  assert.deepEqual(r, [{name: 'CD1（シングル）', from: '2024-01-10', to: '2024-03-31'}, {name: 'CD2・曲B', from: '2024-04-01', to: '2024-12-31'}]);
+});
+
+test('制作者：役割ごとの曲と、関わった曲での歌割りの平均と全曲平均との差', () => {
+  const songs = [
+    {SongID: '1', sing: {M101: 60, M102: 20, M103: 20}, lyricists: ['A'], composers: ['A', 'B'], choreographers: ['M']},
+    {SongID: '2', sing: {M101: 20, M102: 40, M103: 40}, lyricists: ['B'], composers: [], choreographers: ['M']},
+    {SongID: '3', sing: null, lyricists: ['A'], composers: [], choreographers: []},
+  ];
+  const c = plain(api.bsCreators(songs));
+  assert.deepEqual(c.map((x) => [x.name, x.songIds.length]), [['A', 2], ['B', 2], ['M', 2]]);
+  assert.deepEqual(c[0].composers, ['1']);
+  assert.deepEqual(c[0].lyricists, ['1', '3']);
+  const g = plain(api.bsShareGap(songs, ['1', '3'], M, 'sing'));
+  assert.equal(g.songs, 1);
+  assert.deepEqual(g.members.map((m) => [m.avg, m.overall, m.diff]), [[60, 40, 20], [20, 30, -10], [20, 30, -10]]);
+  const none = plain(api.bsShareGap(songs, [], M, 'center'));
+  assert.deepEqual([none.songs, none.members[0].avg, none.members[0].diff], [0, null, null]);
 });
