@@ -219,6 +219,8 @@
   .ui-btn.is-wrong { border-color: var(--ui-danger); color: var(--ui-danger); }
   :is(.ui-panel, .ui-card, .ui-frame):is(.is-wrong, .is-timeout) { border-color: var(--ui-danger); }
   .ui-progress-fill.is-danger, .is-danger .ui-progress-fill { background: var(--ui-danger); }
+  /* メンバーの色の文字（色は style="--member-color:…" で渡す。無ければ控えめの色） */
+  .ui-member-text { color: var(--member-color, var(--ui-text-sub)); }
   .ui-text-danger { color: var(--ui-danger); }
   /* 文の中の強調（歌詞の一部など） */
   .ui-mark { background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }

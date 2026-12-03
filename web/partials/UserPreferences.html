@@ -109,7 +109,7 @@
     const currentId = String((universePreferencesClient.preferences || {}).favoriteMemberId || '');
     host.innerHTML = universePreferencesClient.members.map(function(member) {
       const selected = member.memberId === currentId;
-      const dotStyle = member.colorHex ? ' style="--favorite-member-color:'+escapeHtml(member.colorHex)+'"' : '';
+      const dotStyle = member.colorHex ? ' style="--member-color:'+escapeHtml(member.colorHex)+'"' : '';
       return '<button type="button" class="favorite-member-choice'+(selected?' is-current':'')+'" data-member-id="'+escapeHtml(member.memberId)+'" onclick="selectUniverseFavoriteMember(\''+escapeHtml(member.memberId).replaceAll("'","\\'")+'\')"'+dotStyle+'><i></i><span><strong>'+escapeHtml(member.displayName)+'</strong><small>'+escapeHtml(member.groupName || 'SOLO')+'</small></span><b>›</b></button>';
     }).join('');
   }

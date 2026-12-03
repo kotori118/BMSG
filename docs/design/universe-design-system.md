@@ -14,9 +14,9 @@
 | 画面ごとのファイル（`KaraokeStyles.html` など） | 並べ方：display・grid・flex・gap・幅・高さ・余白・位置・重なり・動き | 色・背景・枠線・角丸・文字（書体・大きさ・太さ・字間）・影 |
 | `<style data-content>` | 中身の見た目（トレカ・ポーカーのカードの絵柄、レア度の色、メンバーカラーの帯、ソングガチャの演出）。`CardStyles` `PokerStyles` `CoverStyles` `SongGacha` だけ | ボタン・入力欄・戻る |
 
-- 画面のHTMLには部品の名前をつける：`class="ui-btn ui-btn-solid karaoke-start"`。`karaoke-start` は並べ方（位置・幅）だけに使う。
+- 画面のHTMLには部品の名前をつける：`class="ui-btn ui-btn-solid karaoke-start"`。`karaoke-start` は並べ方（位置・幅）だけに使う。名前のないボタン・入力欄に見た目をつける受け皿は無い（テスト「画面のボタン・入力欄は部品の名前つき」で止まる）。例外は枠（閉じる・設定の行・ユーザー選択・検索結果）とポーカーの札だけ。
 - 見た目が足りないときは、画面のCSSではなく `UniverseTheme.html` に部品として足し、16章に書く。
-- 色は直接書かない（`#fff` や `rgba()` は不可）。メンバーカラーのように色を渡すときは `--accent` に入れて、部品（`ui-accent-left` など）に使わせる。
+- 色は直接書かない（`#fff` や `rgba()` は不可）。メンバーカラーのように色を渡すときは、部品（`ui-accent-left` `ui-dot` `ui-progress-fill` など）に使わせるなら `--accent`、文字の色なら `ui-member-text` と `--member-color`、カードの中身などそれ以外は `--member-color` に入れる。名前はこの3つだけ。色が無いときの代わりはトークン（`#…` は書かない）。
 - 色の種類は2つだけ：黒基調（`v2`）と白基調（`v2-light`：歌詞・カラオケ）。部品は同じで、トークンの値だけが変わる。
 - 検査を手元で見る：`node scripts/css-rules.mjs`（ファイルごとの件数）／`node scripts/css-rules.mjs KaraokeStyles.html`（中身）。
 - 上書きしない：同じファイルで同じセレクタの同じ性質を二度書かない（直すときは元の行を直す）。画面幅などの `@media` の中だけは例外。
@@ -36,7 +36,7 @@
 | 文字（補足） | `rgba(255,255,255,.56)` | 説明・日付・ラベル |
 | 選択中（白い塗り） | 背景 `#f2f2f2` / 文字 `#111` | 下のメニュー・メニューの選択中 |
 | 危険（削除・不正解） | `#e5484d` | 削除ボタン・不正解・残りわずか |
-| メンバーカラー | メンバーごとの色 | `--accent` で渡し、線・点・帯だけに使う |
+| メンバーカラー | メンバーごとの色 | 部品へは `--accent`、文字は `ui-member-text`＋`--member-color`。線・点・帯・名前の文字だけに使う |
 
 色はこの表以外使わない。白・灰・黒だけ。白い画面（歌詞・カラオケ）は同じ名前のトークンが白基調の値に変わる。
 
@@ -173,6 +173,7 @@
 | | `ui-group-tiles` + `ui-group-tile` | グループのタイル（歌詞・カバー・トレカ）。並べるのは G のグループと BMSG ALLSTARS（ユニットは ALLSTARS の中にまとめる）。描画は `renderUniverseGroupTile()`、写真は `universeGroupPhotoUrl()`（AppHelpers。DB の 09_Images から `getGroupPhotos` で読む。ユニットに写真がなければ ALLSTARS の写真） |
 | | `ui-photo-tile` + `ui-photo-toggle` | 写真で選ぶタイル（カバーメーカーの参加メンバー）。選んでいないものは白黒で薄く（`aria-pressed`） |
 | 色の受け渡し | `ui-accent-left` / `ui-accent-bottom` / `ui-dot` | `--accent` の色で線・点 |
+| | `ui-member-text` | `--member-color` の色の文字（歌い手・担当の名前。色が無ければ控えめの色） |
 | | `ui-spark` | 小さな推移線（svg の polyline。色は `--accent`。BE:STATS の数字の図鑑） |
 | | `--ui-metric-*` | 指標の色（BE:STATS の 7 つの指標に 1 色ずつ）。グラフの線と小さな点だけに使う。値は UniverseTokens |
 | 文字 | `ui-num-unit` | 数字の右の単位（人・回）。`ui-num` の中に置く |
@@ -186,7 +187,7 @@
 | | `is-wrong` | 不正解（赤） |
 | | `ui-back` | 戻る（矢印と BACK。全画面この1種類） |
 | | `ui-plain` | 見た目のないボタン（中身だけ押せる） |
-| 入力 | `ui-input` | 入力欄・選択欄・複数行。画面の中の素の input / select / textarea も同じ見た目 |
+| 入力 | `ui-input` | 入力欄・選択欄・複数行。検索の枠 `ui-search` の中の入力欄だけは名前なしでよい |
 | | `ui-search` | 虫めがねつきの入力欄 |
 | | `ui-field` | ラベル（最初の span）と入力欄の組 |
 | | `ui-code` | 等幅の記録 |
@@ -200,9 +201,7 @@
 | 窓 | `ui-modal` + `ui-modal-card`（`-head` `-body`） | 画面の中から開く窓 |
 | 状態 | `ui-skeleton`（`ui-skeleton-card`）、番号つきの行は `renderUniverseIndexSkeleton()` | 読み込み中の帯 |
 | | `ui-loading` / `universe-loading` | くるくる（本当に待つときだけ） |
-| | `universe-toast` / `universe-recovery-state` | 通知／読み込みに失敗したとき |
-
-素のボタン（部品の名前がない `button`）も、画面の中では枠線のボタンになる。押した状態（`is-active` など）は塗り。
+| | `universe-toast` / `universe-recovery-state` | 通知／読み込みに失敗したとき（`renderUniverseRecoveryState(文, 再試行の処理)` で出す。画面ごとに作らない） |
 
 ## 17. 読み込み中（2種類だけ）
 | 場面 | 使うもの | 見た目 |

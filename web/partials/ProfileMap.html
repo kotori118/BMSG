@@ -82,8 +82,8 @@
   function renderProfileMapLoading() {
     const panel = document.getElementById('profilePanel');
     if (!panel || profileCurrentView !== 'map') return;
-    const memberChip = () => `<button class="ui-chip profile-map-member" type="button" disabled aria-hidden="true"><span class="ui-avatar profile-map-avatar ui-skeleton"></span><span class="profile-map-member-name ui-skeleton" style="display:block;width:72px;height:12px"></span></button>`;
-    const group = () => `<section class="ui-panel profile-map-group" aria-hidden="true"><h3 class="ui-heading ui-divider"><span class="ui-skeleton" style="display:block;width:90px;height:16px"></span><b class="ui-skeleton" style="display:block;width:22px;height:10px"></b></h3><div class="profile-map-member-list">${memberChip()}${memberChip()}${memberChip()}</div></section>`;
+    const memberChip = () => `<button class="ui-chip profile-map-member" type="button" disabled aria-hidden="true"><span class="ui-avatar profile-map-avatar ui-skeleton"></span><span class="profile-map-member-name ui-skeleton" style="width:72px;height:12px"></span></button>`;
+    const group = () => `<section class="ui-panel profile-map-group" aria-hidden="true"><h3 class="ui-heading ui-divider"><span class="ui-skeleton" style="width:90px;height:16px"></span><b class="ui-skeleton" style="width:22px;height:10px"></b></h3><div class="profile-map-member-list">${memberChip()}${memberChip()}${memberChip()}</div></section>`;
     panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
   }
 
@@ -116,10 +116,9 @@
   }
 
   function renderProfileMapMember(member) {
-    const accent = /^#[0-9a-f]{6}$/i.test(member.colorHex || '') ? member.colorHex : '#9cecff';
     const initial = String(member.displayName || '?').slice(0, 1).toUpperCase();
     const image = member.imageUrl ? `<img src="${escapeHtml(member.imageUrl)}" data-fallback-src="${escapeHtml(member.imageFallbackUrl || '')}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="handleProfileImageError(this)">` : `<span>${escapeHtml(initial)}</span>`;
-    return `<button class="ui-chip profile-map-member" style="--member-accent:${escapeHtml(accent)}" type="button" onclick="openProfileMemberDetail('${escapeHtml(member.memberId)}')"><span class="ui-avatar profile-map-avatar">${image}</span><span class="profile-map-member-name">${escapeHtml(member.displayName)}</span></button>`;
+    return `<button class="ui-chip profile-map-member" type="button" onclick="openProfileMemberDetail('${escapeHtml(member.memberId)}')"><span class="ui-avatar profile-map-avatar">${image}</span><span class="profile-map-member-name">${escapeHtml(member.displayName)}</span></button>`;
   }
 </script>
 

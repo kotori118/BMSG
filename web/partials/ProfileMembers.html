@@ -60,9 +60,8 @@
 
   function renderProfileMemberCard(member) {
     const initial = String(member.displayName || '?').slice(0, 1).toUpperCase();
-    const accent = /^#[0-9a-f]{6}$/i.test(member.colorHex || '') ? member.colorHex : '#9cecff';
     const image = member.imageUrl ? `<img src="${escapeHtml(member.imageUrl)}" data-fallback-src="${escapeHtml(member.imageFallbackUrl || '')}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="handleProfileImageError(this)">` : '';
-    return `<article class="ui-card profile-member-card" style="--member-accent:${escapeHtml(accent)}" role="button" tabindex="0" data-member-id="${escapeHtml(member.memberId)}" aria-label="${escapeHtml(member.displayName)}のプロフィールを開く" onclick="openProfileMemberDetail(this.dataset.memberId)" onkeydown="handleProfileMemberCardKey(event, this.dataset.memberId)"><div class="ui-media profile-member-visual">${image}<span class="profile-member-accent" aria-hidden="true"></span></div><div class="profile-member-body"><p class="ui-label profile-member-group">${escapeHtml(member.primaryGroupName || 'SOLO')}</p><h3 class="ui-name profile-member-name">${escapeHtml(member.displayName)}</h3></div></article>`;
+    return `<article class="ui-card profile-member-card" role="button" tabindex="0" data-member-id="${escapeHtml(member.memberId)}" aria-label="${escapeHtml(member.displayName)}のプロフィールを開く" onclick="openProfileMemberDetail(this.dataset.memberId)" onkeydown="handleProfileMemberCardKey(event, this.dataset.memberId)"><div class="ui-media profile-member-visual">${image}</div><div class="profile-member-body"><p class="ui-label profile-member-group">${escapeHtml(member.primaryGroupName || 'SOLO')}</p><h3 class="ui-name profile-member-name">${escapeHtml(member.displayName)}</h3></div></article>`;
   }
 
   function handleProfileMemberCardKey(event, memberId) {
@@ -124,16 +123,15 @@
     const member = profileMembersState.members.find(item => item.memberId === profileSelectedMemberId);
     if (!member) { closeProfileMemberDetail(); return; }
     const initial = String(member.displayName || '?').slice(0, 1).toUpperCase();
-    const accent = /^#[0-9a-f]{6}$/i.test(member.colorHex || '') ? member.colorHex : '#9cecff';
     const image = member.imageUrl ? `<img src="${escapeHtml(member.imageUrl)}" data-fallback-src="${escapeHtml(member.imageFallbackUrl || '')}" alt="${escapeHtml(member.displayName)}" decoding="async" referrerpolicy="no-referrer" onerror="handleProfileImageError(this)">` : '';
-    panel.innerHTML = `<article class="profile-member-detail" style="--member-accent:${escapeHtml(accent)}"><button class="ui-back" type="button" aria-label="メンバー一覧へ戻る" onclick="closeProfileMemberDetail()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button><div class="ui-panel profile-detail-hero"><div class="ui-media profile-detail-visual">${image}<span class="profile-detail-line" aria-hidden="true"></span></div><div class="profile-detail-identity"><p class="ui-label profile-detail-group">${escapeHtml(member.primaryGroupName || 'SOLO')}</p><h2 class="ui-name ui-name-lg profile-detail-name">${escapeHtml(member.displayName)}</h2></div></div>${renderProfileDetailContent()}</article>`;
+    panel.innerHTML = `<article class="profile-member-detail"><button class="ui-back" type="button" aria-label="メンバー一覧へ戻る" onclick="closeProfileMemberDetail()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button><div class="ui-panel profile-detail-hero"><div class="ui-media profile-detail-visual">${image}<span class="profile-detail-line" aria-hidden="true"></span></div><div class="profile-detail-identity"><p class="ui-label profile-detail-group">${escapeHtml(member.primaryGroupName || 'SOLO')}</p><h2 class="ui-name ui-name-lg profile-detail-name">${escapeHtml(member.displayName)}</h2></div></div>${renderProfileDetailContent()}</article>`;
     if (typeof syncUniverseCrossLinks === 'function') syncUniverseCrossLinks();
   }
 
   function renderProfileDetailContent() {
     if (profileMembersState.detailStatus === 'loading') {
-      const row = () => `<div class="profile-detail-row" aria-hidden="true"><dt><span class="ui-skeleton" style="display:block;width:72%;height:11px"></span></dt><dd><span class="ui-skeleton" style="display:block;width:86%;height:13px"></span></dd></div>`;
-      const section = (rows) => `<section class="ui-panel profile-detail-section" aria-hidden="true"><h3 class="ui-heading profile-detail-section-title"><span class="ui-skeleton" style="display:block;width:74px;height:10px"></span></h3><dl class="ui-dl profile-detail-list">${Array.from({length:rows},row).join('')}</dl></section>`;
+      const row = () => `<div class="profile-detail-row" aria-hidden="true"><dt><span class="ui-skeleton" style="width:72%;height:11px"></span></dt><dd><span class="ui-skeleton" style="width:86%;height:13px"></span></dd></div>`;
+      const section = (rows) => `<section class="ui-panel profile-detail-section" aria-hidden="true"><h3 class="ui-heading profile-detail-section-title"><span class="ui-skeleton" style="width:74px;height:10px"></span></h3><dl class="ui-dl profile-detail-list">${Array.from({length:rows},row).join('')}</dl></section>`;
       return `<div class="profile-detail-sections">${section(3)}${section(2)}</div>`;
     }
     if (profileMembersState.detailStatus === 'error') return renderUniverseRecoveryState(profileMembersState.detailError, 'openProfileMemberDetail(profileSelectedMemberId)');
