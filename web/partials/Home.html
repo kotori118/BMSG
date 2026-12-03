@@ -23,7 +23,7 @@
   function renderHomeDynamic_(){
     const host=document.getElementById('homeDynamic');if(!host)return;
     if(homeState.status==='loading'||homeState.status==='idle'){host.innerHTML=renderHomeSkeleton_();return;}
-    if(homeState.status==='error'){host.innerHTML='<div class="ui-empty home-state"><strong class="ui-heading">エラー</strong><p class="ui-muted">'+escapeHtml(homeState.error)+'</p><button type="button" onclick="initHomePage()">もう一度読み込む</button></div>';return;}
+    if(homeState.status==='error'){host.innerHTML=renderUniverseRecoveryState(homeState.error,'initHomePage()');return;}
     const data=homeState.data||{};
     host.innerHTML=renderHomeToday_(data.todaySong,data.luckyMember,data.birthdayMembers||[]);
   }

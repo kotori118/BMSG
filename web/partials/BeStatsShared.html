@@ -1,5 +1,5 @@
 <script>
-  // BE:STATS の画面どうしで共通の部品（グラフ・出来事・開閉する行・動画の一覧・曲の動画の動き）
+  // BE:STATS の画面どうしで共通の部品（グラフ・出来事・開閉する行・動画の一覧・1曲のページ）
   const BS_PERIODS = [['7', '7日'], ['30', '30日'], ['90', '90日'], ['365', '直近1年'], ['all', '全期間']];
   const BS_EVENT_KINDS = ['release', 'tv', 'year_end', 'summer'];
   // 指標ごとの線の色（値は UniverseTokens の --ui-metric-*）
@@ -200,8 +200,7 @@
     });
   }
 
-  // ---- YouTube の動画（コンテンツと楽曲で共通） ----
-  // ---- YouTube（Shorts を含める） ----
+  // ---- YouTube の動画（Shorts を含める。コンテンツと楽曲で共通） ----
   const BS_SERIES_VARS = ['--ui-series-1', '--ui-series-2', '--ui-series-3', '--ui-series-4'];
   // 選んで比べるグラフの色（白・赤・グレーの順。見分けやすいように）
   const BS_PICK_COLORS = ['--ui-series-1', '--ui-series-3', '--ui-series-2'];
@@ -278,24 +277,23 @@
   function bsSongRecordsHtml_(id, records, dataEnd) {
     if (!bsContentState_().open['story-all-' + id]) return '<section class="bestats-section"><div class="ui-list">' + bsAccordion_('story-all-' + id, '<span class="bestats-row-main"><strong class="ui-strong">記録をすべて見る</strong></span>', '') + '</div></section>';
     const videos = beStatsState.data.youtube.videos.filter(function (v) { return bsVideoSongIds(v).indexOf(id) >= 0 && v.date <= dataEnd; });
-    const m = bsSongMotion(videos, 30);
+    const order = bsGenreOrder(videos);
     let genre = '';
-    if (m) {
+    if (order.length) {
       const color = function (i) { return 'var(' + BS_SERIES_VARS[i % BS_SERIES_VARS.length] + ')'; };
-      const count = function (g) { return videos.filter(function (v) { return v.genre === g; }).length; };
-      const bar = '<span class="ui-progress bestats-stack">' + m.order.map(function (g, i) { return '<span class="ui-progress-fill" style="width:' + (count(g) / videos.length * 100).toFixed(2) + '%;--accent:' + color(i) + '"></span>'; }).join('') + '</span>';
+      const byGenre = function (g) { return videos.filter(function (v) { return v.genre === g; }); };
+      const bar = '<span class="ui-progress bestats-stack">' + order.map(function (o, i) { return '<span class="ui-progress-fill" style="width:' + (o.count / videos.length * 100).toFixed(2) + '%;--accent:' + color(i) + '"></span>'; }).join('') + '</span>';
       const start = videos.reduce(function (a, v) { return v.date < a ? v.date : a; }, '9999');
       const end = videos.reduce(function (a, v) { return v.date > a ? v.date : a; }, '0000');
       const span = Math.max(1, bsDaysBetween(start, end));
-      const rows = m.order.map(function (g, i) {
-        const dots = videos.filter(function (v) { return v.genre === g; }).map(function (v) {
+      const rows = order.map(function (o, i) {
+        const dots = byGenre(o.genre).map(function (v) {
           return '<span class="ui-dot bestats-dot" style="left:' + (2 + bsDaysBetween(start, v.date) / span * 96).toFixed(2) + '%;--accent:' + color(i) + '" title="' + bsSlashDate(v.date) + '"></span>';
         }).join('');
-        return '<div class="bestats-track-row"><span class="bestats-track-label"><span class="ui-dot" style="--accent:' + color(i) + '"></span> ' + escapeHtml(g) + ' <span class="ui-muted">' + count(g) + '</span></span><span class="ui-progress bestats-track">' + dots + '</span></div>';
+        return '<div class="bestats-track-row"><span class="bestats-track-label"><span class="ui-dot" style="--accent:' + color(i) + '"></span> ' + escapeHtml(o.genre) + ' <span class="ui-muted">' + o.count + '</span></span><span class="ui-progress bestats-track">' + dots + '</span></div>';
       }).join('');
-      const lists = m.order.map(function (g) {
-        const list = videos.filter(function (v) { return v.genre === g; });
-        return bsAccordion_('sm-' + id + '-' + g, '<span class="bestats-row-main"><span class="bestats-rank-label">動画：' + escapeHtml(g) + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', bsVideoLinks_(list, 30));
+      const lists = order.map(function (o) {
+        return bsAccordion_('sm-' + id + '-' + o.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">動画：' + escapeHtml(o.genre) + '</span></span><span class="ui-strong bestats-rank-count">' + o.count + '</span>', bsVideoLinks_(byGenre(o.genre), 30));
       }).join('');
       genre = '<h3 class="ui-label bestats-section-title">動画のジャンル</h3>' + bar
         + '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>'

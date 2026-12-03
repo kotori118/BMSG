@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -326,20 +326,11 @@ test('ハッシュタグ：ショートだけ数える。メンバー別は渡�
   assert.equal(JSON.stringify(r).toUpperCase().includes('RYOKI'), false);
 });
 
-test('曲ごとの動画の動き：MV からの日数・Short の続いた期間・最多ジャンル・出た順・空白', () => {
+test('曲のジャンルを出た順に・日数と期間の言い方', () => {
   const v = (date, genre, type = 'normal') => ({date, genre, type, title: genre});
-  const videos = [v('2025-01-10', 'MV・パフォーマンス'), v('2025-01-13', 'ダンス'), v('2025-01-16', 'Behind'), v('2025-03-20', 'Behind'),
-    v('2025-01-11', '楽曲関連Short', 'shorts'), v('2026-04-12', '楽曲関連Short', 'shorts')];
-  const m = api.bsSongMotion(videos, 30);
-  assert.equal(m.baseDate, '2025-01-10'); assert.equal(m.hasMv, true);
-  assert.deepEqual(Array.from(m.firsts, (f) => [f.genre, f.days]), [['MV・パフォーマンス', 0], ['楽曲関連Short', 1], ['ダンス', 3], ['Behind', 6]]);
-  assert.deepEqual(Array.from(m.order), ['MV・パフォーマンス', '楽曲関連Short', 'ダンス', 'Behind']);
-  assert.deepEqual({...m.shorts}, {count: 2, from: '2025-01-11', to: '2026-04-12', days: 456});
-  assert.equal(m.topGenre.genre, 'Behind'); assert.equal(m.topGenre.count, 2);
-  assert.deepEqual({...m.gap}, {from: '2025-03-20', to: '2026-04-12', days: 388});
-  const noMv = api.bsSongMotion([v('2025-05-01', 'Vlog')], 30);
-  assert.equal(noMv.hasMv, false); assert.equal(noMv.baseDate, '2025-05-01'); assert.equal(noMv.gap, null);
-  assert.equal(api.bsSongMotion([], 30), null);
+  const videos = [v('2025-01-16', 'Behind'), v('2025-01-10', 'MV・パフォーマンス'), v('2025-01-13', 'ダンス'), v('2025-03-20', 'Behind'), v('2025-01-11', '楽曲関連Short', 'shorts')];
+  assert.deepEqual(JSON.parse(JSON.stringify(api.bsGenreOrder(videos))), [{genre: 'MV・パフォーマンス', count: 1}, {genre: '楽曲関連Short', count: 1}, {genre: 'ダンス', count: 1}, {genre: 'Behind', count: 2}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.bsGenreOrder([]))), []);
   assert.deepEqual([0, 3, -2].map(api.bsDaysText), ['同日', '3日後', '2日前']);
   assert.deepEqual([12, 456, 400, 60].map(api.bsSpanText), ['12日', '1年3か月', '1年1か月', '2か月']);
 });

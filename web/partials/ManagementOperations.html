@@ -25,7 +25,7 @@
       if(done){done(result);return;}managementState.dirty=false;managementMutationDone_();showToast('保存しました。');moInit_();
     }).withFailureHandler(function(e){moSetBusy_(false);moError_(e.message||e);}).runManagementOperation(Object.assign({userId:getUniverseUserId()},payload));
   }
-  function moSelectHtml_(rows,key,label){return cmField_('moTarget','対象を選択','<select id="moTarget" onchange="moSelect_()">'+cmOptions_(rows,key,label,moState.selected)+'</select>');}
+  function moSelectHtml_(rows,key,label){return cmField_('moTarget','対象を選択','<select class="ui-input" id="moTarget" onchange="moSelect_()">'+cmOptions_(rows,key,label,moState.selected)+'</select>');}
   function moRender_(){
     const p=managementState.params,d=moState.data,host=moHost_();if(!host||!d)return;
     let html='';

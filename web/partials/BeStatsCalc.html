@@ -521,7 +521,7 @@
     }).sort(function (a, b) { return b.sum - a.sum || (a.song.Title < b.song.Title ? -1 : 1); });
   }
 
-  // ---- YouTube：ハッシュタグ・ジャンル・曲ごとの動画の動き ----
+  // ---- YouTube：ハッシュタグ・ジャンル・曲ごとのジャンル ----
 
   // 画面にも集計にも出さないタグ（大文字小文字は区別しない）。どんな場合も外す
   const BS_HIDDEN_TAGS = ['RYOKI'];
@@ -570,31 +570,15 @@
     return {tags: all, memberTags: memberTags, memberKeys: memberKeys};
   }
 
-  // ひとつの曲の動画の動き。videos＝その曲の動画（通常動画＋Shorts）。
-  //  baseDate＝日数の基準（MV 公開日。MV が無ければ最初の動画の日）。
-  //  firsts＝ジャンルごとの最初の投稿（基準からの日数つき）、shorts＝Short の続いた期間と本数、topGenre＝一番多いジャンル、
-  //  order＝動画が出た順（ジャンルの初出順）、gap＝一番長い空白（gapDays 日以上のとき）
-  function bsSongMotion(videos, gapDays) {
-    const list = videos.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    if (!list.length) return null;
-    const mv = list.find(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス'; });
-    const baseDate = mv ? mv.date : list[0].date;
-    const firstByGenre = {}, countByGenre = {};
-    list.forEach(function (v) {
-      if (!firstByGenre[v.genre]) firstByGenre[v.genre] = v.date;
-      countByGenre[v.genre] = (countByGenre[v.genre] || 0) + 1;
+  // 動画のジャンルを、最初に出た順に。[{genre, count}]（同じ日はジャンル名の順）
+  function bsGenreOrder(videos) {
+    const first = {}, count = {};
+    videos.forEach(function (v) {
+      if (!first[v.genre] || v.date < first[v.genre]) first[v.genre] = v.date;
+      count[v.genre] = (count[v.genre] || 0) + 1;
     });
-    const order = Object.keys(firstByGenre).sort(function (a, b) { return firstByGenre[a] < firstByGenre[b] ? -1 : firstByGenre[a] > firstByGenre[b] ? 1 : 0; });
-    const firsts = order.map(function (g) { return {genre: g, date: firstByGenre[g], days: bsDaysBetween(baseDate, firstByGenre[g]), count: countByGenre[g]}; });
-    const shorts = list.filter(function (v) { return v.type === 'shorts'; });
-    const shortInfo = shorts.length ? {count: shorts.length, from: shorts[0].date, to: shorts[shorts.length - 1].date, days: bsDaysBetween(shorts[0].date, shorts[shorts.length - 1].date)} : null;
-    const topGenre = Object.keys(countByGenre).sort(function (a, b) { return countByGenre[b] - countByGenre[a] || (a < b ? -1 : 1); })[0];
-    let gap = null;
-    for (let i = 1; i < list.length; i++) {
-      const d = bsDaysBetween(list[i - 1].date, list[i].date);
-      if (d >= (gapDays || 30) && (!gap || d > gap.days)) gap = {from: list[i - 1].date, to: list[i].date, days: d};
-    }
-    return {baseDate: baseDate, hasMv: !!mv, firsts: firsts, shorts: shortInfo, topGenre: {genre: topGenre, count: countByGenre[topGenre], share: countByGenre[topGenre] / list.length}, order: order, gap: gap, total: list.length};
+    return Object.keys(first).sort(function (a, b) { return first[a] < first[b] ? -1 : first[a] > first[b] ? 1 : a < b ? -1 : 1; })
+      .map(function (g) { return {genre: g, count: count[g]}; });
   }
 
   // 曲とのつながりチェック（シートの直し漏れ探し）。dataEnd までの記録だけを見る。

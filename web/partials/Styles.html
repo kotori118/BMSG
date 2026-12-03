@@ -258,33 +258,6 @@
   /* 検索 */
   .universe-search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   @media (max-width: 520px) { .universe-search-form { grid-template-columns: 1fr; } }
-  .search-field {
-    min-height: var(--ui-button-h);
-    padding: 0 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    border: 1px solid var(--ui-line-strong);
-    border-radius: var(--ui-radius);
-    background: var(--ui-field-bg);
-  }
-  .search-field:focus-within { border-color: var(--ui-text); background: var(--ui-field-focus); }
-  .search-field svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--ui-text-sub); stroke-width: 1.7; stroke-linecap: round; }
-  .search-input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ui-text); font-family: var(--ui-font); font-size: var(--ui-fs-body); }
-  .search-input::placeholder { color: var(--ui-text-sub); }
-  .universe-search-submit {
-    min-height: var(--ui-button-h);
-    padding: 0 18px;
-    border: 1px solid var(--ui-active-bg);
-    border-radius: var(--ui-radius);
-    background: var(--ui-active-bg);
-    color: var(--ui-active-text);
-    font-family: var(--ui-font-display);
-    font-size: var(--ui-fs-label);
-    font-weight: 800;
-    letter-spacing: var(--ui-ls-label);
-    cursor: pointer;
-  }
   .search-status {
     margin: 28px 2px 12px;
     color: var(--ui-text-sub);

@@ -396,33 +396,6 @@
   /* 検索 */
   .universe-search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   @media (max-width: 520px) { .universe-search-form { grid-template-columns: 1fr; } }
-  .search-field {
-    min-height: var(--ui-button-h);
-    padding: 0 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    border: 1px solid var(--ui-line-strong);
-    border-radius: var(--ui-radius);
-    background: var(--ui-field-bg);
-  }
-  .search-field:focus-within { border-color: var(--ui-text); background: var(--ui-field-focus); }
-  .search-field svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--ui-text-sub); stroke-width: 1.7; stroke-linecap: round; }
-  .search-input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ui-text); font-family: var(--ui-font); font-size: var(--ui-fs-body); }
-  .search-input::placeholder { color: var(--ui-text-sub); }
-  .universe-search-submit {
-    min-height: var(--ui-button-h);
-    padding: 0 18px;
-    border: 1px solid var(--ui-active-bg);
-    border-radius: var(--ui-radius);
-    background: var(--ui-active-bg);
-    color: var(--ui-active-text);
-    font-family: var(--ui-font-display);
-    font-size: var(--ui-fs-label);
-    font-weight: 800;
-    letter-spacing: var(--ui-ls-label);
-    cursor: pointer;
-  }
   .search-status {
     margin: 28px 2px 12px;
     color: var(--ui-text-sub);
@@ -622,15 +595,6 @@
   input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--ui-text); }
   input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 
-  /* 画面の中で部品の名前がないボタン・入力欄も、共通の見た目になる（:where で優先度0） */
-  :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(button):not(:where(.ui-back, .utility-btn, .nav-btn, [class*="ui-"])) {
-    min-height: 40px; padding: 0 16px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); background: transparent; color: var(--ui-text);
-    font-family: var(--ui-font); font-size: var(--ui-fs-body-sm); font-weight: 700; letter-spacing: var(--ui-ls-body);
-  }
-  :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(button):not(:where([class*="ui-"])):where([aria-pressed="true"], .is-active, .is-selected, .is-on, .active, .is-current) {
-    border-color: var(--ui-active-bg); background: var(--ui-active-bg); color: var(--ui-active-text);
-  }
-
   /* ============ 1. 文字 ============ */
   .ui-display { margin: 0; color: var(--ui-text); font-family: var(--ui-font-display); font-size: var(--ui-fs-display); font-weight: 900; letter-spacing: var(--ui-ls-display); line-height: .88; text-transform: uppercase; }
   .ui-title { margin: 0; color: var(--ui-text); font-family: var(--ui-font-display); font-size: clamp(34px, 9vw, 48px); font-weight: 900; letter-spacing: -.035em; line-height: .95; text-transform: uppercase; overflow-wrap: anywhere; }
@@ -748,16 +712,15 @@
   .ui-back .ui-back-label { letter-spacing: .18em; }
   @media (hover: hover) { .ui-back:hover::after { background: var(--ui-text); } }
 
-  /* 入力欄：.ui-input と、画面の中の素の入力欄は同じ見た目 */
-  .ui-input,
-  :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]), select, textarea) {
+  /* 入力欄 */
+  .ui-input {
     display: block; width: 100%; min-height: var(--ui-button-h); padding: 0 16px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); background: var(--ui-field-bg); color: var(--ui-text);
     font-family: var(--ui-font); font-size: var(--ui-fs-body); letter-spacing: var(--ui-ls-body); outline: none; -webkit-appearance: none; appearance: none;
   }
-  textarea.ui-input, :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(textarea) { min-height: 120px; padding: 12px 16px; line-height: 1.7; resize: vertical; }
-  .ui-input::placeholder, :where(input, textarea)::placeholder { color: var(--ui-text-sub); }
-  .ui-input:focus, :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(input, select, textarea):focus { border-color: var(--ui-text); background: var(--ui-field-focus); outline: none; }
-  select.ui-input, :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(select) {
+  textarea.ui-input { min-height: 120px; padding: 12px 16px; line-height: 1.7; resize: vertical; }
+  .ui-input::placeholder { color: var(--ui-text-sub); }
+  .ui-input:focus { border-color: var(--ui-text); background: var(--ui-field-focus); outline: none; }
+  select.ui-input {
     padding-right: 40px; background-image: linear-gradient(45deg, transparent 50%, var(--ui-text) 50%), linear-gradient(135deg, var(--ui-text) 50%, transparent 50%);
     background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat;
   }
@@ -868,9 +831,6 @@
   /* 読み込みに失敗したとき */
   .universe-recovery-state { min-height: 220px; display: grid; place-items: center; padding: 28px 22px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-panel); color: var(--ui-text); text-align: center; }
   .universe-recovery-state-inner { max-width: 520px; display: grid; justify-items: center; gap: 12px; }
-  .universe-recovery-state h2 { margin: 0; font-size: var(--ui-fs-heading); font-weight: 800; letter-spacing: .12em; }
-  .universe-recovery-state p { margin: 0; color: var(--ui-text-sub); font-size: var(--ui-fs-body-sm); line-height: 1.8; }
-  .universe-recovery-retry { min-height: var(--ui-button-h); margin-top: 6px; padding: 0 20px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); background: transparent; color: var(--ui-text); font-family: var(--ui-font-display); font-size: var(--ui-fs-label); font-weight: 800; letter-spacing: var(--ui-ls-label); cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .ui-skeleton, .ui-loading::before { animation: none; } }
 </style>
 
@@ -907,7 +867,6 @@
   .home-birthday-copy { display: grid; gap: 7px; width: 100%; }
   .home-birthday-members { display: grid; gap: 8px; width: 100%; }
   .home-birthday-member { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; text-align: left; }
-  .home-state { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
   .home-skeleton-card { pointer-events: none; }
   .home-skeleton-title { width: 72%; height: 26px; }
   .home-skeleton-title.short { width: 46%; }
@@ -2094,20 +2053,19 @@
         </header>
 
         <form class="universe-search-form" onsubmit="return runUniverseSearch(event)">
-          <label class="search-field">
+          <label class="ui-search">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="10.8" cy="10.8" r="6.2"></circle>
               <path d="M15.4 15.4L20 20"></path>
             </svg>
             <input
               id="globalSearchInput"
-              class="search-input"
               type="search"
               placeholder="BMSG Universeを検索"
               autocomplete="off"
             >
           </label>
-          <button class="universe-search-submit" type="submit">SEARCH</button>
+          <button class="ui-btn ui-btn-solid" type="submit">SEARCH</button>
         </form>
 
         <div id="searchStatus" class="search-status"></div>
@@ -2232,10 +2190,10 @@
     }
     container.innerHTML='<div class="universe-singer-editor-list">'+state.items.map(function(item,index){
       return '<div class="universe-singer-editor-row" data-singer-index="'+index+'">'+
-        '<select class="universe-singer-person" aria-label="Singer">'+optionHtml(item.id)+'</select>'+
-        '<select class="universe-singer-role" aria-label="役割">'+['MAIN','UP','DOWN','SUB'].map(function(role){return '<option value="'+role+'"'+(item.role===role?' selected':'')+'>'+role+'</option>';}).join('')+'</select>'+
-        '<button type="button" class="universe-singer-remove" aria-label="Singerを削除">×</button></div>';
-    }).join('')+'</div><button type="button" class="universe-singer-add">＋ Singer</button>';
+        '<select class="ui-input universe-singer-person" aria-label="Singer">'+optionHtml(item.id)+'</select>'+
+        '<select class="ui-input universe-singer-role" aria-label="役割">'+['MAIN','UP','DOWN','SUB'].map(function(role){return '<option value="'+role+'"'+(item.role===role?' selected':'')+'>'+role+'</option>';}).join('')+'</select>'+
+        '<button type="button" class="ui-btn ui-btn-icon universe-singer-remove" aria-label="Singerを削除">×</button></div>';
+    }).join('')+'</div><button type="button" class="ui-btn universe-singer-add">＋ Singer</button>';
 
     container.querySelectorAll('.universe-singer-editor-row').forEach(function(row){
       const index=Number(row.dataset.singerIndex),person=row.querySelector('.universe-singer-person'),role=row.querySelector('.universe-singer-role'),remove=row.querySelector('.universe-singer-remove');
@@ -2280,21 +2238,21 @@
     <form id="imageManagementForm" class="image-management-form" onsubmit="return submitImageManagement(event)" hidden>
       <label class="ui-field management-field image-management-field">
         <span>グループ</span>
-        <select id="imageManagementGroup" onchange="changeImageManagementGroup()">
+        <select class="ui-input" id="imageManagementGroup" onchange="changeImageManagementGroup()">
           <option value="">選択してください</option>
         </select>
       </label>
 
       <label class="ui-field management-field image-management-field">
         <span>メンバー</span>
-        <select id="imageManagementMember" onchange="refreshImageManagementExisting()" disabled>
+        <select class="ui-input" id="imageManagementMember" onchange="refreshImageManagementExisting()" disabled>
           <option value="">先にグループを選択してください</option>
         </select>
       </label>
 
       <label class="ui-field management-field image-management-field">
         <span>レア度</span>
-        <select id="imageManagementRarity" onchange="refreshImageManagementExisting()">
+        <select class="ui-input" id="imageManagementRarity" onchange="refreshImageManagementExisting()">
           <option value="">選択してください</option>
           <option value="N">N</option>
           <option value="R">R</option>
@@ -2323,7 +2281,7 @@
       <form id="imageGroupPhotoForm" class="image-management-form" onsubmit="return submitGroupPhoto(event)" hidden>
         <label class="ui-field management-field image-management-field">
           <span>グループ</span>
-          <select id="imageGroupPhotoGroup" onchange="refreshGroupPhotoStatus()">
+          <select class="ui-input" id="imageGroupPhotoGroup" onchange="refreshGroupPhotoStatus()">
             <option value="">選択してください</option>
           </select>
         </label>
@@ -2343,7 +2301,7 @@
         <strong class="ui-strong">画像データを修復</strong>
         <small class="ui-muted">Driveに保存されている画像を確認し、画像データとの紐付けを修復します。</small>
       </div>
-      <button id="imageManagementRepairButton" type="button" onclick="confirmImageManagementRepair()">画像データを修復する</button>
+      <button class="ui-btn" id="imageManagementRepairButton" type="button" onclick="confirmImageManagementRepair()">画像データを修復する</button>
     </section>
   </section>
 </div>
@@ -2617,13 +2575,13 @@
       <div class="profile-management-selectors">
         <label class="ui-field management-field profile-management-field">
           <span>グループ</span>
-          <select id="profileManagementGroup" onchange="changeProfileManagementGroup()">
+          <select class="ui-input" id="profileManagementGroup" onchange="changeProfileManagementGroup()">
             <option value="">選択してください</option>
           </select>
         </label>
         <label class="ui-field management-field profile-management-field">
           <span>メンバー</span>
-          <select id="profileManagementMember" onchange="changeProfileManagementMember()" disabled>
+          <select class="ui-input" id="profileManagementMember" onchange="changeProfileManagementMember()" disabled>
             <option value="">先にグループを選択してください</option>
           </select>
         </label>
@@ -2797,11 +2755,11 @@
     const value=profileManagementState.values[field.profileId];
     if(field.isMultiValue){
       const tags=Array.isArray(value)?value:[];
-      return '<div class="profile-management-control" data-profile-id="'+escapeProfileManagementHtml(field.profileId)+'"><span class="ui-label management-label profile-management-label">'+escapeProfileManagementHtml(field.label)+'</span><div class="profile-management-tags" id="'+id+'_tags">'+tags.map(function(tag,index){return renderProfileManagementTag_(field.profileId,tag,index);}).join('')+'</div><div class="profile-management-tag-add"><input class="management-input profile-management-input" id="'+id+'_input" type="text" autocomplete="off"><button class="profile-management-add-button" type="button" onclick="addProfileManagementTag(\''+escapeProfileManagementJs_(field.profileId)+'\')">＋追加</button></div></div>';
+      return '<div class="profile-management-control" data-profile-id="'+escapeProfileManagementHtml(field.profileId)+'"><span class="ui-label management-label profile-management-label">'+escapeProfileManagementHtml(field.label)+'</span><div class="profile-management-tags" id="'+id+'_tags">'+tags.map(function(tag,index){return renderProfileManagementTag_(field.profileId,tag,index);}).join('')+'</div><div class="profile-management-tag-add"><input class="ui-input management-input profile-management-input" id="'+id+'_input" type="text" autocomplete="off"><button class="ui-btn profile-management-add-button" type="button" onclick="addProfileManagementTag(\''+escapeProfileManagementJs_(field.profileId)+'\')">＋追加</button></div></div>';
     }
     const type=field.dataType==='DATE'?'date':field.dataType==='NUMBER'?'number':'text';
     const step=field.dataType==='NUMBER'?' step="any"':'';
-    const input='<input class="management-input profile-management-input" id="'+id+'" data-profile-input="'+escapeProfileManagementHtml(field.profileId)+'" type="'+type+'"'+step+' value="'+escapeProfileManagementHtml(value==null?'':value)+'" autocomplete="off">';
+    const input='<input class="ui-input management-input profile-management-input" id="'+id+'" data-profile-input="'+escapeProfileManagementHtml(field.profileId)+'" type="'+type+'"'+step+' value="'+escapeProfileManagementHtml(value==null?'':value)+'" autocomplete="off">';
     return '<label class="profile-management-control"><span class="ui-label management-label profile-management-label">'+escapeProfileManagementHtml(field.label)+'</span>'+(field.unit?'<span class="profile-management-number-wrap">'+input+'<b class="ui-panel profile-management-unit">'+escapeProfileManagementHtml(field.unit)+'</b></span>':input)+'</label>';
   }
 
@@ -2959,7 +2917,7 @@
   }
   function slmNewSongHtml_(){const s=songLyricsManagementState.newSong;return '<section class="ui-panel management-card slm-card"><h3 class="ui-heading management-section-title slm-section-title">楽曲情報</h3><div class="slm-grid">'+slmSelectField_('slmNewArtist','アーティスト',songLyricsManagementState.bootstrap.artists,s.artist,'選択してください')+slmTextField_('slmNewTitle','曲名',s.title,true)+slmDateField_('slmNewRelease','リリース日',s.releaseDate)+slmSelectField_('slmNewForm','形態',songLyricsManagementState.bootstrap.forms,s.form,'未設定')+slmTextField_('slmNewCd','CDタイトル',s.cdTitle,false)+slmSongOptionsHtml_()+'<label class="ui-field management-field slm-field"><span>表題曲</span><span class="slm-toggle"><input id="slmNewTitleTrack" type="checkbox" '+(s.isTitleTrack?'checked':'')+'> 表題曲</span></label></div></section><div class="ui-surface ui-divider-top management-actions slm-actions"><button class="ui-btn" type="button" onclick="slmBackHome()">戻る</button><button class="ui-btn ui-btn-solid" type="button" onclick="nextSlmNewSong()">次へ</button></div>';}
   function slmCreditsHtml_(credits,isEdit){return '<section class="ui-panel management-card slm-card"><h3 class="ui-heading management-section-title slm-section-title">クレジット</h3><div class="slm-grid">'+slmTextField_((isEdit?'slmEdit':'slmNew')+'Lyricists','作詞',credits.lyricists,false)+slmTextField_((isEdit?'slmEdit':'slmNew')+'Composers','作曲',credits.composers,false)+slmTextField_((isEdit?'slmEdit':'slmNew')+'Choreographers','振付',credits.choreographers,false)+'</div></section>'+(isEdit?'':'<div class="ui-surface ui-divider-top management-actions slm-actions"><button class="ui-btn" type="button" onclick="slmPrevNewStep()">戻る</button><button class="ui-btn ui-btn-solid" type="button" onclick="nextSlmNewCredits()">次へ</button></div>');}
-  function slmLyricsInputHtml_(){if(songLyricsManagementState.includeLyrics===false)return '<div class="ui-surface ui-divider-top management-actions"><button class="ui-btn" onclick="slmPrevNewStep()">入力を訂正する</button></div><section class="ui-panel management-card"><p class="ui-muted slm-note">歌詞は後から追加できます。</p><button class="ui-btn ui-btn-solid" type="button" onclick="saveSlmNewSong()">楽曲を登録</button></section>';return '<section class="ui-panel management-card slm-card"><h3 class="ui-heading management-section-title slm-section-title">歌詞入力</h3><p class="ui-muted slm-note">Singer名の行と歌詞本文を、そのまま貼り付けてください。解析したSingerはメインとして保存されます。</p><label class="ui-field management-field slm-field"><span>歌詞</span><textarea id="slmRawLyrics" placeholder="SOTA\n歌詞...">'+escapeSlm(songLyricsManagementState.rawLyrics)+'</textarea></label></section><div class="ui-surface ui-divider-top management-actions slm-actions"><button class="ui-btn" type="button" onclick="slmPrevNewStep()">戻る</button><button class="ui-btn ui-btn-solid" type="button" onclick="parseSlmNewLyrics()">解析する</button></div>';}
+  function slmLyricsInputHtml_(){if(songLyricsManagementState.includeLyrics===false)return '<div class="ui-surface ui-divider-top management-actions"><button class="ui-btn" onclick="slmPrevNewStep()">入力を訂正する</button></div><section class="ui-panel management-card"><p class="ui-muted slm-note">歌詞は後から追加できます。</p><button class="ui-btn ui-btn-solid" type="button" onclick="saveSlmNewSong()">楽曲を登録</button></section>';return '<section class="ui-panel management-card slm-card"><h3 class="ui-heading management-section-title slm-section-title">歌詞入力</h3><p class="ui-muted slm-note">Singer名の行と歌詞本文を、そのまま貼り付けてください。解析したSingerはメインとして保存されます。</p><label class="ui-field management-field slm-field"><span>歌詞</span><textarea class="ui-input" id="slmRawLyrics" placeholder="SOTA\n歌詞...">'+escapeSlm(songLyricsManagementState.rawLyrics)+'</textarea></label></section><div class="ui-surface ui-divider-top management-actions slm-actions"><button class="ui-btn" type="button" onclick="slmPrevNewStep()">戻る</button><button class="ui-btn ui-btn-solid" type="button" onclick="parseSlmNewLyrics()">解析する</button></div>';}
   function slmPreviewHtml_(){const p=songLyricsManagementState.preview;return '<section class="ui-panel management-card slm-card"><h3 class="ui-heading management-section-title slm-section-title">解析結果確認</h3><p class="ui-muted slm-note">'+escapeSlm(slmArtistLabel_(songLyricsManagementState.newSong.artist))+' / '+escapeSlm(songLyricsManagementState.newSong.title)+' / '+p.parts.length+' PARTS</p><div class="slm-preview-list">'+p.parts.map(function(part,index){return '<article class="ui-panel slm-preview-part"><div><strong class="ui-label">PART '+(index+1)+'</strong><span class="ui-name">'+escapeSlm(part.singers.map(function(s){return s.name;}).join(' / '))+'</span></div><p class="ui-text">'+escapeSlm(part.lyrics)+'</p></article>';}).join('')+'</div></section><div class="ui-surface ui-divider-top management-actions slm-actions"><button class="ui-btn" type="button" onclick="editSlmRawAgain()">入力へ戻る</button><button class="ui-btn ui-btn-solid" type="button" onclick="saveSlmNewSong()">登録する</button></div>';}
   function bindSlmNewFields_(){['slmNewArtist','slmNewTitle','slmNewRelease','slmNewForm','slmNewCd','slmNewTitleTrack','slmNewLyricists','slmNewComposers','slmNewChoreographers','slmRawLyrics','slmIncludeLyrics'].forEach(function(id){const el=document.getElementById(id);if(!el)return;el.addEventListener('input',captureSlmNewFields_);el.addEventListener('change',captureSlmNewFields_);});const artist=document.getElementById('slmNewArtist');if(artist){artist.addEventListener('change',function(){syncSlmCdFields_('slmNew',artist.value,true);});syncSlmCdFields_('slmNew',artist.value,false);}}
   function captureSlmNewFields_(){const s=songLyricsManagementState.newSong,c=songLyricsManagementState.newCredits;const value=function(id){const e=document.getElementById(id);return e?e.value:'';};if(document.getElementById('slmNewArtist')){s.artist=value('slmNewArtist');s.title=value('slmNewTitle');s.releaseDate=value('slmNewRelease');s.form=value('slmNewForm');s.cdTitle=value('slmNewCd');s.isTitleTrack=!!document.getElementById('slmNewTitleTrack').checked;}if(document.getElementById('slmNewLyricists')){c.lyricists=value('slmNewLyricists');c.composers=value('slmNewComposers');c.choreographers=value('slmNewChoreographers');}if(document.getElementById('slmIncludeLyrics'))songLyricsManagementState.includeLyrics=document.getElementById('slmIncludeLyrics').checked;if(document.getElementById('slmRawLyrics'))songLyricsManagementState.rawLyrics=value('slmRawLyrics');}
@@ -2985,7 +2943,7 @@
   function backSlmExistingSelect(){if(hasSlmDirty_()&&!window.confirm('保存していない変更があります。\n曲選択へ戻りますか？'))return;songLyricsManagementState.view='existingSelect';songLyricsManagementState.existing=null;songLyricsManagementState.dirty={info:false,credits:false,lyrics:false};renderSlm();}
   function bindSlmEdit_(){['slmEditTitle','slmEditRelease','slmEditForm','slmEditCd','slmEditTitleTrack'].forEach(function(id){const e=document.getElementById(id);if(e){e.addEventListener('input',function(){songLyricsManagementState.dirty.info=true;});e.addEventListener('change',function(){songLyricsManagementState.dirty.info=true;});}});['slmEditLyricists','slmEditComposers','slmEditChoreographers'].forEach(function(id){const e=document.getElementById(id);if(e){e.addEventListener('input',function(){songLyricsManagementState.dirty.credits=true;});e.addEventListener('change',function(){songLyricsManagementState.dirty.credits=true;});}});}
   function slmPartInsertButton_(index){return '<button class="ui-btn ui-btn-compact ui-btn-ghost slm-part-insert" type="button" onclick="addSlmPart('+index+')">＋ PART</button>';}
-  function renderSlmParts_(){const target=document.getElementById('slmEditParts');if(!target||!songLyricsManagementState.existing)return;const parts=songLyricsManagementState.existing.parts;let html=slmPartInsertButton_(0);parts.forEach(function(part,index){html+='<article class="ui-panel slm-part-card" data-part-index="'+index+'"><div class="slm-part-head"><strong class="ui-label">PART '+(index+1)+'</strong><div class="slm-part-head-actions"><button class="ui-btn ui-btn-compact slm-icon-btn" type="button" onclick="moveSlmPart('+index+',-1)">↑</button><button class="ui-btn ui-btn-compact slm-icon-btn" type="button" onclick="moveSlmPart('+index+',1)">↓</button><button class="ui-btn ui-btn-compact slm-icon-btn" type="button" onclick="deleteSlmPart('+index+')">×</button></div></div><div class="slm-singer-editor"></div><textarea class="slm-part-lyrics">'+escapeSlm(part.lyrics)+'</textarea></article>'+slmPartInsertButton_(index+1);});target.innerHTML=html;target.querySelectorAll('.slm-part-card').forEach(function(card){const index=Number(card.dataset.partIndex),part=parts[index],editor=card.querySelector('.slm-singer-editor'),textarea=card.querySelector('.slm-part-lyrics');mountUniverseSingerEditor(editor,part.singers,songLyricsManagementState.bootstrap.singerOptions,function(value){part.singers=value;songLyricsManagementState.dirty.lyrics=true;});textarea.addEventListener('input',function(){part.lyrics=textarea.value;songLyricsManagementState.dirty.lyrics=true;});});}
+  function renderSlmParts_(){const target=document.getElementById('slmEditParts');if(!target||!songLyricsManagementState.existing)return;const parts=songLyricsManagementState.existing.parts;let html=slmPartInsertButton_(0);parts.forEach(function(part,index){html+='<article class="ui-panel slm-part-card" data-part-index="'+index+'"><div class="slm-part-head"><strong class="ui-label">PART '+(index+1)+'</strong><div class="slm-part-head-actions"><button class="ui-btn ui-btn-compact slm-icon-btn" type="button" onclick="moveSlmPart('+index+',-1)">↑</button><button class="ui-btn ui-btn-compact slm-icon-btn" type="button" onclick="moveSlmPart('+index+',1)">↓</button><button class="ui-btn ui-btn-compact slm-icon-btn" type="button" onclick="deleteSlmPart('+index+')">×</button></div></div><div class="slm-singer-editor"></div><textarea class="ui-input slm-part-lyrics">'+escapeSlm(part.lyrics)+'</textarea></article>'+slmPartInsertButton_(index+1);});target.innerHTML=html;target.querySelectorAll('.slm-part-card').forEach(function(card){const index=Number(card.dataset.partIndex),part=parts[index],editor=card.querySelector('.slm-singer-editor'),textarea=card.querySelector('.slm-part-lyrics');mountUniverseSingerEditor(editor,part.singers,songLyricsManagementState.bootstrap.singerOptions,function(value){part.singers=value;songLyricsManagementState.dirty.lyrics=true;});textarea.addEventListener('input',function(){part.lyrics=textarea.value;songLyricsManagementState.dirty.lyrics=true;});});}
   function addSlmPart(index){const list=songLyricsManagementState.existing.parts,at=Math.max(0,Math.min(Number(index),list.length));list.splice(at,0,{partOrder:0,singers:[{id:'',name:'',role:'MAIN'}],lyrics:''});songLyricsManagementState.dirty.lyrics=true;renderSlmParts_();}
   function moveSlmPart(index,delta){const list=songLyricsManagementState.existing.parts,next=index+delta;if(next<0||next>=list.length)return;const item=list.splice(index,1)[0];list.splice(next,0,item);songLyricsManagementState.dirty.lyrics=true;renderSlmParts_();}
   function deleteSlmPart(index){const list=songLyricsManagementState.existing.parts;if(list.length<=1){renderSlmInlineError_('歌詞パートは1件以上必要です。');return;}if(!window.confirm('このパートを削除しますか？'))return;list.splice(index,1);songLyricsManagementState.dirty.lyrics=true;renderSlmParts_();}
@@ -2999,11 +2957,11 @@
   function renderSlmInlineError_(message){const body=document.getElementById('slmBody');if(!body)return;let node=document.getElementById('slmInlineError');if(!node){node=document.createElement('p');node.id='slmInlineError';node.className='ui-text-danger management-error slm-error';node.setAttribute('role','alert');const bar=body.querySelector('.slm-actions');if(bar)body.insertBefore(node,bar);else body.prepend(node);}node.textContent=message;}
   function renderSlmError(message){document.getElementById('slmBody').innerHTML='<p class="ui-text-danger management-error slm-error">'+escapeSlm(message)+'</p>';}
   function readSlmError(error){return String(error&&error.message?error.message:error||'エラーが発生しました。').replace(/^Exception:\s*/,'');}
-  function slmTextField_(id,label,value,required){return '<label class="ui-field management-field slm-field '+(label==='曲名'?'is-wide':'')+'"><span>'+escapeSlm(label)+(required?' *':'')+'</span><input id="'+id+'" type="text" value="'+escapeSlm(value||'')+'"></label>';}
-  function slmDateField_(id,label,value){return '<label class="ui-field management-field slm-field"><span>'+label+'</span><input id="'+id+'" type="date" value="'+escapeSlm(value||'')+'"></label>';}
-  function slmSelectField_(id,label,options,value,placeholder){return '<label class="ui-field management-field slm-field"><span>'+escapeSlm(label)+'</span><select id="'+id+'"><option value="">'+escapeSlm(placeholder||'選択してください')+'</option>'+(options||[]).map(function(item){const v=typeof item==='string'?item:item.value;return '<option value="'+escapeSlm(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+escapeSlm(typeof item==='string'?item:(item.label||v))+'</option>';}).join('')+'</select></label>';}
-  function slmSongSelectField_(id,label,songs,value){return '<label class="ui-field management-field slm-field"><span>'+escapeSlm(label)+'</span><select id="'+id+'"><option value="">選択なし</option>'+(songs||[]).map(function(song){return '<option value="'+escapeSlm(song.songId)+'"'+(String(song.songId)===String(value)?' selected':'')+'>'+escapeSlm(song.title)+' / '+escapeSlm(song.artist)+'</option>';}).join('')+'</select></label>';}
-  function slmDisabledField_(label,value){return '<label class="ui-field management-field slm-field"><span>'+escapeSlm(label)+'</span><input type="text" value="'+escapeSlm(value)+'" disabled></label>';}
+  function slmTextField_(id,label,value,required){return '<label class="ui-field management-field slm-field '+(label==='曲名'?'is-wide':'')+'"><span>'+escapeSlm(label)+(required?' *':'')+'</span><input class="ui-input" id="'+id+'" type="text" value="'+escapeSlm(value||'')+'"></label>';}
+  function slmDateField_(id,label,value){return '<label class="ui-field management-field slm-field"><span>'+label+'</span><input class="ui-input" id="'+id+'" type="date" value="'+escapeSlm(value||'')+'"></label>';}
+  function slmSelectField_(id,label,options,value,placeholder){return '<label class="ui-field management-field slm-field"><span>'+escapeSlm(label)+'</span><select class="ui-input" id="'+id+'"><option value="">'+escapeSlm(placeholder||'選択してください')+'</option>'+(options||[]).map(function(item){const v=typeof item==='string'?item:item.value;return '<option value="'+escapeSlm(v)+'"'+(String(v)===String(value)?' selected':'')+'>'+escapeSlm(typeof item==='string'?item:(item.label||v))+'</option>';}).join('')+'</select></label>';}
+  function slmSongSelectField_(id,label,songs,value){return '<label class="ui-field management-field slm-field"><span>'+escapeSlm(label)+'</span><select class="ui-input" id="'+id+'"><option value="">選択なし</option>'+(songs||[]).map(function(song){return '<option value="'+escapeSlm(song.songId)+'"'+(String(song.songId)===String(value)?' selected':'')+'>'+escapeSlm(song.title)+' / '+escapeSlm(song.artist)+'</option>';}).join('')+'</select></label>';}
+  function slmDisabledField_(label,value){return '<label class="ui-field management-field slm-field"><span>'+escapeSlm(label)+'</span><input class="ui-input" type="text" value="'+escapeSlm(value)+'" disabled></label>';}
   function escapeSlm(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
   function slmSongOptionsHtml_(){
@@ -3079,10 +3037,10 @@
     return '<label class="ui-field management-field cm-field" for="'+id+'"><span>'+cmEscape_(label)+'</span>'+control+'</label>';
   }
   function cmInput_(id,type,value,placeholder){
-    return '<input class="management-input" type="'+type+'" id="'+id+'" value="'+cmEscape_(value||'')+'" placeholder="'+cmEscape_(placeholder||'')+'">';
+    return '<input class="ui-input management-input" type="'+type+'" id="'+id+'" value="'+cmEscape_(value||'')+'" placeholder="'+cmEscape_(placeholder||'')+'">';
   }
   function cmSelect_(id,html){
-    return '<select id="'+id+'">'+html+'</select>';
+    return '<select class="ui-input" id="'+id+'">'+html+'</select>';
   }
   function cmValue_(id){const e=document.getElementById(id);return e?e.value:'';}
   function cmChecked_(id){const e=document.getElementById(id);return !!(e&&e.checked);}
@@ -3217,7 +3175,7 @@
       '</section><section class="ui-panel management-card">'+
       '<h3 class="ui-heading cm-section">既存項目の非表示・再表示</h3>'+
       '<p class="ui-muted cm-note">項目'+fields.length+'件（表示中 '+active+'件）。非表示にしてもプロフィール値、列、ProfileIDは消えません。</p>'+
-      cmField_('cmProfileFieldTarget','項目','<select id="cmProfileFieldTarget" onchange="cmShowProfileField_()">'+opts+'</select>')+
+      cmField_('cmProfileFieldTarget','項目','<select class="ui-input" id="cmProfileFieldTarget" onchange="cmShowProfileField_()">'+opts+'</select>')+
       '<p id="cmProfileFieldInfo" class="ui-muted cm-note" role="status">項目を選択すると現在の設定を確認できます。</p>'+
       '<div class="cm-actions">'+
         '<button class="ui-btn" type="button" onclick="cmSetProfileFieldActive_(false)">非表示にする</button>'+
@@ -3390,7 +3348,7 @@
     return '<div class="cm-forms"><section class="ui-panel management-card">'+
       '<h3 class="ui-heading cm-section">ユニットの所属を管理</h3>'+
       cmField_('cmUnitTarget','対象ユニット',
-        '<select id="cmUnitTarget" onchange="cmRenderUnitRoster_()">'+
+        '<select class="ui-input" id="cmUnitTarget" onchange="cmRenderUnitRoster_()">'+
         cmOptions_(units,'GroupID','GroupName',cmState.activeUnitId)+'</select>')+
       '<div id="cmUnitRoster" aria-live="polite"></div></section>'+
       '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">メンバーを追加</h3>'+
@@ -4667,7 +4625,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
             </p>
 
             <button
-              class="home-link"
+              class="ui-btn"
               onclick="navigateTo('home')"
             >HOMEへ戻る</button>
           </div>
@@ -4703,7 +4661,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function renderHomeDynamic_(){
     const host=document.getElementById('homeDynamic');if(!host)return;
     if(homeState.status==='loading'||homeState.status==='idle'){host.innerHTML=renderHomeSkeleton_();return;}
-    if(homeState.status==='error'){host.innerHTML='<div class="ui-empty home-state"><strong class="ui-heading">エラー</strong><p class="ui-muted">'+escapeHtml(homeState.error)+'</p><button type="button" onclick="initHomePage()">もう一度読み込む</button></div>';return;}
+    if(homeState.status==='error'){host.innerHTML=renderUniverseRecoveryState(homeState.error,'initHomePage()');return;}
     const data=homeState.data||{};
     host.innerHTML=renderHomeToday_(data.todaySong,data.luckyMember,data.birthdayMembers||[]);
   }
@@ -4898,7 +4856,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       panel.innerHTML = renderProfileMemberSkeletons(); return;
     }
     if (profileMembersState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileMembersState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileMembers(true)">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileMembersState.error, 'loadProfileMembers(true)');
       return;
     }
     const members = getVisibleProfileMembers();
@@ -4987,7 +4945,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const section = (rows) => `<section class="ui-panel profile-detail-section" aria-hidden="true"><h3 class="ui-heading profile-detail-section-title"><span class="ui-skeleton" style="display:block;width:74px;height:10px"></span></h3><dl class="ui-dl profile-detail-list">${Array.from({length:rows},row).join('')}</dl></section>`;
       return `<div class="profile-detail-sections">${section(3)}${section(2)}</div>`;
     }
-    if (profileMembersState.detailStatus === 'error') return `<div class="ui-muted profile-detail-message"><p>${escapeHtml(profileMembersState.detailError)}</p><button class="profile-retry-button" type="button" onclick="openProfileMemberDetail(profileSelectedMemberId)">再試行</button></div>`;
+    if (profileMembersState.detailStatus === 'error') return renderUniverseRecoveryState(profileMembersState.detailError, 'openProfileMemberDetail(profileSelectedMemberId)');
     const fields = profileMembersState.detailFields || [];
     if (!fields.length) return `<div class="ui-muted profile-detail-message"><p>表示できるプロフィール項目がありません。</p></div>`;
     const groups = [];
@@ -5101,7 +5059,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!panel || profileCurrentView !== 'map') return;
     const memberChip = () => `<button class="ui-chip profile-map-member" type="button" disabled aria-hidden="true"><span class="ui-avatar profile-map-avatar ui-skeleton"></span><span class="profile-map-member-name ui-skeleton" style="display:block;width:72px;height:12px"></span></button>`;
     const group = () => `<section class="ui-panel profile-map-group" aria-hidden="true"><h3 class="ui-heading ui-divider"><span class="ui-skeleton" style="display:block;width:90px;height:16px"></span><b class="ui-skeleton" style="display:block;width:22px;height:10px"></b></h3><div class="profile-map-member-list">${memberChip()}${memberChip()}${memberChip()}</div></section>`;
-    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
   }
 
   function renderProfileMap() {
@@ -5113,7 +5071,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return;
     }
     if (profileMapState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileMapState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileMap(true)">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileMapState.error, 'loadProfileMap(true)');
       return;
     }
 
@@ -5123,7 +5081,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const visibleMembers = getProfileMapVisibleMembers();
     const labels = sortProfileMapLabels(category.key, visibleMembers.flatMap(member => getProfileMapValues(member, category.key)));
 
-    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select onchange="selectProfileMapCategory(this.value)">${profileMapState.categories.map(item => `<option value="${escapeHtml(item.key)}"${item.key === category.key ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div><div class="profile-map-groups">${labels.map(label => renderProfileMapGroup(label, category.key, visibleMembers)).join('') || `<div class="ui-muted profile-map-empty">表示できるデータがありません。</div>`}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" onchange="selectProfileMapCategory(this.value)">${profileMapState.categories.map(item => `<option value="${escapeHtml(item.key)}"${item.key === category.key ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div><div class="profile-map-groups">${labels.map(label => renderProfileMapGroup(label, category.key, visibleMembers)).join('') || `<div class="ui-muted profile-map-empty">表示できるデータがありません。</div>`}</div>`;
   }
 
   function renderProfileMapGroup(label, key, mapMembers) {
@@ -5265,7 +5223,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!panel || profileCurrentView !== 'search') return;
     if (profileSearchState.status === 'loading' || profileSearchState.status === 'idle') return renderProfileSearchLoading();
     if (profileSearchState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileSearchState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileSearch(true)">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileSearchState.error, 'loadProfileSearch(true)');
       return;
     }
 
@@ -5298,7 +5256,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }).join('');
 
     const selected = profileSearchState.selected;
-    selectedHost.innerHTML = selected.length ? `<div class="profile-search-selected"><div class="profile-search-selected-head"><span>SELECTED</span><button type="button" onclick="clearProfileSearchTags()">CLEAR</button></div><div class="profile-search-tags">${selected.map(tag => `<button class="ui-chip profile-search-tag active" type="button" data-profile-id="${escapeHtml(tag.profileId)}" data-value="${escapeHtml(tag.value)}" onclick="toggleProfileSearchTag(this)">${escapeHtml(tag.value)}<span aria-hidden="true">×</span></button>`).join('')}</div></div>` : '';
+    selectedHost.innerHTML = selected.length ? `<div class="profile-search-selected"><div class="profile-search-selected-head"><span>SELECTED</span><button class="ui-btn ui-btn-text ui-btn-quiet" type="button" onclick="clearProfileSearchTags()">CLEAR</button></div><div class="profile-search-tags">${selected.map(tag => `<button class="ui-chip profile-search-tag active" type="button" data-profile-id="${escapeHtml(tag.profileId)}" data-value="${escapeHtml(tag.value)}" onclick="toggleProfileSearchTag(this)">${escapeHtml(tag.value)}<span aria-hidden="true">×</span></button>`).join('')}</div></div>` : '';
     fieldsHost.innerHTML = fields || '<div class="ui-empty profile-search-empty">NO TAGS</div>';
     resultsHost.innerHTML = data.results.map(renderProfileSearchMember).join('') || '<div class="ui-empty profile-search-empty">該当なし</div>';
     if (topCount) topCount.textContent = String(data.results.length);
@@ -5527,7 +5485,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!panel || profileCurrentView !== 'chemistry') return;
     if (profileChemistryState.status === 'idle' || profileChemistryState.status === 'loading') return renderProfileChemistryLoading();
     if (profileChemistryState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileChemistryState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileChemistry(true)">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileChemistryState.error, 'loadProfileChemistry(true)');
       return;
     }
 
@@ -5584,7 +5542,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
     let comparisonBody = '';
     if (errorA || errorB) {
-      comparisonBody = `<div class="profile-chemistry-detail-error"><p>${escapeHtml(errorA || errorB)}</p><button type="button" onclick="loadProfileChemistryDetail('${escapeHtml(errorA ? memberA.memberId : memberB.memberId)}', true)">再試行</button></div>`;
+      comparisonBody = `<div class="profile-chemistry-detail-error"><p>${escapeHtml(errorA || errorB)}</p><button class="ui-btn ui-btn-compact" type="button" onclick="loadProfileChemistryDetail('${escapeHtml(errorA ? memberA.memberId : memberB.memberId)}', true)">再試行</button></div>`;
     } else if (loading) {
       const row = `<div class="ui-divider-top profile-chemistry-compare-row" aria-hidden="true"><dd><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></dd><dt><span class="ui-skeleton" style="display:block;width:82%;height:10px;margin:auto"></span></dt><dd><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></dd></div>`;
       comparisonBody = `<div class="ui-muted profile-chemistry-compare-head" aria-hidden="true"><strong><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></strong><span>PROFILE</span><strong><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></strong></div><div class="profile-chemistry-compare-rows">${row}${row}${row}${row}</div>`;
@@ -5671,7 +5629,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return;
     }
     if (profileChemistryState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileChemistryState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileChemistryForDiscover()">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileChemistryState.error, 'loadProfileChemistryForDiscover()');
       return;
     }
 
@@ -6397,7 +6355,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if(data.partsBySong){karaokeState.partsBySong=data.partsBySong;}else{karaokeState.partsBySong=lyricsState.partsBySong;ensureLyricsParts_();}
     if(params&&params.mode==='latest'){
       const article='<article aria-hidden="true"><div class="karaoke-owner"><span class="ui-skeleton" style="display:block;width:42%;height:11px"></span></div><p><span class="ui-skeleton" style="display:block;width:88%;height:14px"></span><span class="ui-skeleton" style="display:block;width:64%;height:14px;margin-top:9px"></span></p></article>';
-      document.getElementById('karaokeView').innerHTML='<button class="ui-back" type="button" disabled aria-hidden="true"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button><div class="karaoke-title"><h2><span class="ui-skeleton" style="display:block;width:58%;height:24px"></span></h2></div><section class="karaoke-lyrics">'+article+article+article+article+'</section><div class="karaoke-song-footer is-single" aria-hidden="true"><button type="button" disabled><span class="ui-skeleton" style="display:block;width:116px;height:12px"></span></button></div>';
+      document.getElementById('karaokeView').innerHTML='<button class="ui-back" type="button" disabled aria-hidden="true"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button><div class="karaoke-title"><h2><span class="ui-skeleton" style="display:block;width:58%;height:24px"></span></h2></div><section class="karaoke-lyrics">'+article+article+article+article+'</section><div class="karaoke-song-footer is-single" aria-hidden="true"><button class="ui-btn" type="button" disabled><span class="ui-skeleton" style="display:block;width:116px;height:12px"></span></button></div>';
       loadKaraokeRoom(params.room,function(){
         if(karaokeState.history.length)openKaraokeResultSong(karaokeState.history[0]);
         else{renderKaraokeEntry();showKaraokeError('まだ振り分け結果がありません。');}
@@ -6924,7 +6882,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return '<div class="ui-divider karaoke-favorite-member-row"><div class="ui-strong karaoke-favorite-member-name" style="color:'+escapeLyrics(member.color||'var(--ui-text-sub)')+'">'+escapeLyrics(member.name)+'</div><div class="karaoke-favorite-user-options">'+buttons+'</div></div>';
     }).join('');
     const complete=(category.members||[]).length>0&&(category.members||[]).every(function(member){return !!karaokeFavoriteState.editAssignments[member.memberId];});
-    body.innerHTML='<div class="karaoke-favorite-category-row"><label class="ui-label">GROUP</label><select class="karaoke-favorite-category-select" onchange="loadKaraokeFavoriteEditGroup(this.value)">'+options+'</select></div><div class="ui-list karaoke-favorite-member-list">'+members+'</div><button class="ui-btn ui-btn-solid karaoke-favorite-save" type="button" onclick="saveKaraokeFavoriteSettings()"'+(complete?'':' disabled')+'>保存</button>';
+    body.innerHTML='<div class="karaoke-favorite-category-row"><label class="ui-label">GROUP</label><select class="ui-input karaoke-favorite-category-select" onchange="loadKaraokeFavoriteEditGroup(this.value)">'+options+'</select></div><div class="ui-list karaoke-favorite-member-list">'+members+'</div><button class="ui-btn ui-btn-solid karaoke-favorite-save" type="button" onclick="saveKaraokeFavoriteSettings()"'+(complete?'':' disabled')+'>保存</button>';
   }
 
   function saveKaraokeFavoriteSettings(){
@@ -7686,7 +7644,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }).sort(function (a, b) { return b.sum - a.sum || (a.song.Title < b.song.Title ? -1 : 1); });
   }
 
-  // ---- YouTube：ハッシュタグ・ジャンル・曲ごとの動画の動き ----
+  // ---- YouTube：ハッシュタグ・ジャンル・曲ごとのジャンル ----
 
   // 画面にも集計にも出さないタグ（大文字小文字は区別しない）。どんな場合も外す
   const BS_HIDDEN_TAGS = ['RYOKI'];
@@ -7735,31 +7693,15 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return {tags: all, memberTags: memberTags, memberKeys: memberKeys};
   }
 
-  // ひとつの曲の動画の動き。videos＝その曲の動画（通常動画＋Shorts）。
-  //  baseDate＝日数の基準（MV 公開日。MV が無ければ最初の動画の日）。
-  //  firsts＝ジャンルごとの最初の投稿（基準からの日数つき）、shorts＝Short の続いた期間と本数、topGenre＝一番多いジャンル、
-  //  order＝動画が出た順（ジャンルの初出順）、gap＝一番長い空白（gapDays 日以上のとき）
-  function bsSongMotion(videos, gapDays) {
-    const list = videos.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    if (!list.length) return null;
-    const mv = list.find(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス'; });
-    const baseDate = mv ? mv.date : list[0].date;
-    const firstByGenre = {}, countByGenre = {};
-    list.forEach(function (v) {
-      if (!firstByGenre[v.genre]) firstByGenre[v.genre] = v.date;
-      countByGenre[v.genre] = (countByGenre[v.genre] || 0) + 1;
+  // 動画のジャンルを、最初に出た順に。[{genre, count}]（同じ日はジャンル名の順）
+  function bsGenreOrder(videos) {
+    const first = {}, count = {};
+    videos.forEach(function (v) {
+      if (!first[v.genre] || v.date < first[v.genre]) first[v.genre] = v.date;
+      count[v.genre] = (count[v.genre] || 0) + 1;
     });
-    const order = Object.keys(firstByGenre).sort(function (a, b) { return firstByGenre[a] < firstByGenre[b] ? -1 : firstByGenre[a] > firstByGenre[b] ? 1 : 0; });
-    const firsts = order.map(function (g) { return {genre: g, date: firstByGenre[g], days: bsDaysBetween(baseDate, firstByGenre[g]), count: countByGenre[g]}; });
-    const shorts = list.filter(function (v) { return v.type === 'shorts'; });
-    const shortInfo = shorts.length ? {count: shorts.length, from: shorts[0].date, to: shorts[shorts.length - 1].date, days: bsDaysBetween(shorts[0].date, shorts[shorts.length - 1].date)} : null;
-    const topGenre = Object.keys(countByGenre).sort(function (a, b) { return countByGenre[b] - countByGenre[a] || (a < b ? -1 : 1); })[0];
-    let gap = null;
-    for (let i = 1; i < list.length; i++) {
-      const d = bsDaysBetween(list[i - 1].date, list[i].date);
-      if (d >= (gapDays || 30) && (!gap || d > gap.days)) gap = {from: list[i - 1].date, to: list[i].date, days: d};
-    }
-    return {baseDate: baseDate, hasMv: !!mv, firsts: firsts, shorts: shortInfo, topGenre: {genre: topGenre, count: countByGenre[topGenre], share: countByGenre[topGenre] / list.length}, order: order, gap: gap, total: list.length};
+    return Object.keys(first).sort(function (a, b) { return first[a] < first[b] ? -1 : first[a] > first[b] ? 1 : a < b ? -1 : 1; })
+      .map(function (g) { return {genre: g, count: count[g]}; });
   }
 
   // 曲とのつながりチェック（シートの直し漏れ探し）。dataEnd までの記録だけを見る。
@@ -7909,7 +7851,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
 <!-- BeStatsShared.html -->
 <script>
-  // BE:STATS の画面どうしで共通の部品（グラフ・出来事・開閉する行・動画の一覧・曲の動画の動き）
+  // BE:STATS の画面どうしで共通の部品（グラフ・出来事・開閉する行・動画の一覧・1曲のページ）
   const BS_PERIODS = [['7', '7日'], ['30', '30日'], ['90', '90日'], ['365', '直近1年'], ['all', '全期間']];
   const BS_EVENT_KINDS = ['release', 'tv', 'year_end', 'summer'];
   // 指標ごとの線の色（値は UniverseTokens の --ui-metric-*）
@@ -8110,8 +8052,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     });
   }
 
-  // ---- YouTube の動画（コンテンツと楽曲で共通） ----
-  // ---- YouTube（Shorts を含める） ----
+  // ---- YouTube の動画（Shorts を含める。コンテンツと楽曲で共通） ----
   const BS_SERIES_VARS = ['--ui-series-1', '--ui-series-2', '--ui-series-3', '--ui-series-4'];
   // 選んで比べるグラフの色（白・赤・グレーの順。見分けやすいように）
   const BS_PICK_COLORS = ['--ui-series-1', '--ui-series-3', '--ui-series-2'];
@@ -8188,24 +8129,23 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function bsSongRecordsHtml_(id, records, dataEnd) {
     if (!bsContentState_().open['story-all-' + id]) return '<section class="bestats-section"><div class="ui-list">' + bsAccordion_('story-all-' + id, '<span class="bestats-row-main"><strong class="ui-strong">記録をすべて見る</strong></span>', '') + '</div></section>';
     const videos = beStatsState.data.youtube.videos.filter(function (v) { return bsVideoSongIds(v).indexOf(id) >= 0 && v.date <= dataEnd; });
-    const m = bsSongMotion(videos, 30);
+    const order = bsGenreOrder(videos);
     let genre = '';
-    if (m) {
+    if (order.length) {
       const color = function (i) { return 'var(' + BS_SERIES_VARS[i % BS_SERIES_VARS.length] + ')'; };
-      const count = function (g) { return videos.filter(function (v) { return v.genre === g; }).length; };
-      const bar = '<span class="ui-progress bestats-stack">' + m.order.map(function (g, i) { return '<span class="ui-progress-fill" style="width:' + (count(g) / videos.length * 100).toFixed(2) + '%;--accent:' + color(i) + '"></span>'; }).join('') + '</span>';
+      const byGenre = function (g) { return videos.filter(function (v) { return v.genre === g; }); };
+      const bar = '<span class="ui-progress bestats-stack">' + order.map(function (o, i) { return '<span class="ui-progress-fill" style="width:' + (o.count / videos.length * 100).toFixed(2) + '%;--accent:' + color(i) + '"></span>'; }).join('') + '</span>';
       const start = videos.reduce(function (a, v) { return v.date < a ? v.date : a; }, '9999');
       const end = videos.reduce(function (a, v) { return v.date > a ? v.date : a; }, '0000');
       const span = Math.max(1, bsDaysBetween(start, end));
-      const rows = m.order.map(function (g, i) {
-        const dots = videos.filter(function (v) { return v.genre === g; }).map(function (v) {
+      const rows = order.map(function (o, i) {
+        const dots = byGenre(o.genre).map(function (v) {
           return '<span class="ui-dot bestats-dot" style="left:' + (2 + bsDaysBetween(start, v.date) / span * 96).toFixed(2) + '%;--accent:' + color(i) + '" title="' + bsSlashDate(v.date) + '"></span>';
         }).join('');
-        return '<div class="bestats-track-row"><span class="bestats-track-label"><span class="ui-dot" style="--accent:' + color(i) + '"></span> ' + escapeHtml(g) + ' <span class="ui-muted">' + count(g) + '</span></span><span class="ui-progress bestats-track">' + dots + '</span></div>';
+        return '<div class="bestats-track-row"><span class="bestats-track-label"><span class="ui-dot" style="--accent:' + color(i) + '"></span> ' + escapeHtml(o.genre) + ' <span class="ui-muted">' + o.count + '</span></span><span class="ui-progress bestats-track">' + dots + '</span></div>';
       }).join('');
-      const lists = m.order.map(function (g) {
-        const list = videos.filter(function (v) { return v.genre === g; });
-        return bsAccordion_('sm-' + id + '-' + g, '<span class="bestats-row-main"><span class="bestats-rank-label">動画：' + escapeHtml(g) + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', bsVideoLinks_(list, 30));
+      const lists = order.map(function (o) {
+        return bsAccordion_('sm-' + id + '-' + o.genre, '<span class="bestats-row-main"><span class="bestats-rank-label">動画：' + escapeHtml(o.genre) + '</span></span><span class="ui-strong bestats-rank-count">' + o.count + '</span>', bsVideoLinks_(byGenre(o.genre), 30));
       }).join('');
       genre = '<h3 class="ui-label bestats-section-title">動画のジャンル</h3>' + bar
         + '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>'
@@ -8745,7 +8685,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       + '<p class="ui-muted bestats-hint">比べる' + (mode === 'member' ? 'メンバー' : 'タグ') + 'を' + BS_PICK_MAX + 'つまで選べます。</p>' + bsPickChips_('tag-' + mode, options, picks, 'ほかのタグ') + '</section>' + chart + ranking;
   }
 
-  // 曲別：曲を選ぶと、その曲の動画の動きが出る
+  // 曲別：曲を選ぶと、その曲のページ（楽曲の詳細と同じ）が出る
   function renderBeStatsYoutubeSong_(dataEnd) {
     const s = bsContentState_(), d = beStatsState.data;
     const counts = {};
@@ -8762,7 +8702,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       }).join('') + '</div></div></section>';
   }
 
-  // 全曲まとめ：ランキングを1つ選んで出す。行を押すとその曲の動画の動きへ
+  // 全曲まとめ：ランキングを1つ選んで出す。行を押すとその曲のページへ
   function renderBeStatsSongRanks_(dataEnd) {
     const s = bsContentState_(), d = beStatsState.data;
     const all = bsSongRankings(d.songs.songs || [], d.youtube.videos, dataEnd, 90);
@@ -8790,7 +8730,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         + bar + '<span class="ui-muted">' + subText(x) + '</span></span><span class="ui-strong bestats-rank-value">' + escapeHtml(valueText(x)) + '</span></button>';
     }).join('');
     return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">全曲まとめ</h2>' + chips
-      + '<p class="ui-muted bestats-hint">' + escapeHtml(def[2]) + '。動画がつながっている ' + all.songCount + ' 曲が対象' + (r.excluded && def[3] ? '（' + escapeHtml(def[3]) + ' ' + r.excluded + ' 曲は対象外）' : '') + '。曲を押すと、その曲の動画の動きが開きます。</p>'
+      + '<p class="ui-muted bestats-hint">' + escapeHtml(def[2]) + '。動画がつながっている ' + all.songCount + ' 曲が対象' + (r.excluded && def[3] ? '（' + escapeHtml(def[3]) + ' ' + r.excluded + ' 曲は対象外）' : '') + '。曲を押すと、その曲のページが開きます。</p>'
       + (r.rows.length ? '<div class="ui-list">' + rows + '</div>' : '<div class="ui-empty">対象の曲がありません</div>')
       + (r.rows.length > s.rankShown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsRank()">もっと見る</button>' : '') + '</section>';
   }
@@ -10048,9 +9988,9 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }
     const draft=coverState.externalDraft;
     app.innerHTML='<h2 class="ui-label cover-section-title">曲を登録する</h2><div class="cover-external-form">'
-      +'<label class="cover-field"><span>曲名</span><input id="coverExternalTitle" type="text" value="'+escapeHtml(draft.title||'')+'" oninput="updateCoverExternalDraft(\'title\',this.value)"></label>'
-      +'<label class="cover-field"><span>原アーティスト</span><input id="coverExternalArtist" type="text" value="'+escapeHtml(draft.artist||'')+'" oninput="updateCoverExternalDraft(\'artist\',this.value)"></label>'
-      +'<label class="cover-field"><span>歌割り</span><textarea id="coverExternalLyrics" rows="14" placeholder="ソウマ&#10;こんにちは&#10;&#10;レン&#10;こんばんは" oninput="updateCoverExternalDraft(\'rawText\',this.value)">'+escapeHtml(draft.rawText||'')+'</textarea></label>'
+      +'<label class="cover-field"><span>曲名</span><input class="ui-input" id="coverExternalTitle" type="text" value="'+escapeHtml(draft.title||'')+'" oninput="updateCoverExternalDraft(\'title\',this.value)"></label>'
+      +'<label class="cover-field"><span>原アーティスト</span><input class="ui-input" id="coverExternalArtist" type="text" value="'+escapeHtml(draft.artist||'')+'" oninput="updateCoverExternalDraft(\'artist\',this.value)"></label>'
+      +'<label class="cover-field"><span>歌割り</span><textarea class="ui-input" id="coverExternalLyrics" rows="14" placeholder="ソウマ&#10;こんにちは&#10;&#10;レン&#10;こんばんは" oninput="updateCoverExternalDraft(\'rawText\',this.value)">'+escapeHtml(draft.rawText||'')+'</textarea></label>'
       +'<button type="button" class="ui-btn ui-btn-solid cover-external-primary" onclick="analyzeCoverExternalLyrics()">歌割りを確認する</button>'
       +'</div>';
     setCanonicalCoverVisualMode('external');
@@ -10098,7 +10038,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const parts=coverState.externalParts||[];
     app.innerHTML='<h2 class="ui-label cover-section-title">歌割りプレビュー</h2><div class="ui-panel cover-external-summary"><strong class="ui-heading">'+escapeHtml(draft.title||'')+'</strong><span class="ui-muted">'+escapeHtml(draft.artist||'')+'</span></div>'
       +'<div class="cover-external-preview">'+parts.map(function(part,index){
-        return '<div class="ui-panel cover-external-part"><label class="cover-field"><span>歌唱者</span><input type="text" value="'+escapeHtml(part.singerLabel||'')+'" oninput="updateCoverExternalPart('+index+',\'singerLabel\',this.value)"></label><label class="cover-field"><span>歌詞</span><textarea rows="4" oninput="updateCoverExternalPart('+index+',\'lyrics\',this.value)">'+escapeHtml(part.lyrics||'')+'</textarea></label></div>';
+        return '<div class="ui-panel cover-external-part"><label class="cover-field"><span>歌唱者</span><input class="ui-input" type="text" value="'+escapeHtml(part.singerLabel||'')+'" oninput="updateCoverExternalPart('+index+',\'singerLabel\',this.value)"></label><label class="cover-field"><span>歌詞</span><textarea class="ui-input" rows="4" oninput="updateCoverExternalPart('+index+',\'lyrics\',this.value)">'+escapeHtml(part.lyrics||'')+'</textarea></label></div>';
       }).join('')+'</div>'
       +'<div class="cover-external-actions"><button type="button" class="ui-btn" onclick="openCoverExternalSongForm(false)">入力に戻る</button><button type="button" class="ui-btn" onclick="startCoverExternalEditor()">カバーを作る</button></div>';
     setCanonicalCoverVisualMode('externalPreview');
@@ -10424,7 +10364,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   window.renderUniverseRecoveryState=function(message,retryCode){
     const text=recoveryEscape_(message||'読み込みに失敗しました。');
     const action=String(retryCode||'').replace(/"/g,'&quot;');
-    return '<section class="universe-recovery-state" role="alert"><div class="universe-recovery-state-inner"><h2>エラー</h2><p>'+text+'</p>'+(action?'<button type="button" class="universe-recovery-retry" onclick="'+action+'">再試行</button>':'')+'</div></section>';
+    return '<section class="universe-recovery-state" role="alert"><div class="universe-recovery-state-inner"><h2 class="ui-heading">エラー</h2><p class="ui-muted">'+text+'</p>'+(action?'<button type="button" class="ui-btn" onclick="'+action+'">再試行</button>':'')+'</div></section>';
   };
 
   let karaokeRetryParams_={};
@@ -10655,7 +10595,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       if(done){done(result);return;}managementState.dirty=false;managementMutationDone_();showToast('保存しました。');moInit_();
     }).withFailureHandler(function(e){moSetBusy_(false);moError_(e.message||e);}).runManagementOperation(Object.assign({userId:getUniverseUserId()},payload));
   }
-  function moSelectHtml_(rows,key,label){return cmField_('moTarget','対象を選択','<select id="moTarget" onchange="moSelect_()">'+cmOptions_(rows,key,label,moState.selected)+'</select>');}
+  function moSelectHtml_(rows,key,label){return cmField_('moTarget','対象を選択','<select class="ui-input" id="moTarget" onchange="moSelect_()">'+cmOptions_(rows,key,label,moState.selected)+'</select>');}
   function moRender_(){
     const p=managementState.params,d=moState.data,host=moHost_();if(!host||!d)return;
     let html='';

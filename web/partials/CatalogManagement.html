@@ -32,10 +32,10 @@
     return '<label class="ui-field management-field cm-field" for="'+id+'"><span>'+cmEscape_(label)+'</span>'+control+'</label>';
   }
   function cmInput_(id,type,value,placeholder){
-    return '<input class="management-input" type="'+type+'" id="'+id+'" value="'+cmEscape_(value||'')+'" placeholder="'+cmEscape_(placeholder||'')+'">';
+    return '<input class="ui-input management-input" type="'+type+'" id="'+id+'" value="'+cmEscape_(value||'')+'" placeholder="'+cmEscape_(placeholder||'')+'">';
   }
   function cmSelect_(id,html){
-    return '<select id="'+id+'">'+html+'</select>';
+    return '<select class="ui-input" id="'+id+'">'+html+'</select>';
   }
   function cmValue_(id){const e=document.getElementById(id);return e?e.value:'';}
   function cmChecked_(id){const e=document.getElementById(id);return !!(e&&e.checked);}
@@ -170,7 +170,7 @@
       '</section><section class="ui-panel management-card">'+
       '<h3 class="ui-heading cm-section">既存項目の非表示・再表示</h3>'+
       '<p class="ui-muted cm-note">項目'+fields.length+'件（表示中 '+active+'件）。非表示にしてもプロフィール値、列、ProfileIDは消えません。</p>'+
-      cmField_('cmProfileFieldTarget','項目','<select id="cmProfileFieldTarget" onchange="cmShowProfileField_()">'+opts+'</select>')+
+      cmField_('cmProfileFieldTarget','項目','<select class="ui-input" id="cmProfileFieldTarget" onchange="cmShowProfileField_()">'+opts+'</select>')+
       '<p id="cmProfileFieldInfo" class="ui-muted cm-note" role="status">項目を選択すると現在の設定を確認できます。</p>'+
       '<div class="cm-actions">'+
         '<button class="ui-btn" type="button" onclick="cmSetProfileFieldActive_(false)">非表示にする</button>'+
@@ -343,7 +343,7 @@
     return '<div class="cm-forms"><section class="ui-panel management-card">'+
       '<h3 class="ui-heading cm-section">ユニットの所属を管理</h3>'+
       cmField_('cmUnitTarget','対象ユニット',
-        '<select id="cmUnitTarget" onchange="cmRenderUnitRoster_()">'+
+        '<select class="ui-input" id="cmUnitTarget" onchange="cmRenderUnitRoster_()">'+
         cmOptions_(units,'GroupID','GroupName',cmState.activeUnitId)+'</select>')+
       '<div id="cmUnitRoster" aria-live="polite"></div></section>'+
       '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">メンバーを追加</h3>'+

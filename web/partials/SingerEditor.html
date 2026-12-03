@@ -34,10 +34,10 @@
     }
     container.innerHTML='<div class="universe-singer-editor-list">'+state.items.map(function(item,index){
       return '<div class="universe-singer-editor-row" data-singer-index="'+index+'">'+
-        '<select class="universe-singer-person" aria-label="Singer">'+optionHtml(item.id)+'</select>'+
-        '<select class="universe-singer-role" aria-label="役割">'+['MAIN','UP','DOWN','SUB'].map(function(role){return '<option value="'+role+'"'+(item.role===role?' selected':'')+'>'+role+'</option>';}).join('')+'</select>'+
-        '<button type="button" class="universe-singer-remove" aria-label="Singerを削除">×</button></div>';
-    }).join('')+'</div><button type="button" class="universe-singer-add">＋ Singer</button>';
+        '<select class="ui-input universe-singer-person" aria-label="Singer">'+optionHtml(item.id)+'</select>'+
+        '<select class="ui-input universe-singer-role" aria-label="役割">'+['MAIN','UP','DOWN','SUB'].map(function(role){return '<option value="'+role+'"'+(item.role===role?' selected':'')+'>'+role+'</option>';}).join('')+'</select>'+
+        '<button type="button" class="ui-btn ui-btn-icon universe-singer-remove" aria-label="Singerを削除">×</button></div>';
+    }).join('')+'</div><button type="button" class="ui-btn universe-singer-add">＋ Singer</button>';
 
     container.querySelectorAll('.universe-singer-editor-row').forEach(function(row){
       const index=Number(row.dataset.singerIndex),person=row.querySelector('.universe-singer-person'),role=row.querySelector('.universe-singer-role'),remove=row.querySelector('.universe-singer-remove');

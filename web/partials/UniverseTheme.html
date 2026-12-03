@@ -17,15 +17,6 @@
   input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--ui-text); }
   input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 
-  /* 画面の中で部品の名前がないボタン・入力欄も、共通の見た目になる（:where で優先度0） */
-  :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(button):not(:where(.ui-back, .utility-btn, .nav-btn, [class*="ui-"])) {
-    min-height: 40px; padding: 0 16px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); background: transparent; color: var(--ui-text);
-    font-family: var(--ui-font); font-size: var(--ui-fs-body-sm); font-weight: 700; letter-spacing: var(--ui-ls-body);
-  }
-  :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(button):not(:where([class*="ui-"])):where([aria-pressed="true"], .is-active, .is-selected, .is-on, .active, .is-current) {
-    border-color: var(--ui-active-bg); background: var(--ui-active-bg); color: var(--ui-active-text);
-  }
-
   /* ============ 1. 文字 ============ */
   .ui-display { margin: 0; color: var(--ui-text); font-family: var(--ui-font-display); font-size: var(--ui-fs-display); font-weight: 900; letter-spacing: var(--ui-ls-display); line-height: .88; text-transform: uppercase; }
   .ui-title { margin: 0; color: var(--ui-text); font-family: var(--ui-font-display); font-size: clamp(34px, 9vw, 48px); font-weight: 900; letter-spacing: -.035em; line-height: .95; text-transform: uppercase; overflow-wrap: anywhere; }
@@ -143,16 +134,15 @@
   .ui-back .ui-back-label { letter-spacing: .18em; }
   @media (hover: hover) { .ui-back:hover::after { background: var(--ui-text); } }
 
-  /* 入力欄：.ui-input と、画面の中の素の入力欄は同じ見た目 */
-  .ui-input,
-  :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]), select, textarea) {
+  /* 入力欄 */
+  .ui-input {
     display: block; width: 100%; min-height: var(--ui-button-h); padding: 0 16px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); background: var(--ui-field-bg); color: var(--ui-text);
     font-family: var(--ui-font); font-size: var(--ui-fs-body); letter-spacing: var(--ui-ls-body); outline: none; -webkit-appearance: none; appearance: none;
   }
-  textarea.ui-input, :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(textarea) { min-height: 120px; padding: 12px 16px; line-height: 1.7; resize: vertical; }
-  .ui-input::placeholder, :where(input, textarea)::placeholder { color: var(--ui-text-sub); }
-  .ui-input:focus, :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(input, select, textarea):focus { border-color: var(--ui-text); background: var(--ui-field-focus); outline: none; }
-  select.ui-input, :where(.page-content, .modal-overlay, .screen-overlay, [class*="-overlay"], [class*="-sheet"], [class*="-dialog"], [class*="-modal"]) :where(select) {
+  textarea.ui-input { min-height: 120px; padding: 12px 16px; line-height: 1.7; resize: vertical; }
+  .ui-input::placeholder { color: var(--ui-text-sub); }
+  .ui-input:focus { border-color: var(--ui-text); background: var(--ui-field-focus); outline: none; }
+  select.ui-input {
     padding-right: 40px; background-image: linear-gradient(45deg, transparent 50%, var(--ui-text) 50%), linear-gradient(135deg, var(--ui-text) 50%, transparent 50%);
     background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat;
   }
@@ -263,8 +253,5 @@
   /* 読み込みに失敗したとき */
   .universe-recovery-state { min-height: 220px; display: grid; place-items: center; padding: 28px 22px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: var(--ui-panel); color: var(--ui-text); text-align: center; }
   .universe-recovery-state-inner { max-width: 520px; display: grid; justify-items: center; gap: 12px; }
-  .universe-recovery-state h2 { margin: 0; font-size: var(--ui-fs-heading); font-weight: 800; letter-spacing: .12em; }
-  .universe-recovery-state p { margin: 0; color: var(--ui-text-sub); font-size: var(--ui-fs-body-sm); line-height: 1.8; }
-  .universe-recovery-retry { min-height: var(--ui-button-h); margin-top: 6px; padding: 0 20px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-radius); background: transparent; color: var(--ui-text); font-family: var(--ui-font-display); font-size: var(--ui-fs-label); font-weight: 800; letter-spacing: var(--ui-ls-label); cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .ui-skeleton, .ui-loading::before { animation: none; } }
 </style>

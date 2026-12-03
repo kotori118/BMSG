@@ -273,9 +273,9 @@
     }
     const draft=coverState.externalDraft;
     app.innerHTML='<h2 class="ui-label cover-section-title">曲を登録する</h2><div class="cover-external-form">'
-      +'<label class="cover-field"><span>曲名</span><input id="coverExternalTitle" type="text" value="'+escapeHtml(draft.title||'')+'" oninput="updateCoverExternalDraft(\'title\',this.value)"></label>'
-      +'<label class="cover-field"><span>原アーティスト</span><input id="coverExternalArtist" type="text" value="'+escapeHtml(draft.artist||'')+'" oninput="updateCoverExternalDraft(\'artist\',this.value)"></label>'
-      +'<label class="cover-field"><span>歌割り</span><textarea id="coverExternalLyrics" rows="14" placeholder="ソウマ&#10;こんにちは&#10;&#10;レン&#10;こんばんは" oninput="updateCoverExternalDraft(\'rawText\',this.value)">'+escapeHtml(draft.rawText||'')+'</textarea></label>'
+      +'<label class="cover-field"><span>曲名</span><input class="ui-input" id="coverExternalTitle" type="text" value="'+escapeHtml(draft.title||'')+'" oninput="updateCoverExternalDraft(\'title\',this.value)"></label>'
+      +'<label class="cover-field"><span>原アーティスト</span><input class="ui-input" id="coverExternalArtist" type="text" value="'+escapeHtml(draft.artist||'')+'" oninput="updateCoverExternalDraft(\'artist\',this.value)"></label>'
+      +'<label class="cover-field"><span>歌割り</span><textarea class="ui-input" id="coverExternalLyrics" rows="14" placeholder="ソウマ&#10;こんにちは&#10;&#10;レン&#10;こんばんは" oninput="updateCoverExternalDraft(\'rawText\',this.value)">'+escapeHtml(draft.rawText||'')+'</textarea></label>'
       +'<button type="button" class="ui-btn ui-btn-solid cover-external-primary" onclick="analyzeCoverExternalLyrics()">歌割りを確認する</button>'
       +'</div>';
     setCanonicalCoverVisualMode('external');
@@ -323,7 +323,7 @@
     const parts=coverState.externalParts||[];
     app.innerHTML='<h2 class="ui-label cover-section-title">歌割りプレビュー</h2><div class="ui-panel cover-external-summary"><strong class="ui-heading">'+escapeHtml(draft.title||'')+'</strong><span class="ui-muted">'+escapeHtml(draft.artist||'')+'</span></div>'
       +'<div class="cover-external-preview">'+parts.map(function(part,index){
-        return '<div class="ui-panel cover-external-part"><label class="cover-field"><span>歌唱者</span><input type="text" value="'+escapeHtml(part.singerLabel||'')+'" oninput="updateCoverExternalPart('+index+',\'singerLabel\',this.value)"></label><label class="cover-field"><span>歌詞</span><textarea rows="4" oninput="updateCoverExternalPart('+index+',\'lyrics\',this.value)">'+escapeHtml(part.lyrics||'')+'</textarea></label></div>';
+        return '<div class="ui-panel cover-external-part"><label class="cover-field"><span>歌唱者</span><input class="ui-input" type="text" value="'+escapeHtml(part.singerLabel||'')+'" oninput="updateCoverExternalPart('+index+',\'singerLabel\',this.value)"></label><label class="cover-field"><span>歌詞</span><textarea class="ui-input" rows="4" oninput="updateCoverExternalPart('+index+',\'lyrics\',this.value)">'+escapeHtml(part.lyrics||'')+'</textarea></label></div>';
       }).join('')+'</div>'
       +'<div class="cover-external-actions"><button type="button" class="ui-btn" onclick="openCoverExternalSongForm(false)">入力に戻る</button><button type="button" class="ui-btn" onclick="startCoverExternalEditor()">カバーを作る</button></div>';
     setCanonicalCoverVisualMode('externalPreview');

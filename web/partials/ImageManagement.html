@@ -6,21 +6,21 @@
     <form id="imageManagementForm" class="image-management-form" onsubmit="return submitImageManagement(event)" hidden>
       <label class="ui-field management-field image-management-field">
         <span>グループ</span>
-        <select id="imageManagementGroup" onchange="changeImageManagementGroup()">
+        <select class="ui-input" id="imageManagementGroup" onchange="changeImageManagementGroup()">
           <option value="">選択してください</option>
         </select>
       </label>
 
       <label class="ui-field management-field image-management-field">
         <span>メンバー</span>
-        <select id="imageManagementMember" onchange="refreshImageManagementExisting()" disabled>
+        <select class="ui-input" id="imageManagementMember" onchange="refreshImageManagementExisting()" disabled>
           <option value="">先にグループを選択してください</option>
         </select>
       </label>
 
       <label class="ui-field management-field image-management-field">
         <span>レア度</span>
-        <select id="imageManagementRarity" onchange="refreshImageManagementExisting()">
+        <select class="ui-input" id="imageManagementRarity" onchange="refreshImageManagementExisting()">
           <option value="">選択してください</option>
           <option value="N">N</option>
           <option value="R">R</option>
@@ -49,7 +49,7 @@
       <form id="imageGroupPhotoForm" class="image-management-form" onsubmit="return submitGroupPhoto(event)" hidden>
         <label class="ui-field management-field image-management-field">
           <span>グループ</span>
-          <select id="imageGroupPhotoGroup" onchange="refreshGroupPhotoStatus()">
+          <select class="ui-input" id="imageGroupPhotoGroup" onchange="refreshGroupPhotoStatus()">
             <option value="">選択してください</option>
           </select>
         </label>
@@ -69,7 +69,7 @@
         <strong class="ui-strong">画像データを修復</strong>
         <small class="ui-muted">Driveに保存されている画像を確認し、画像データとの紐付けを修復します。</small>
       </div>
-      <button id="imageManagementRepairButton" type="button" onclick="confirmImageManagementRepair()">画像データを修復する</button>
+      <button class="ui-btn" id="imageManagementRepairButton" type="button" onclick="confirmImageManagementRepair()">画像データを修復する</button>
     </section>
   </section>
 </div>

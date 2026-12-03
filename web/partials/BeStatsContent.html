@@ -333,7 +333,7 @@
       + '<p class="ui-muted bestats-hint">比べる' + (mode === 'member' ? 'メンバー' : 'タグ') + 'を' + BS_PICK_MAX + 'つまで選べます。</p>' + bsPickChips_('tag-' + mode, options, picks, 'ほかのタグ') + '</section>' + chart + ranking;
   }
 
-  // 曲別：曲を選ぶと、その曲の動画の動きが出る
+  // 曲別：曲を選ぶと、その曲のページ（楽曲の詳細と同じ）が出る
   function renderBeStatsYoutubeSong_(dataEnd) {
     const s = bsContentState_(), d = beStatsState.data;
     const counts = {};
@@ -350,7 +350,7 @@
       }).join('') + '</div></div></section>';
   }
 
-  // 全曲まとめ：ランキングを1つ選んで出す。行を押すとその曲の動画の動きへ
+  // 全曲まとめ：ランキングを1つ選んで出す。行を押すとその曲のページへ
   function renderBeStatsSongRanks_(dataEnd) {
     const s = bsContentState_(), d = beStatsState.data;
     const all = bsSongRankings(d.songs.songs || [], d.youtube.videos, dataEnd, 90);
@@ -378,7 +378,7 @@
         + bar + '<span class="ui-muted">' + subText(x) + '</span></span><span class="ui-strong bestats-rank-value">' + escapeHtml(valueText(x)) + '</span></button>';
     }).join('');
     return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">全曲まとめ</h2>' + chips
-      + '<p class="ui-muted bestats-hint">' + escapeHtml(def[2]) + '。動画がつながっている ' + all.songCount + ' 曲が対象' + (r.excluded && def[3] ? '（' + escapeHtml(def[3]) + ' ' + r.excluded + ' 曲は対象外）' : '') + '。曲を押すと、その曲の動画の動きが開きます。</p>'
+      + '<p class="ui-muted bestats-hint">' + escapeHtml(def[2]) + '。動画がつながっている ' + all.songCount + ' 曲が対象' + (r.excluded && def[3] ? '（' + escapeHtml(def[3]) + ' ' + r.excluded + ' 曲は対象外）' : '') + '。曲を押すと、その曲のページが開きます。</p>'
       + (r.rows.length ? '<div class="ui-list">' + rows + '</div>' : '<div class="ui-empty">対象の曲がありません</div>')
       + (r.rows.length > s.rankShown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsRank()">もっと見る</button>' : '') + '</section>';
   }

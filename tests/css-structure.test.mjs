@@ -113,3 +113,24 @@ test('同じセレクタの同じ性質を同じファイルで二度書かな�
   }
   assert.deepEqual(problems, []);
 });
+
+// 画面のボタン・入力欄には部品の名前（ui-…）をつける。名前のない素のボタンに見た目をつける受け皿は無い。
+// 例外は画面の枠（Styles.html で見た目を決めている閉じる・設定の行・ユーザー選択・検索結果）と、カードの中身（ポーカーの札）だけ。
+const FRAME_CONTROLS = /\b(overlay-close|settings-row|settings-action|user-choice|favorite-member-choice|search-result|poker-slot|utility-[\w-]+|nav-btn|app-menu-[\w-]+)\b/;
+test('画面のボタン・入力欄は部品の名前つき', () => {
+  const problems = [];
+  for (const file of fs.readdirSync(PARTIALS).filter((f) => f.endsWith('.html'))) {
+    if (file === 'AppShell.html') continue; // 枠そのもの（メニュー・上のバー）
+    const html = fs.readFileSync(path.join(PARTIALS, file), 'utf8');
+    for (const m of html.matchAll(/<(button|input|select|textarea)\b([^>]*)>/g)) {
+      const attrs = m[2];
+      if (m[1] === 'input' && /type=\\?["'](checkbox|radio|hidden|file|range|color)/.test(attrs)) continue;
+      if (/\blook\b/.test(attrs)) continue; // 写真タイルかボタンかを変数で選ぶ所（どちらも部品）
+      if (m[1] === 'input' && /class="ui-search[\s"][^<]*(<svg[\s\S]*?<\/svg>)?\s*$/.test(html.slice(Math.max(0, m.index - 400), m.index))) continue; // 検索の枠（.ui-search）の中の入力欄
+      const cls = (attrs.match(/class=\\?["']([^"'\\]*)/) || [])[1] || '';
+      if (/(^|\s)ui-[\w-]+/.test(cls) || FRAME_CONTROLS.test(cls)) continue;
+      problems.push(`${file}:${html.slice(0, m.index).split('\n').length} ${m[0].replace(/\s+/g, ' ').slice(0, 100)}`);
+    }
+  }
+  assert.equal(problems.length, 0, `${problems.length} 件\n` + problems.join('\n'));
+});

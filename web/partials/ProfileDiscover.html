@@ -67,7 +67,7 @@
       return;
     }
     if (profileChemistryState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileChemistryState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileChemistryForDiscover()">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileChemistryState.error, 'loadProfileChemistryForDiscover()');
       return;
     }
 

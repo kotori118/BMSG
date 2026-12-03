@@ -120,7 +120,7 @@
     if (!panel || profileCurrentView !== 'search') return;
     if (profileSearchState.status === 'loading' || profileSearchState.status === 'idle') return renderProfileSearchLoading();
     if (profileSearchState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileSearchState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileSearch(true)">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileSearchState.error, 'loadProfileSearch(true)');
       return;
     }
 
@@ -153,7 +153,7 @@
     }).join('');
 
     const selected = profileSearchState.selected;
-    selectedHost.innerHTML = selected.length ? `<div class="profile-search-selected"><div class="profile-search-selected-head"><span>SELECTED</span><button type="button" onclick="clearProfileSearchTags()">CLEAR</button></div><div class="profile-search-tags">${selected.map(tag => `<button class="ui-chip profile-search-tag active" type="button" data-profile-id="${escapeHtml(tag.profileId)}" data-value="${escapeHtml(tag.value)}" onclick="toggleProfileSearchTag(this)">${escapeHtml(tag.value)}<span aria-hidden="true">×</span></button>`).join('')}</div></div>` : '';
+    selectedHost.innerHTML = selected.length ? `<div class="profile-search-selected"><div class="profile-search-selected-head"><span>SELECTED</span><button class="ui-btn ui-btn-text ui-btn-quiet" type="button" onclick="clearProfileSearchTags()">CLEAR</button></div><div class="profile-search-tags">${selected.map(tag => `<button class="ui-chip profile-search-tag active" type="button" data-profile-id="${escapeHtml(tag.profileId)}" data-value="${escapeHtml(tag.value)}" onclick="toggleProfileSearchTag(this)">${escapeHtml(tag.value)}<span aria-hidden="true">×</span></button>`).join('')}</div></div>` : '';
     fieldsHost.innerHTML = fields || '<div class="ui-empty profile-search-empty">NO TAGS</div>';
     resultsHost.innerHTML = data.results.map(renderProfileSearchMember).join('') || '<div class="ui-empty profile-search-empty">該当なし</div>';
     if (topCount) topCount.textContent = String(data.results.length);

@@ -126,7 +126,7 @@ for (let i = 0; i < 110; i++) {
   const linkable = !['MV・パフォーマンス', 'ダンス', 'Behind'].includes(genre); // MV・ダンス・Behind は下の曲ごとの流れで作る
   addVideo({date, title: `サンプル動画 ${i + 1}`, type: 'normal', genre, songId: linkable && rand() < 0.5 ? pick(songs).SongID : null});
 }
-// 曲ごとの動画の動き：MV→ダンス→Behind→Short。曲ごとに日数を変える（全曲まとめのランキング用）。
+// 曲ごとの動画の流れ：MV→ダンス→Behind→Short。曲ごとに日数を変える（全曲まとめのランキング用）。
 // songs[4] と songs[10] はダンス3日後・Short が長く続く。1曲はダンスが MV より先、1曲は MV なし
 songs.forEach((song, i) => {
   const mv = song.ReleaseDate;

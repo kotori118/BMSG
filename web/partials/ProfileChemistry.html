@@ -210,7 +210,7 @@
     if (!panel || profileCurrentView !== 'chemistry') return;
     if (profileChemistryState.status === 'idle' || profileChemistryState.status === 'loading') return renderProfileChemistryLoading();
     if (profileChemistryState.status === 'error') {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">CONNECTION ERROR</p><h2 class="ui-heading profile-members-state-title">ERROR</h2><p class="profile-panel-copy">${escapeHtml(profileChemistryState.error)}</p><button class="profile-retry-button" type="button" onclick="loadProfileChemistry(true)">再試行</button></article>`;
+      panel.innerHTML = renderUniverseRecoveryState(profileChemistryState.error, 'loadProfileChemistry(true)');
       return;
     }
 
@@ -267,7 +267,7 @@
 
     let comparisonBody = '';
     if (errorA || errorB) {
-      comparisonBody = `<div class="profile-chemistry-detail-error"><p>${escapeHtml(errorA || errorB)}</p><button type="button" onclick="loadProfileChemistryDetail('${escapeHtml(errorA ? memberA.memberId : memberB.memberId)}', true)">再試行</button></div>`;
+      comparisonBody = `<div class="profile-chemistry-detail-error"><p>${escapeHtml(errorA || errorB)}</p><button class="ui-btn ui-btn-compact" type="button" onclick="loadProfileChemistryDetail('${escapeHtml(errorA ? memberA.memberId : memberB.memberId)}', true)">再試行</button></div>`;
     } else if (loading) {
       const row = `<div class="ui-divider-top profile-chemistry-compare-row" aria-hidden="true"><dd><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></dd><dt><span class="ui-skeleton" style="display:block;width:82%;height:10px;margin:auto"></span></dt><dd><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></dd></div>`;
       comparisonBody = `<div class="ui-muted profile-chemistry-compare-head" aria-hidden="true"><strong><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></strong><span>PROFILE</span><strong><span class="ui-skeleton" style="display:block;width:72%;height:12px;margin:auto"></span></strong></div><div class="profile-chemistry-compare-rows">${row}${row}${row}${row}</div>`;

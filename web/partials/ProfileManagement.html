@@ -7,13 +7,13 @@
       <div class="profile-management-selectors">
         <label class="ui-field management-field profile-management-field">
           <span>グループ</span>
-          <select id="profileManagementGroup" onchange="changeProfileManagementGroup()">
+          <select class="ui-input" id="profileManagementGroup" onchange="changeProfileManagementGroup()">
             <option value="">選択してください</option>
           </select>
         </label>
         <label class="ui-field management-field profile-management-field">
           <span>メンバー</span>
-          <select id="profileManagementMember" onchange="changeProfileManagementMember()" disabled>
+          <select class="ui-input" id="profileManagementMember" onchange="changeProfileManagementMember()" disabled>
             <option value="">先にグループを選択してください</option>
           </select>
         </label>
@@ -187,11 +187,11 @@
     const value=profileManagementState.values[field.profileId];
     if(field.isMultiValue){
       const tags=Array.isArray(value)?value:[];
-      return '<div class="profile-management-control" data-profile-id="'+escapeProfileManagementHtml(field.profileId)+'"><span class="ui-label management-label profile-management-label">'+escapeProfileManagementHtml(field.label)+'</span><div class="profile-management-tags" id="'+id+'_tags">'+tags.map(function(tag,index){return renderProfileManagementTag_(field.profileId,tag,index);}).join('')+'</div><div class="profile-management-tag-add"><input class="management-input profile-management-input" id="'+id+'_input" type="text" autocomplete="off"><button class="profile-management-add-button" type="button" onclick="addProfileManagementTag(\''+escapeProfileManagementJs_(field.profileId)+'\')">＋追加</button></div></div>';
+      return '<div class="profile-management-control" data-profile-id="'+escapeProfileManagementHtml(field.profileId)+'"><span class="ui-label management-label profile-management-label">'+escapeProfileManagementHtml(field.label)+'</span><div class="profile-management-tags" id="'+id+'_tags">'+tags.map(function(tag,index){return renderProfileManagementTag_(field.profileId,tag,index);}).join('')+'</div><div class="profile-management-tag-add"><input class="ui-input management-input profile-management-input" id="'+id+'_input" type="text" autocomplete="off"><button class="ui-btn profile-management-add-button" type="button" onclick="addProfileManagementTag(\''+escapeProfileManagementJs_(field.profileId)+'\')">＋追加</button></div></div>';
     }
     const type=field.dataType==='DATE'?'date':field.dataType==='NUMBER'?'number':'text';
     const step=field.dataType==='NUMBER'?' step="any"':'';
-    const input='<input class="management-input profile-management-input" id="'+id+'" data-profile-input="'+escapeProfileManagementHtml(field.profileId)+'" type="'+type+'"'+step+' value="'+escapeProfileManagementHtml(value==null?'':value)+'" autocomplete="off">';
+    const input='<input class="ui-input management-input profile-management-input" id="'+id+'" data-profile-input="'+escapeProfileManagementHtml(field.profileId)+'" type="'+type+'"'+step+' value="'+escapeProfileManagementHtml(value==null?'':value)+'" autocomplete="off">';
     return '<label class="profile-management-control"><span class="ui-label management-label profile-management-label">'+escapeProfileManagementHtml(field.label)+'</span>'+(field.unit?'<span class="profile-management-number-wrap">'+input+'<b class="ui-panel profile-management-unit">'+escapeProfileManagementHtml(field.unit)+'</b></span>':input)+'</label>';
   }
 
