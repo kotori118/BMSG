@@ -217,40 +217,96 @@
     }).join('') + (list.length > (limit || 30) ? '<p class="ui-muted">ほか ' + (list.length - (limit || 30)) + ' 本（新しい順に ' + (limit || 30) + ' 本まで）</p>' : '');
   }
 
-  // 1曲ぶんの「動画の動き」（YouTube の曲別と、楽曲の詳細で共通）
-  function bsSongMotionHtml_(songId, dataEnd) {
-    const videos = beStatsState.data.youtube.videos.filter(function (v) { return bsVideoSongIds(v).indexOf(String(songId)) >= 0 && v.date <= dataEnd; });
-    const m = bsSongMotion(videos, 30);
-    if (!m) return '<div class="ui-empty">この曲に結びついた動画はまだありません</div>';
-    const base = m.hasMv ? 'MV公開' : '最初の動画';
-    const facts = [];
-    m.firsts.forEach(function (f) {
-      if (m.hasMv && f.genre === 'MV・パフォーマンス') { facts.push('MV公開は ' + bsSlashDate(m.baseDate)); return; }
-      facts.push(escapeHtml(f.genre) + 'は' + (f.days === 0 ? base + 'と同じ日' : base + 'の' + bsDaysText(f.days)) + 'から（' + f.count + '本）');
-    });
-    if (m.shorts) {
-      const ended = bsDaysBetween(m.shorts.to, dataEnd) > 90;
-      facts.push(m.shorts.count === 1 ? 'Shortは1本あります（' + bsSlashDate(m.shorts.from) + '）' : 'Shortは' + bsSpanText(m.shorts.days) + (ended ? 'の間、投稿されました' : '続いています') + '（' + m.shorts.count + '本）');
+  // ---- 1曲のページ（楽曲の詳細と、YouTube の曲別で共通） ----
+  function bsSongRanks_(dataEnd) {
+    if (!beStatsState.songRanks || beStatsState.songRanks.dataEnd !== dataEnd) beStatsState.songRanks = {dataEnd: dataEnd, map: bsSongRanks(bsSongs_(), beStatsState.data, dataEnd)};
+    return beStatsState.songRanks.map;
+  }
+
+  // 基準日からの日数：当日／+12日／−3日／+1年2か月
+  function bsOffsetText_(days) {
+    if (days === 0) return '当日';
+    const a = Math.abs(days);
+    return (days > 0 ? '+' : '−') + (a < 60 ? a + '日' : bsSpanText(a));
+  }
+
+  function bsSongStoryHtml_(song, dataEnd) {
+    const id = String(song.SongID), data = beStatsState.data;
+    const all = bsSongRecords(id, data);
+    const upTo = function (list) { return list.filter(function (r) { return r.date <= dataEnd; }); };
+    const records = {tv: upTo(all.tv), live: upTo(all.live), normal: upTo(all.normal), shorts: upTo(all.shorts)};
+    const release = song.ReleaseDate && song.ReleaseDate <= dataEnd ? song.ReleaseDate : '';
+    // ① 見出し
+    const head = '<section class="bestats-section"><h2 class="ui-heading-lg">' + escapeHtml(song.Title) + '</h2><p class="ui-muted">'
+      + (release ? '発売 ' + bsSlashDate(release) + '・発売から' + bsSpanText(bsDaysBetween(release, dataEnd)) : '発売日 未登録') + '</p></section>';
+    // ② 数字のカード＋全曲での順位
+    const rk = bsSongRanks_(dataEnd)[id] || {};
+    const badge = function (r) { return r && r.rank ? '<span class="ui-badge' + (r.rank === 1 ? ' is-active' : '') + '">全' + r.of + '曲中 ' + r.rank + '位</span>' : '<span class="ui-muted">記録なし</span>'; };
+    const card = function (label, value, sub, r) {
+      return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + value + '</p>' + (sub ? '<span class="ui-muted">' + sub + '</span>' : '') + badge(r) + '</article>';
+    };
+    const md = rk.mvDance;
+    const cards = '<section class="bestats-section"><div class="bestats-cards">'
+      + card('TV出演', records.tv.length, '', rk.tv)
+      + card('ライブ披露', records.live.length, '', rk.live)
+      + card('動画', records.normal.length + records.shorts.length, records.shorts.length ? 'うち Short ' + records.shorts.length : '', rk.video)
+      + card('MV→ダンス', md ? bsDaysText(md.value) : '—', md ? '' : 'MV かダンスがまだありません', md ? md : null)
+      + '</div></section>';
+    // ③ この曲のあゆみ
+    const j = bsSongJourney(song, records, dataEnd, 9);
+    const journey = j ? '<section class="bestats-section"><h2 class="ui-label bestats-section-title">この曲のあゆみ</h2><p class="ui-muted bestats-hint">' + (j.baseKind === 'MV' ? 'MV公開' : j.baseKind === '発売' ? '発売日' : '最初の記録') + '（' + bsSlashDate(j.base) + '）から数えた日数です。</p>'
+      + '<ol class="ui-accent-left bestats-journey" style="--accent:var(--ui-line-strong)">' + j.steps.map(function (x) {
+        return '<li class="bestats-journey-row"><span class="ui-heading bestats-journey-day">' + bsOffsetText_(x.days) + '</span><span class="bestats-row-main"><span>' + (x.days === 0 ? '<span class="ui-badge is-active">' + escapeHtml(x.label) + '</span>' : '<strong class="ui-strong">' + escapeHtml(x.label) + '</strong>')
+          + '</span><span class="ui-muted">' + bsSlashDate(x.date) + (x.note ? '　' + escapeHtml(x.note) : '') + '</span></span></li>';
+      }).join('') + '</ol></section>' : '<div class="ui-empty">この曲の記録はまだありません</div>';
+    // ④ 年ごとの露出
+    const y = bsSongYearly(records, dataEnd);
+    let yearly = '';
+    if (y) {
+      const keys = ['tv', 'live', 'video'], names = {tv: 'TV', live: 'ライブ', video: '動画'};
+      beStatsState.pendingChart = {labels: y.years.map(function (v) { return v + '年'; }), keys: keys, counts: {tv: y.tv, live: y.live, video: y.video}, keyLabels: names, stacked: true, colors: BS_PICK_COLORS};
+      let bi = 0;
+      const sum = function (i) { return y.tv[i] + y.live[i] + y.video[i]; };
+      y.years.forEach(function (v, i) { if (sum(i) > sum(bi)) bi = i; });
+      yearly = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">年ごとの露出</h2><div class="ui-panel bestats-chart"><canvas id="beStatsBarChart" aria-label="年ごとの露出"></canvas></div>'
+        + '<p class="ui-muted bestats-hint">いちばん多いのは ' + y.years[bi] + '年 の ' + sum(bi) + ' 件（TV ' + y.tv[bi] + '・ライブ ' + y.live[bi] + '・動画 ' + y.video[bi] + '）</p></section>';
     }
-    facts.push('いちばん多いのは「' + escapeHtml(m.topGenre.genre) + '」で ' + m.topGenre.count + ' 本（' + (m.topGenre.share * 100).toFixed(0) + '%）');
-    if (m.order.length > 1) facts.push('出た順：' + m.order.map(escapeHtml).join(' → '));
-    if (m.gap) facts.push('いちばん長い空白は ' + bsSpanText(m.gap.days) + '（' + bsSlashDate(m.gap.from) + '〜' + bsSlashDate(m.gap.to) + '）');
-    const start = videos.reduce(function (a, v) { return v.date < a ? v.date : a; }, '9999');
-    const end = videos.reduce(function (a, v) { return v.date > a ? v.date : a; }, '0000');
-    const span = Math.max(1, bsDaysBetween(start, end));
-    const rows = m.order.map(function (g, i) {
-      const color = 'var(' + BS_SERIES_VARS[i % BS_SERIES_VARS.length] + ')';
-      const dots = videos.filter(function (v) { return v.genre === g; }).map(function (v) {
-        return '<span class="ui-dot bestats-dot" style="left:' + (2 + bsDaysBetween(start, v.date) / span * 96).toFixed(2) + '%;--accent:' + color + '" title="' + bsSlashDate(v.date) + '"></span>';
+    return head + cards + journey + yearly + bsSongRecordsHtml_(id, records, dataEnd);
+  }
+
+  // ⑤ 記録をすべて見る（ジャンルの内訳・動画の点の並び・一覧）
+  function bsSongRecordsHtml_(id, records, dataEnd) {
+    if (!bsContentState_().open['story-all-' + id]) return '<section class="bestats-section"><div class="ui-list">' + bsAccordion_('story-all-' + id, '<span class="bestats-row-main"><strong class="ui-strong">記録をすべて見る</strong></span>', '') + '</div></section>';
+    const videos = beStatsState.data.youtube.videos.filter(function (v) { return bsVideoSongIds(v).indexOf(id) >= 0 && v.date <= dataEnd; });
+    const m = bsSongMotion(videos, 30);
+    let genre = '';
+    if (m) {
+      const color = function (i) { return 'var(' + BS_SERIES_VARS[i % BS_SERIES_VARS.length] + ')'; };
+      const count = function (g) { return videos.filter(function (v) { return v.genre === g; }).length; };
+      const bar = '<span class="ui-progress bestats-stack">' + m.order.map(function (g, i) { return '<span class="ui-progress-fill" style="width:' + (count(g) / videos.length * 100).toFixed(2) + '%;--accent:' + color(i) + '"></span>'; }).join('') + '</span>';
+      const start = videos.reduce(function (a, v) { return v.date < a ? v.date : a; }, '9999');
+      const end = videos.reduce(function (a, v) { return v.date > a ? v.date : a; }, '0000');
+      const span = Math.max(1, bsDaysBetween(start, end));
+      const rows = m.order.map(function (g, i) {
+        const dots = videos.filter(function (v) { return v.genre === g; }).map(function (v) {
+          return '<span class="ui-dot bestats-dot" style="left:' + (2 + bsDaysBetween(start, v.date) / span * 96).toFixed(2) + '%;--accent:' + color(i) + '" title="' + bsSlashDate(v.date) + '"></span>';
+        }).join('');
+        return '<div class="bestats-track-row"><span class="bestats-track-label"><span class="ui-dot" style="--accent:' + color(i) + '"></span> ' + escapeHtml(g) + ' <span class="ui-muted">' + count(g) + '</span></span><span class="ui-progress bestats-track">' + dots + '</span></div>';
       }).join('');
-      return '<div class="bestats-track-row"><span class="ui-muted bestats-track-label">' + escapeHtml(g) + '</span><span class="ui-progress bestats-track">' + dots + '</span></div>';
-    }).join('');
-    const timeline = '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>';
-    const lists = '<div class="ui-list">' + m.order.map(function (g) {
-      const list = videos.filter(function (v) { return v.genre === g; });
-      return bsAccordion_('sm-' + songId + '-' + g, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(g) + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', bsVideoLinks_(list, 30));
-    }).join('') + '</div>';
-    return '<ul class="bestats-facts">' + facts.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul>' + timeline + lists;
+      const lists = m.order.map(function (g) {
+        const list = videos.filter(function (v) { return v.genre === g; });
+        return bsAccordion_('sm-' + id + '-' + g, '<span class="bestats-row-main"><span class="bestats-rank-label">動画：' + escapeHtml(g) + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', bsVideoLinks_(list, 30));
+      }).join('');
+      genre = '<h3 class="ui-label bestats-section-title">動画のジャンル</h3>' + bar
+        + '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>'
+        + '<div class="ui-list">' + lists + '</div>';
+    }
+    const line = function (r) { return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(r.date) + '</span>　' + escapeHtml(r.title) + (r.detail ? '　<span class="ui-muted">' + escapeHtml(r.detail) + '</span>' : '') + '</p>'; };
+    const group = function (key, label, list) {
+      return bsAccordion_('sr-' + id + '-' + key, '<span class="bestats-row-main"><span class="bestats-rank-label">' + label + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', list.length ? list.map(line).join('') : '<p class="ui-muted bestats-acc-line">記録なし</p>');
+    };
+    return '<section class="bestats-section"><div class="ui-list">' + bsAccordion_('story-all-' + id, '<span class="bestats-row-main"><strong class="ui-strong">記録をすべて見る</strong></span>',
+      genre + '<h3 class="ui-label bestats-section-title">TV・ライブ</h3><div class="ui-list">' + group('tv', 'TV出演', records.tv) + group('live', 'ライブ披露', records.live) + '</div>') + '</div></section>';
   }
 
   // ---- 曲ごとの露出（つながりと楽曲で共通） ----

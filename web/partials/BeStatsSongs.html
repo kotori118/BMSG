@@ -4,15 +4,13 @@
   const BS_SONG_STEP = 30;
 
   function bsSongsState_() {
-    if (!beStatsState.songsView) beStatsState.songsView = {media: {tv: true, live: true, normal: true, shorts: true}, song: '', open: {}, flow: false, check: false, shown: BS_SONG_STEP};
+    if (!beStatsState.songsView) beStatsState.songsView = {media: {tv: true, live: true, normal: true, shorts: true}, song: '', check: false, shown: BS_SONG_STEP};
     return beStatsState.songsView;
   }
 
   function toggleBeStatsSongMedia(k) { const s = bsSongsState_(); s.media[k] = !s.media[k]; s.shown = BS_SONG_STEP; renderBeStatsView(); }
-  function openBeStatsSong(id) { const s = bsSongsState_(); s.song = String(id); s.open = {}; s.flow = false; renderBeStatsView(); scrollAppToTop('auto'); }
+  function openBeStatsSong(id) { const s = bsSongsState_(); s.song = String(id); renderBeStatsView(); scrollAppToTop('auto'); }
   function closeBeStatsSong() { bsSongsState_().song = ''; renderBeStatsView(); }
-  function toggleBeStatsSongOpen(k) { const s = bsSongsState_(); s.open[k] = !s.open[k]; renderBeStatsView(); }
-  function toggleBeStatsSongFlow() { const s = bsSongsState_(); s.flow = !s.flow; renderBeStatsView(); }
   function toggleBeStatsLinkCheck() { const s = bsSongsState_(); s.check = !s.check; renderBeStatsView(); scrollAppToTop('auto'); }
   function showMoreBeStatsSongs() { const s = bsSongsState_(); s.shown += BS_SONG_STEP; renderBeStatsView(); }
 
@@ -20,7 +18,11 @@
     const s = bsSongsState_();
     const songs = beStatsState.data.songs.songs;
     const song = songs.find(function (x) { return String(x.SongID) === s.song; });
-    if (song) { panel.innerHTML = renderBeStatsSongDetail_(song, s); return; }
+    if (song) {
+      panel.innerHTML = renderBeStatsSongDetail_(song);
+      if (beStatsState.pendingChart) { const c = beStatsState.pendingChart; beStatsState.pendingChart = null; drawBeStatsBarChart_(c); }
+      return;
+    }
     s.song = '';
     const dataEnd = (beStatsState.manifest || {}).dataEnd || '';
     if (s.check) { panel.innerHTML = renderBeStatsLinkCheck_(dataEnd); return; }
@@ -68,37 +70,8 @@
       + group('sv', '動画が1本も結びついていない曲', r.songsNoVideo, lines(r.songsNoVideo, function (x) { return escapeHtml(x.Title) + (x.ReleaseDate ? '　<span class="ui-muted">発売 ' + bsSlashDate(x.ReleaseDate) + '</span>' : ''); }));
   }
 
-  function renderBeStatsSongDetail_(song, s) {
-    const data = beStatsState.data;
-    const records = bsSongRecords(song.SongID, data);
-    const h = bsSongHighlights(records);
-    const date = function (d) { return d ? bsSlashDate(d) : '—'; };
-    const counts = {tv: records.tv.length, live: records.live.length, normal: records.normal.length, shorts: records.shorts.length};
-    const tiles = '<div class="bestats-cards">' + BS_SONG_MEDIA.map(function (m) {
-      return '<article class="ui-panel bestats-card"><span class="ui-label">' + m[1] + '</span><p class="ui-num bestats-card-value">' + counts[m[0]] + '</p></article>';
-    }).join('') + '</div>';
-    const pair = function (label, value) { return '<div><dt>' + label + '</dt><dd>' + date(value) + '</dd></div>'; };
-    const dl = '<dl class="ui-dl bestats-dl">' + pair('TV出演 初回', h.tvFirst) + pair('TV出演 最終', h.tvLast) + pair('ライブ披露 初回', h.liveFirst) + pair('ライブ披露 最終', h.liveLast) + pair('MV初', h.mvFirst) + pair('Behind初', h.behindFirst) + '</dl>';
-    const lines = {
-      tv: function (r) { return bsSlashDate(r.date) + '　' + escapeHtml(r.title); },
-      live: function (r) { return bsSlashDate(r.date) + '　' + escapeHtml(r.title) + (r.detail ? '　' + escapeHtml(r.detail) : ''); },
-      normal: function (r) { return bsSlashDate(r.date) + '　' + escapeHtml(r.title); },
-      shorts: function (r) { return bsSlashDate(r.date) + '　' + escapeHtml(r.title); }
-    };
-    const acc = '<div class="ui-list">' + BS_SONG_MEDIA.map(function (m) {
-      const k = m[0], open = !!s.open[k], list = records[k];
-      return '<div class="bestats-acc"><button type="button" class="ui-row bestats-acc-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBeStatsSongOpen(\'' + k + '\')"><span class="bestats-row-main"><strong class="ui-strong">' + m[1] + '</strong></span><span class="ui-strong bestats-rank-count">' + list.length + '</span></button>'
-        + (open ? '<div class="bestats-acc-body">' + (list.length ? list.map(function (r) { return '<p class="bestats-acc-line">' + lines[k](r) + '</p>'; }).join('') : '<p class="ui-muted bestats-acc-line">記録なし</p>') + '</div>' : '') + '</div>';
-    }).join('') + '</div>';
-    const flowItems = bsSongFlow(song, h);
-    const flow = s.flow ? '<ol class="ui-accent-left bestats-flow" style="--accent:var(--ui-line-strong)">' + flowItems.map(function (f) {
-      return '<li><span class="ui-dot"></span><span class="ui-muted">' + bsSlashDate(f.date) + '</span><strong class="ui-strong">' + escapeHtml(f.label) + '</strong></li>';
-    }).join('') + '</ol>' : '';
+  function renderBeStatsSongDetail_(song) {
     return '<div class="bestats-controls"><button type="button" class="ui-btn ui-btn-compact" onclick="closeBeStatsSong()">楽曲一覧へ</button></div>'
-      + '<section class="bestats-section"><h2 class="ui-heading-lg">' + escapeHtml(song.Title) + '</h2><p class="ui-muted">' + (song.ReleaseDate ? '発売 ' + bsSlashDate(song.ReleaseDate) : '発売日 未登録') + '</p></section>'
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">媒体別露出</h2>' + tiles + dl + '</section>'
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">動画の動き</h2>' + bsSongMotionHtml_(song.SongID, (beStatsState.manifest || {}).dataEnd) + '</section>'
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">披露記録</h2>' + acc + '</section>'
-      + '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" aria-pressed="' + (s.flow ? 'true' : 'false') + '" onclick="toggleBeStatsSongFlow()">活動フローを見る</button>' + (s.flow ? (flowItems.length ? flow : '<div class="ui-empty bestats-more">記録がありません</div>') : '') + '</section>';
+      + bsSongStoryHtml_(song, (beStatsState.manifest || {}).dataEnd || '');
   }
 </script>

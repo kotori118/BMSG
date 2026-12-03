@@ -51,7 +51,7 @@
         const data = {};
         BESTATS_FILES.forEach(function (name, i) { data[name.replace('.json', '')] = list[i]; });
         beStatsState.manifest = manifest; if (data.youtube && data.youtube.videos) data.youtube.videos = data.youtube.videos.filter(function (v) { return !bsIsHiddenVideo(v); });
-      beStatsState.data = data; beStatsState.dataSample = beStatsState.sample; beStatsState.exposures = null; beStatsState.tvTitles = null;
+      beStatsState.data = data; beStatsState.dataSample = beStatsState.sample; beStatsState.exposures = null; beStatsState.songRanks = null; beStatsState.tvTitles = null;
       });
     }).catch(function (error) {
       console.error(error);

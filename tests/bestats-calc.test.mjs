@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongHighlights', 'bsSongFlow', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsSongMotion', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -244,18 +244,40 @@ const songData = {
   ]},
 };
 
-test('楽曲：記録・初回最終・活動フロー', () => {
+test('楽曲：記録・あゆみ・年ごとの数', () => {
   const r = api.bsSongRecords('1', songData);
   assert.deepEqual(Array.from(r.tv, (x) => x.date), ['2025-09-01', '2025-02-01']);
   assert.equal(r.tv[0].title, '番組');
   assert.equal(r.live.length, 1);
   assert.equal(r.live[0].detail, '昼公演　会場');
   assert.deepEqual([r.normal.length, r.shorts.length], [3, 1]);
-  const h = api.bsSongHighlights(r);
-  assert.deepEqual({...h}, {tvFirst: '2025-02-01', tvLast: '2025-09-01', liveFirst: '2025-03-01', liveLast: '2025-03-01', mvFirst: '2025-01-04', behindFirst: '2025-01-03'});
-  const flow = api.bsSongFlow({ReleaseDate: '2025-01-03'}, h);
-  assert.deepEqual(Array.from(flow, (x) => x.label), ['発売', 'Behind初', 'MV初', 'TV初', 'ライブ初']);
-  assert.deepEqual(Array.from(api.bsSongFlow({ReleaseDate: ''}, api.bsSongHighlights({tv: [], live: [], normal: [], shorts: []}))), []);
+  const j = JSON.parse(JSON.stringify(api.bsSongJourney({ReleaseDate: '2025-01-03'}, r, '2025-12-31', 9)));
+  assert.equal(j.base, '2025-01-04');
+  assert.equal(j.baseKind, 'MV');
+  assert.deepEqual(j.steps.map((x) => [x.days, x.label]), [[-1, '発売'], [-1, 'Behind'], [0, 'MV公開'], [2, 'Short スタート'], [28, 'TV初披露'], [56, 'ライブ初披露'], [240, '最新']]);
+  assert.equal(j.steps.at(-1).note, 'TV　番組');
+  const cut = JSON.parse(JSON.stringify(api.bsSongJourney({ReleaseDate: '2025-01-03'}, r, '2025-12-31', 6)));
+  assert.deepEqual(cut.steps.map((x) => x.label), ['発売', 'MV公開', 'Short スタート', 'TV初披露', 'ライブ初披露', '最新']);
+  assert.equal(api.bsSongJourney({ReleaseDate: ''}, {tv: [], live: [], normal: [], shorts: []}, '2025-12-31', 9), null);
+  const y = JSON.parse(JSON.stringify(api.bsSongYearly(r, '2026-03-01')));
+  assert.deepEqual(y, {years: ['2025', '2026'], tv: [2, 0], live: [1, 0], video: [4, 0]});
+});
+
+test('楽曲：全曲の中での順位（同じ数は同じ順位、0 件は数えない）', () => {
+  const songs = [{SongID: '1', Title: 'A'}, {SongID: '2', Title: 'B'}, {SongID: '3', Title: 'C'}];
+  const data = {
+    tv: {appearances: [{date: '2025-01-01', songs: [{songId: '1'}, {songId: '2'}]}, {date: '2025-02-01', songs: [{songId: '1'}]}, {date: '2027-01-01', songs: [{songId: '3'}]}]},
+    live: {shows: []},
+    youtube: {videos: [{date: '2025-01-01', songIds: ['2'], type: 'normal', genre: 'MV・パフォーマンス'}, {date: '2025-01-03', songIds: ['2'], type: 'normal', genre: 'ダンス'}, {date: '2025-01-04', songIds: ['3'], type: 'shorts', genre: '楽曲関連Short'}]}
+  };
+  const r = JSON.parse(JSON.stringify(api.bsSongRanks(songs, data, '2026-01-01')));
+  assert.deepEqual(r['1'].tv, {value: 2, rank: 1, of: 2});
+  assert.deepEqual(r['2'].tv, {value: 1, rank: 2, of: 2});
+  assert.deepEqual(r['3'].tv, {value: 0});
+  assert.deepEqual(r['2'].video, {value: 2, shorts: 0, rank: 1, of: 2});
+  assert.deepEqual(r['3'].video, {value: 1, shorts: 1, rank: 2, of: 2});
+  assert.deepEqual(r['2'].mvDance, {value: 2, rank: 1, of: 1});
+  assert.equal(r['1'].mvDance, null);
 });
 
 test('楽曲：一覧は選んだ媒体の合計で並べる', () => {

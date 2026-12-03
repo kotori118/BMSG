@@ -340,9 +340,8 @@
     d.youtube.videos.forEach(function (v) { if (v.date <= dataEnd) bsVideoSongIds(v).forEach(function (id) { counts[id] = (counts[id] || 0) + 1; }); });
     const songs = (d.songs.songs || []).filter(function (x) { return counts[String(x.SongID)]; });
     if (s.song && counts[s.song]) {
-      const song = songs.find(function (x) { return String(x.SongID) === s.song; });
-      return '<div class="bestats-controls"><button type="button" class="ui-btn ui-btn-compact" onclick="selectBeStatsSong(\'\')">曲を選びなおす</button></div>'
-        + '<section class="bestats-section"><h2 class="ui-heading-lg">' + escapeHtml(song ? song.Title : bsSongTitleOf_(s.song)) + '</h2>' + bsSongMotionHtml_(s.song, dataEnd) + '</section>';
+      const song = songs.find(function (x) { return String(x.SongID) === s.song; }) || {SongID: s.song, Title: bsSongTitleOf_(s.song), ReleaseDate: ''};
+      return '<div class="bestats-controls"><button type="button" class="ui-btn ui-btn-compact" onclick="selectBeStatsSong(\'\')">曲を選びなおす</button></div>' + bsSongStoryHtml_(song, dataEnd);
     }
     if (!songs.length) return '<div class="ui-empty">曲に結びついた動画がありません</div>';
     return renderBeStatsSongRanks_(dataEnd) + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">曲を選ぶ</h2><div class="bestats-songpick"><input type="search" class="ui-input" placeholder="曲名で探す" aria-label="曲名で探す" oninput="filterBeStatsSongPick(this.value)">'
