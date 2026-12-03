@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionBuckets', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsMilestonesUpTo', 'bsMilestoneLabel', 'bsNotableMoves', 'bsRange', 'bsLast30', 'bsDayChange', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsActivityItems', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsNormalizeRows', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongWindows', 'bsLongTerm', 'bsSelectionStats', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -225,13 +225,22 @@ test('つながり：発売後の順位は期間が終わった曲だけ。終�
   assert.deepEqual(Array.from(w, (x) => x.complete), [false, false, false]);
 });
 
-test('つながり：長期は2年目以降が来た曲だけ。選曲は組み合わせ', () => {
+test('つながり：長期は2年目以降が来た曲だけ。選曲は組み合わせ・多い順・ご無沙汰・未披露', () => {
   const ex = api.bsSongExposures(songsList, exposureData);
   const rows = api.bsLongTerm(songsList, ex, '2026-11-29');
   assert.deepEqual(Array.from(rows, (r) => [r.song.Title, r.first, r.later]), [['A', 2, 1], ['C', 0, 0]]);
-  const b = api.bsSelectionBuckets(songsList, ex);
-  assert.deepEqual(Array.from(b.both, (s) => s.Title), ['A']);
-  assert.deepEqual(Array.from(b.none, (s) => s.Title), ['B', 'C']);
+  const sel = JSON.parse(JSON.stringify(api.bsSelectionStats(songsList, ex, '0000-01-01', '2026-11-29', '2026-11-29', 90)));
+  const titles = (list) => list.map((x) => x.song.Title);
+  assert.deepEqual(titles(sel.buckets.both), ['A']);
+  assert.deepEqual(titles(sel.buckets.none), ['B', 'C']);
+  assert.deepEqual(sel.top.map((x) => [x.song.Title, x.tv, x.live]), [['A', 2, 1]]);
+  assert.deepEqual(sel.dormant, [{song: songsList[0], last: '2026-03-01', kind: 'tv', days: 273}]);
+  assert.deepEqual(sel.never.map((x) => [x.song.Title, x.days]), [['B', 9], ['C', 546]]);
+  // 期間を絞ると件数と組み合わせが変わる。まだ発売していない曲は入らない。ご無沙汰は minGap 日以上だけ
+  const later = JSON.parse(JSON.stringify(api.bsSelectionStats(songsList, ex, '2026-01-01', '2026-11-29', '2026-11-29', 300)));
+  assert.deepEqual(titles(later.buckets.tvOnly), ['A']);
+  assert.deepEqual(later.dormant, []);
+  assert.equal(JSON.parse(JSON.stringify(api.bsSelectionStats(songsList, ex, '0000-01-01', '2026-11-01', '2026-11-01', 0))).rows.length, 2);
 });
 
 const songData = {

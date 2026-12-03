@@ -71,6 +71,13 @@ await check('BE:STATS 読み込み', async () => {
 for (const view of ['home', 'metrics', 'content', 'links', 'songs']) {
   await check('BE:STATS ' + view, () => run((v) => selectBeStatsView(v), view));
 }
+for (const [tag, extra] of [['trend'], ['after'], ['activity'], ['long'], ['select', 'all'], ['select', '365']]) {
+  await check(`つながり ${tag}${extra ? ' ' + extra : ''}`, () => run(([g, p]) => {
+    selectBeStatsView('links'); const s = bsLinksState_(); s.tag = g; if (p) s.selPeriod = p; renderBeStatsView();
+    if (g === 'select' && beStatsChart && beStatsChart.data.datasets[0].data.length) beStatsChart.options.onClick({}, [{index: 0}]);
+    document.querySelectorAll('#beStatsPanel .bestats-acc-head').forEach((b) => b.click());
+  }, [tag, extra]));
+}
 const tags = await page.evaluate(() => JSON.parse(JSON.stringify(BS_CONTENT_TAGS)));
 for (const media of Object.keys(tags)) {
   for (const [tag] of tags[media]) {

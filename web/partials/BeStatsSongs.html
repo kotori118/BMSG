@@ -10,6 +10,8 @@
 
   function toggleBeStatsSongMedia(k) { const s = bsSongsState_(); s.media[k] = !s.media[k]; s.shown = BS_SONG_STEP; renderBeStatsView(); }
   function openBeStatsSong(id) { const s = bsSongsState_(); s.song = String(id); renderBeStatsView(); scrollAppToTop('auto'); }
+  // ほかの画面（つながりの選曲など）から曲のページを開く
+  function openBeStatsSongPage(id) { const s = bsSongsState_(); s.song = String(id); s.check = false; selectBeStatsView('songs'); scrollAppToTop('auto'); }
   function closeBeStatsSong() { bsSongsState_().song = ''; renderBeStatsView(); }
   function toggleBeStatsLinkCheck() { const s = bsSongsState_(); s.check = !s.check; renderBeStatsView(); scrollAppToTop('auto'); }
   function showMoreBeStatsSongs() { const s = bsSongsState_(); s.shown += BS_SONG_STEP; renderBeStatsView(); }

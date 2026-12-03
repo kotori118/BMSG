@@ -407,14 +407,35 @@
     return rows.sort(function (a, b) { return (b.first + b.later) - (a.first + a.later) || (a.song.Title < b.song.Title ? -1 : 1); });
   }
 
-  // 選曲：TVとライブの組み合わせ（全期間）。{both, liveOnly, tvOnly, none} それぞれ曲の配列
-  function bsSelectionBuckets(songs, exposures) {
-    const out = {both: [], liveOnly: [], tvOnly: [], none: []};
+  // 選曲：TV とライブの披露を曲ごとに。dataEnd までに発売された曲だけ。
+  //  rows＝[{song, tv, live, total}]（from〜to の件数）、buckets＝両方・ライブのみ・TVのみ・どちらもなし（from〜to で）、
+  //  top＝合計の多い順（1件以上）、dormant＝最後の披露から minGap 日以上たった曲（全期間で。長い順。{song, last, kind, days}）、
+  //  never＝一度も披露されていない曲（全期間で。発売の新しい順。{song, days}＝発売からの日数）
+  function bsSelectionStats(songs, exposures, from, to, dataEnd, minGap) {
+    const n = function (list) { return list.filter(function (d) { return d >= from && d <= to; }).length; };
+    const rows = [], buckets = {both: [], liveOnly: [], tvOnly: [], none: []}, dormant = [], never = [];
     songs.forEach(function (s) {
-      const e = exposures[String(s.SongID)], tv = e.tv.length > 0, live = e.live.length > 0;
-      (tv && live ? out.both : live ? out.liveOnly : tv ? out.tvOnly : out.none).push(s);
+      if (s.ReleaseDate && s.ReleaseDate > dataEnd) return;
+      const e = exposures[String(s.SongID)];
+      if (!e) return;
+      const r = {song: s, tv: n(e.tv), live: n(e.live)};
+      r.total = r.tv + r.live;
+      rows.push(r);
+      (r.tv && r.live ? buckets.both : r.live ? buckets.liveOnly : r.tv ? buckets.tvOnly : buckets.none).push(r);
+      const lastTv = e.tv.filter(function (d) { return d <= dataEnd; }).sort().pop() || '';
+      const lastLive = e.live.filter(function (d) { return d <= dataEnd; }).sort().pop() || '';
+      const last = lastTv > lastLive ? lastTv : lastLive;
+      if (!last) never.push({song: s, days: s.ReleaseDate ? bsDaysBetween(s.ReleaseDate, dataEnd) : null});
+      else {
+        const days = bsDaysBetween(last, dataEnd);
+        if (days >= (minGap || 0)) dormant.push({song: s, last: last, kind: last === lastLive ? 'live' : 'tv', days: days});
+      }
     });
-    return out;
+    const byTitle = function (a, b) { return String(a.song.Title) < String(b.song.Title) ? -1 : 1; };
+    const top = rows.filter(function (r) { return r.total > 0; }).sort(function (a, b) { return b.total - a.total || byTitle(a, b); });
+    dormant.sort(function (a, b) { return b.days - a.days || byTitle(a, b); });
+    never.sort(function (a, b) { return String(b.song.ReleaseDate || '') < String(a.song.ReleaseDate || '') ? -1 : String(b.song.ReleaseDate || '') > String(a.song.ReleaseDate || '') ? 1 : byTitle(a, b); });
+    return {rows: rows, buckets: buckets, top: top, dormant: dormant, never: never};
   }
 
   // ---- 楽曲 ----

@@ -42,7 +42,7 @@
     else body = renderBeStatsLinkSelect_(s);
     panel.innerHTML = '<div class="bestats-controls">' + chips + '</div>' + body;
     const c = beStatsState.pendingLinkChart;
-    if (c) { beStatsState.pendingLinkChart = null; if (c.kind === 'trend') { drawBeStatsTrendChart_(c); bsScrollToChart_('beStatsTrendChart'); } else { drawBeStatsBarChart_(c); } }
+    if (c) { beStatsState.pendingLinkChart = null; if (c.kind === 'trend') { drawBeStatsTrendChart_(c); bsScrollToChart_('beStatsTrendChart'); } else if (c.kind === 'scatter') { drawBeStatsScatter_(c); } else { drawBeStatsBarChart_(c); } }
   }
 
   // ---- 推移 ----
@@ -172,14 +172,122 @@
   }
 
   // ---- 選曲 ----
+  // 色：TV＝白、ライブ＝赤（曲のページの年ごとの露出と同じ）
+  const BS_SEL_COLORS = {tv: '--ui-series-1', live: '--ui-series-3'};
+  const BS_SEL_GROUPS = [['both', 'TVとライブの両方', '--ui-series-1'], ['liveOnly', 'ライブのみ', '--ui-series-3'], ['tvOnly', 'TVのみ', '--ui-series-2'], ['none', 'どちらもなし', '--ui-line-strong']];
+  const BS_SEL_GAP = 90;
+  const BS_SEL_STEP = 10;
+
+  function setBeStatsSelPeriod(p) { const s = bsLinksState_(); s.selPeriod = p; s.selPick = ''; renderBeStatsView(); }
+  function showMoreBeStatsDormant() { const s = bsLinksState_(); s.dormantShown = (s.dormantShown || BS_SEL_STEP) + BS_SEL_STEP; renderBeStatsView(); }
+
   function renderBeStatsLinkSelect_(s) {
-    const b = bsSelectionBuckets(bsSongs_(), bsExposures_());
-    const groups = [['both', 'TVとライブの両方'], ['liveOnly', 'ライブのみ'], ['tvOnly', 'TVのみ'], ['none', 'どちらもなし']];
-    const total = bsSongs_().length;
-    return '<section class="bestats-section"><p class="ui-muted bestats-source">TVとライブでの披露（全期間）。全 ' + total + ' 曲</p><div class="ui-list">' + groups.map(function (g) {
-      const list = b[g[0]], open = !!s.open['sel-' + g[0]];
-      return '<div class="bestats-acc"><button type="button" class="ui-row bestats-acc-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBeStatsLinkOpen(\'sel-' + g[0] + '\')"><span class="bestats-row-main"><strong class="ui-strong">' + g[1] + '</strong></span><span class="ui-strong bestats-rank-count">' + list.length + '</span></button>'
-        + (open ? '<div class="bestats-acc-body">' + (list.length ? list.map(function (x) { return '<p class="bestats-acc-line">' + escapeHtml(x.Title) + '</p>'; }).join('') : '<p class="ui-muted bestats-acc-line">なし</p>') + '</div>' : '') + '</div>';
-    }).join('') + '</div></section>';
+    const dataEnd = (beStatsState.manifest || {}).dataEnd || '';
+    const period = s.selPeriod || 'all';
+    const from = period === '365' ? bsAddDays(dataEnd, -364) : '0000-01-01';
+    const r = bsSelectionStats(bsSongs_(), bsExposures_(), from, dataEnd, dataEnd, BS_SEL_GAP);
+    const total = r.rows.length;
+    const songRow = function (song, main, side) {
+      return '<button type="button" class="ui-row bestats-song-row" onclick="openBeStatsSongPage(\'' + escapeHtml(String(song.SongID)).replace(/'/g, '&#39;') + '\')"><span class="bestats-row-main">' + main + '</span>' + (side || '') + '</button>';
+    };
+    const tabs = '<div class="ui-tabs bestats-periods" role="group" aria-label="期間">' + [['all', '全期間'], ['365', '直近1年']].map(function (p) {
+      return '<button type="button" class="ui-tab' + (period === p[0] ? ' active' : '') + '" onclick="setBeStatsSelPeriod(\'' + p[0] + '\')">' + p[1] + '</button>';
+    }).join('') + '</div>';
+    const key = function (cssVar, label) { return '<span class="bestats-key" style="--accent:var(' + cssVar + ')"><span class="ui-dot"></span> ' + label + '</span>'; };
+
+    // ① 全曲マップ
+    const mapped = r.rows.filter(function (x) { return x.total > 0; });
+    beStatsState.pendingLinkChart = {kind: 'scatter', points: mapped.map(function (x) { return {x: x.live, y: x.tv, id: String(x.song.SongID), title: x.song.Title}; })};
+    const map = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">全曲マップ</h2>'
+      + '<p class="ui-muted bestats-hint">1つの点が1曲。横がライブ披露、縦がTV出演の回数で、点線は真ん中の値です。' + (r.buckets.none.length ? 'この期間に0回の ' + r.buckets.none.length + ' 曲は出ていません。' : '') + '</p>'
+      + (mapped.length ? '<div class="ui-panel bestats-chart bestats-chart-map"><canvas id="beStatsScatter" aria-label="全曲マップ"></canvas></div><p class="ui-muted bestats-hint" id="beStatsSelPick">点を押すと曲名が出ます。</p>' : '<div class="ui-empty">この期間の披露はありません</div>') + '</section>';
+
+    // ② 組み合わせ
+    const bar = '<span class="ui-progress bestats-stack">' + BS_SEL_GROUPS.map(function (g) {
+      const n = r.buckets[g[0]].length;
+      return n ? '<span class="ui-progress-fill" style="width:' + (n / Math.max(1, total) * 100).toFixed(2) + '%;--accent:var(' + g[2] + ')"></span>' : '';
+    }).join('') + '</span>';
+    const groups = '<div class="ui-list">' + BS_SEL_GROUPS.map(function (g) {
+      const list = r.buckets[g[0]], open = !!s.open['sel-' + g[0]];
+      return '<div class="bestats-acc"><button type="button" class="ui-row bestats-acc-head" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleBeStatsLinkOpen(\'sel-' + g[0] + '\')"><span class="bestats-row-main"><span class="bestats-key" style="--accent:var(' + g[2] + ')"><span class="ui-dot"></span> <strong class="ui-strong">' + g[1] + '</strong></span></span><span class="ui-muted">' + Math.round(list.length / Math.max(1, total) * 100) + '%</span><span class="ui-strong bestats-rank-count">' + list.length + '</span></button>'
+        + (open ? '<div class="bestats-acc-body">' + (list.length ? list.map(function (x) { return songRow(x.song, '<span>' + escapeHtml(x.song.Title) + '</span>', '<span class="ui-muted">TV ' + x.tv + '・ライブ ' + x.live + '</span>'); }).join('') : '<p class="ui-muted bestats-acc-line">なし</p>') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+    const mix = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">TVとライブの組み合わせ</h2>' + bar + groups + '</section>';
+
+    // ③ よく披露される曲
+    const top10 = r.top.slice(0, 10), max = top10.length ? top10[0].total : 1;
+    const rank = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">よく披露される曲 TOP10</h2><p class="ui-muted bestats-hint">' + key(BS_SEL_COLORS.tv, 'TV') + '　' + key(BS_SEL_COLORS.live, 'ライブ') + '</p>'
+      + (top10.length ? '<div class="ui-list">' + top10.map(function (x, i) {
+        return songRow(x.song, '<span><span class="ui-muted">' + (i + 1) + '</span>　<strong class="ui-strong">' + escapeHtml(x.song.Title) + '</strong></span>'
+          + '<span class="ui-progress bestats-stack bestats-stack-row" style="width:' + (x.total / max * 100).toFixed(1) + '%">'
+          + (x.tv ? '<span class="ui-progress-fill" style="width:' + (x.tv / x.total * 100).toFixed(2) + '%;--accent:var(' + BS_SEL_COLORS.tv + ')"></span>' : '')
+          + (x.live ? '<span class="ui-progress-fill" style="width:' + (x.live / x.total * 100).toFixed(2) + '%;--accent:var(' + BS_SEL_COLORS.live + ')"></span>' : '') + '</span>'
+          + '<span class="ui-muted">TV ' + x.tv + '・ライブ ' + x.live + '</span>', '<span class="ui-strong bestats-rank-count">' + x.total + '</span>');
+      }).join('') + '</div>' : '<div class="ui-empty">この期間の披露はありません</div>') + '</section>';
+
+    // ④ ご無沙汰ランキング（全期間の記録で）
+    const shown = s.dormantShown || BS_SEL_STEP;
+    const dormant = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">ご無沙汰ランキング</h2><p class="ui-muted bestats-hint">最後のTV・ライブ披露から' + BS_SEL_GAP + '日以上たった曲です（全期間の記録で）。</p>'
+      + (r.dormant.length ? '<div class="ui-list">' + r.dormant.slice(0, shown).map(function (x, i) {
+        return songRow(x.song, '<span><span class="ui-muted">' + (i + 1) + '</span>　<strong class="ui-strong">' + escapeHtml(x.song.Title) + '</strong></span><span class="ui-muted">最後は ' + bsSlashDate(x.last) + '（' + (x.kind === 'live' ? 'ライブ' : 'TV') + '）</span>',
+          '<span class="ui-strong bestats-rank-value">' + bsSpanText(x.days) + '</span>');
+      }).join('') + '</div>' + (r.dormant.length > shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsDormant()">もっと見る</button>' : '') : '<div class="ui-empty">' + BS_SEL_GAP + '日以上あいている曲はありません</div>') + '</section>';
+
+    // ⑤ まだ披露されていない曲（全期間の記録で）
+    const never = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">まだ披露されていない曲</h2><p class="ui-muted bestats-hint">TV・ライブの記録がない曲です（全期間の記録で。発売の新しい順）。</p>'
+      + (r.never.length ? '<div class="ui-list">' + r.never.map(function (x) {
+        return songRow(x.song, '<strong class="ui-strong">' + escapeHtml(x.song.Title) + '</strong><span class="ui-muted">' + (x.song.ReleaseDate ? '発売 ' + bsSlashDate(x.song.ReleaseDate) + '・発売から' + bsSpanText(x.days) : '発売日 未登録') + '</span>');
+      }).join('') + '</div>' : '<div class="ui-empty">すべての曲が披露されています</div>') + '</section>';
+
+    return '<p class="ui-muted bestats-source">TVとライブでの披露。発売済みの ' + total + ' 曲</p><div class="bestats-controls">' + tabs + '</div>' + map + mix + rank + dormant + never;
+  }
+
+  // 全曲マップ（散布図）。点を押すと下に曲名と「曲のページへ」が出る
+  function drawBeStatsScatter_(c) {
+    destroyBeStatsChart();
+    const canvas = document.getElementById('beStatsScatter');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const sub = uiCssVar('--ui-text-sub'), grid = uiCssVar('--ui-line'), dot = uiCssVar('--ui-series-1'), picked = uiCssVar('--ui-series-3');
+    const median = function (vals) { const v = vals.slice().sort(function (a, b) { return a - b; }); return v.length ? v[Math.floor((v.length - 1) / 2)] : 0; };
+    const mx = median(c.points.map(function (p) { return p.x; })), my = median(c.points.map(function (p) { return p.y; }));
+    const at = function (p) { return c.points.filter(function (q) { return q.x === p.x && q.y === p.y; }); };
+    const quadrants = {
+      id: 'bsQuadrants',
+      beforeDatasetsDraw: function (chart) {
+        const a = chart.chartArea, x = chart.scales.x.getPixelForValue(mx), y = chart.scales.y.getPixelForValue(my), ctx = chart.ctx;
+        ctx.save(); ctx.strokeStyle = uiCssVar('--ui-line-strong'); ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.moveTo(a.left, y); ctx.lineTo(a.right, y); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = sub; ctx.font = '11px ' + uiCssVar('--ui-font');
+        ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('両方で多い', a.right - 4, a.top + 4);
+        ctx.textAlign = 'left'; ctx.fillText('TVで多い', a.left + 4, a.top + 4);
+        ctx.textBaseline = 'bottom'; ctx.fillText('どちらも少ない', a.left + 4, a.bottom - 4);
+        ctx.textAlign = 'right'; ctx.fillText('ライブで多い', a.right - 4, a.bottom - 4);
+        ctx.restore();
+      }
+    };
+    const pick = function (p) {
+      const el = document.getElementById('beStatsSelPick');
+      const list = at(p);
+      bsLinksState_().selPick = p.id;
+      chart.data.datasets[0].pointBackgroundColor = c.points.map(function (q) { return q.x === p.x && q.y === p.y ? picked : dot; });
+      chart.update('none');
+      if (el) el.innerHTML = list.map(function (q) {
+        return '<button type="button" class="ui-btn ui-btn-compact bestats-pick-song" onclick="openBeStatsSongPage(\'' + escapeHtml(q.id).replace(/'/g, '&#39;') + '\')">' + escapeHtml(q.title) + '（TV ' + q.y + '・ライブ ' + q.x + '）→</button>';
+      }).join('');
+    };
+    const chart = beStatsChart = new Chart(canvas, {
+      type: 'scatter',
+      data: {datasets: [{data: c.points, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: dot, pointBorderWidth: 0}]},
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (x) { return x.raw.title + '（TV ' + x.raw.y + '・ライブ ' + x.raw.x + '）'; }}}},
+        onClick: function (e, items) { if (items.length) pick(c.points[items[0].index]); },
+        scales: {
+          x: {beginAtZero: true, grid: {color: grid}, ticks: {color: sub, precision: 0, maxTicksLimit: 6}, title: {display: true, text: 'ライブ披露', color: sub}},
+          y: {beginAtZero: true, grid: {color: grid}, ticks: {color: sub, precision: 0, maxTicksLimit: 6}, title: {display: true, text: 'TV出演', color: sub}}
+        }
+      },
+      plugins: [quadrants]
+    });
   }
 </script>
