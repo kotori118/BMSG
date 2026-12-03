@@ -80,7 +80,7 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 - DATA 画面の「04 活動分析」。上のタブ 5 つ（ホーム / 指標 / コンテンツ / つながり / 楽曲）。画面は `web/partials/BeStats*.html`、計算（画面に触らない関数）は `BeStatsCalc.html`（`tests/bestats-calc.test.mjs` が同じものを動かす）。
 - データは Cloudflare R2 の JSON（`manifest.json` と 6 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
-- 配信側：`.github/workflows/bestats.yml` が毎日 22:30（日本時間）に `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
+- 配信側：`.github/workflows/bestats.yml` が毎日 22:17（予備で朝 5:47 にも。日本時間）に `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
 - 画面をまたいで使う部品（グラフ・出来事・開閉する行・動画の一覧・曲の動画の動き）は `BeStatsShared.html`。
 - YouTube：投稿本数 / ジャンル（推移グラフと割合）/ ハッシュタグ（Shorts のタイトルの # だけ。メンバー別・組み合わせ・ランキング）/ 曲別（曲ごとの動画の動き。楽曲の詳細にも同じものを出す）。メンバーは Core DB 02_Members の BE:FIRST（G1）の 6 人で、名簿にない名前や、`scripts/bestats/config.mjs` の `HIDDEN_*` に当たる動画は配信の時点で除く（画面側でも除く）。
 - ホームの「今日は何の日」：リリース・曲ごとの MV 公開・TV 初披露・ライブ初披露の n 周年（今日の分。無ければ 30 日以内）。楽曲の「曲とのつながりチェック」：曲が付いていない動画、曲名の分からない曲ID、披露曲なしの出演、セットリストの無い公演、動画が無い曲（シートの直し漏れ探し）。

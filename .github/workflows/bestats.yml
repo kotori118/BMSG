@@ -1,11 +1,13 @@
 name: BE:STATS data
 
-# 毎日 22:30（日本時間）に、正本のスプレッドシートから JSON を作って Cloudflare R2 に置く。
+# 毎日 22:17（日本時間）に、正本のスプレッドシートから JSON を作って Cloudflare R2 に置く。
+# GitHub の予定実行は混むと遅れるので、朝 5:47 にも予備で動かす（同じデータを作り直すだけなので、2 回動いても問題ない）。
 # Muse の定例（21:37）のあとに動く。手動で動かすときは、GitHub の Actions 画面から「Run workflow」。
 # 手動のときは「dry_run」を true にすると、作るだけで R2 には送らない（最初の確認用）。
 on:
   schedule:
-    - cron: '30 13 * * *'
+    - cron: '17 13 * * *'
+    - cron: '47 20 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -26,10 +28,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
