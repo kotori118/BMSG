@@ -79,7 +79,7 @@ async function main() {
 
   const common = {accountId: need('R2_ACCOUNT_ID'), bucket: BUCKET, accessKeyId: need('R2_ACCESS_KEY_ID'), secretAccessKey: need('R2_SECRET_ACCESS_KEY'),
     contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300'};
-  // 先に6つのデータ、最後に manifest（揃ってから切り替える）
+  // 先にデータ、最後に manifest（揃ってから切り替える）
   for (const name of [...FILES, 'manifest.json']) {
     await putObject({...common, key: name, body: bodies[name]});
     console.log(`置きました: ${name}`);

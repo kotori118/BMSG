@@ -602,42 +602,24 @@
       .sort(function (x, y) { return y.count - x.count || order[x.a] - order[y.a] || order[x.b] - order[y.b]; });
   }
 
-  // 記念日（今日は何の日）。today から ahead 日先までに来る「n 周年」。
-  //  元になる日：リリース（events.json の release）、曲ごとの MV 公開・TV 初披露・ライブ初披露。1 年未満は出さない。
-  //  [{date（今年の記念日）, from（元の日）, years, days（あと何日。0＝今日）, kind, label}] 近い順
-  function bsAnniversaries(data, today, ahead) {
-    const songs = (data.songs && data.songs.songs) || [];
-    const title = {}; songs.forEach(function (s) { title[String(s.SongID)] = s.Title; });
-    const src = [];
-    ((data.events && data.events.events) || []).forEach(function (e) { if (e.kind === 'release') src.push({from: e.date, kind: 'リリース', label: e.name}); });
-    const firstOf = function (list, kind, suffix) {
-      const seen = {};
-      list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (r) {
-        if (seen[r.songId] || !title[r.songId]) return;
-        seen[r.songId] = true; src.push({from: r.date, kind: kind, label: '「' + title[r.songId] + '」' + suffix + (r.where ? '（' + r.where + '）' : '')});
-      });
-    };
-    firstOf(((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス'; })
-      .reduce(function (acc, v) { bsVideoSongIds(v).forEach(function (id) { acc.push({date: v.date, songId: id}); }); return acc; }, []), 'MV', 'MV公開');
-    const programName = {}; ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
-    const tv = []; ((data.tv && data.tv.appearances) || []).forEach(function (a) { (a.songs || []).forEach(function (sg) { tv.push({date: a.date, songId: String(sg.songId), where: programName[a.programId] || ''}); }); });
-    firstOf(tv, 'TV', 'TV初披露');
-    const live = []; ((data.live && data.live.shows) || []).forEach(function (sh) { (sh.setlist || []).forEach(function (sg) { if (sg.counted) live.push({date: sh.date, songId: String(sg.songId), where: sh.title}); }); });
-    firstOf(live, 'ライブ', 'ライブ初披露');
-    const leap = function (y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; };
-    const on = function (y, md) { return md === '02-29' && !leap(y) ? y + '-02-28' : y + '-' + md; };
-    const ty = Number(today.slice(0, 4)), out = [];
-    src.forEach(function (s) {
-      if (!s.from) return;
-      const md = s.from.slice(5);
-      let date = on(ty, md);
-      if (date < today) date = on(ty + 1, md);
-      const years = Number(date.slice(0, 4)) - Number(s.from.slice(0, 4));
-      const days = bsDaysBetween(today, date);
-      if (years >= 1 && days <= ahead) out.push({date: date, from: s.from, years: years, days: days, kind: s.kind, label: s.label});
-    });
-    return out.sort(function (a, b) { return a.days - b.days || (a.label < b.label ? -1 : 1); });
+  // 今日（日本時間）の日付 YYYY-MM-DD
+  function bsTodayJst() {
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   }
+
+  // 今日は何の日：記念日のもと（anniversaries.json の items）から、today と同じ月日で 1 年以上たったもの。
+  //  2/29 の日は、うるう年でない年は 2/28 に出す。[{from, kind, label, years}]（年数の大きい順）
+  function bsAnniversariesOn(items, today) {
+    const y = Number(today.slice(0, 4)), md = today.slice(5);
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    return (items || []).filter(function (a) {
+      if (!a.from || a.from.slice(0, 4) >= today.slice(0, 4)) return false;
+      const m = a.from.slice(5);
+      return m === md || (!leap && m === '02-29' && md === '02-28');
+    }).map(function (a) { return {from: a.from, kind: a.kind, label: a.label, years: y - Number(a.from.slice(0, 4))}; })
+      .sort(function (a, b) { return b.years - a.years || (a.label < b.label ? -1 : 1); });
+  }
+
 
   // 全曲まとめ（曲別のランキング）。対象＝動画が1本以上つながっている曲。dataEnd までの動画だけ。
   //  mvDance / mvBehind：MV（MV・パフォーマンスの最初）から、ダンス / Behind の最初までの日数（短い順。MV より前は負の数で先頭）

@@ -1,11 +1,7 @@
 <script>
-  // BE:STATS ホーム：今日は何の日 → 注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
+  // BE:STATS ホーム：注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
   const BS_HOME_CARD_IDS = ['spotify_monthly_listeners', 'youtube_total_views', 'spotify_followers', 'youtube_subscribers', 'instagram_followers_official', 'x_followers_official'];
   const BS_ACTIVITY_STEP = 5;
-
-  function bsTodayJst() {
-    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  }
 
   function bsSparkline(series, endDate) {
     const from = bsAddDays(endDate, -29);
@@ -20,20 +16,6 @@
       return x.toFixed(1) + ',' + y.toFixed(1);
     }).join(' ');
     return '<svg class="ui-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="' + points + '"/></svg>';
-  }
-
-  // 今日は何の日：今日の記念日。無ければ 30 日以内に来る記念日（近い順に 5 件）
-  function renderBeStatsAnniversary_() {
-    const today = bsTodayJst();
-    const list = bsAnniversaries(beStatsState.data, today, 30);
-    const todays = list.filter(function (a) { return a.days === 0; });
-    const show = todays.length ? todays : list.slice(0, 5);
-    if (!show.length) return '';
-    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + (todays.length ? '今日は何の日' : 'もうすぐ記念日') + '</h2><div class="ui-list">'
-      + show.map(function (a) {
-        return '<div class="ui-row ui-row-plain bestats-act"><span class="ui-badge">' + escapeHtml(a.kind) + '</span><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(a.label) + ' から ' + a.years + ' 年</strong>'
-          + '<span class="ui-muted">' + (a.days === 0 ? '今日' : 'あと ' + a.days + ' 日（' + bsSlashDate(a.date) + '）') + '　元の日 ' + bsSlashDate(a.from) + '</span></span></div>';
-      }).join('') + '</div></section>';
   }
 
   function renderBeStatsNotable_(metrics, daily, dataEnd) {
@@ -95,7 +77,7 @@
   function renderBeStatsHome(panel) {
     const d = beStatsState.data, m = beStatsState.manifest || {};
     const metrics = d.metrics.metrics, daily = d.metrics.daily;
-    panel.innerHTML = renderBeStatsAnniversary_() + renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
+    panel.innerHTML = renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
       + renderBeStatsCards_(metrics, daily)
       + renderBeStatsActivity_();
   }

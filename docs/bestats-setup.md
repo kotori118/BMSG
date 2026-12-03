@@ -168,5 +168,5 @@ BE:STATS の数字は、毎日 22:17（日本時間。予備で朝 5:47 にも�
 ## 仕組み（メモ）
 
 - 実行するコード：`scripts/bestats/build.mjs`（変換は `scripts/bestats/lib/transform.mjs`）。自動実行の設定：`.github/workflows/bestats.yml`。
-- 6 つのデータ（`metrics` `youtube` `tv` `live` `songs` `events`）を先に置き、最後に `manifest.json` を置きます。途中で止まっても、前日の版が見えます。
+- 7 つのデータ（`metrics` `youtube` `tv` `live` `songs` `events` `anniversaries`）を先に置き、最後に `manifest.json` を置きます。途中で止まっても、前日の版が見えます。
 - 置き場の URL を変える（カスタムドメインにする）ときは、`web/config.js` の `BMSG_BESTATS_URL` の 1 行と、`scripts/bestats/config.mjs` の `PUBLIC_URL` を直します。

@@ -20,6 +20,9 @@
     },
     "events.json": {
       "rows": 35
+    },
+    "anniversaries.json": {
+      "rows": 47
     }
   }
 }

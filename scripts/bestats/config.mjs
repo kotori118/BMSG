@@ -10,7 +10,7 @@ export const SOURCES = {
 
 export const BUCKET = 'bmsg-bestats-json';
 export const PUBLIC_URL = 'https://pub-8a6efe7a6b2148ea98d189fb30dce283.r2.dev';
-export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json'];
+export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json'];
 export const BEFIRST_ARTIST_ID = 'G1';
 // 画面にも集計にも出さない名前（どんな場合も、メンバー一覧から外す）
 export const HIDDEN_MEMBER_NAMES = ['RYOKI'];

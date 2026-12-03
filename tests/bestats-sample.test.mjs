@@ -15,6 +15,7 @@ test('BE:STATS サンプル：manifest の件数が各ファイルと合って�
     'live.json': read('live.json').shows.length,
     'songs.json': read('songs.json').songs.length,
     'events.json': read('events.json').events.length,
+    'anniversaries.json': read('anniversaries.json').items.length,
   };
   assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(rows).sort());
   for (const [name, count] of Object.entries(rows)) assert.equal(manifest.files[name].rows, count, name);

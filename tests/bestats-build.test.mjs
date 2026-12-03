@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {buildMembers, isHiddenTitle, splitSongIds, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {buildMembers, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -189,7 +189,7 @@ test('全部：manifest（日本時間の version・dataEnd・件数）と、配
   assert.equal(r.manifest.dataEnd, '2026-11-09');
   assert.equal(r.manifest.files['metrics.json'].rows, 40);
   assert.equal(r.manifest.files['songs.json'].rows, 3);
-  assert.deepEqual(Object.keys(r.files), ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json']);
+  assert.deepEqual(Object.keys(r.files), ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json']);
   assert.deepEqual(checkBuild(r), []);
   assert.equal(r.warnings.length >= 1, true);
   const broken = buildAll({...fakeSheets(), metrics: [['date', 'metric', 'value']]});
@@ -279,4 +279,20 @@ test('YouTube：SongID の欄が複数（「/」区切り）のときは分け�
   assert.equal(byId.A1.songId, '1065');
   assert.deepEqual(byId.A2.songIds, []);
   assert.equal(byId.A2.songId, null);
+});
+
+test('記念日のもと：リリース・曲ごとの MV 公開／TV 初披露／ライブ初披露（最初の1回だけ、曲一覧にある曲だけ）', () => {
+  const songs = {songs: [{SongID: '1', Title: 'A'}, {SongID: '2', Title: 'B'}]};
+  const youtube = {videos: [
+    {date: '2024-03-01', type: 'normal', genre: 'MV・パフォーマンス', songIds: ['1', '2']},
+    {date: '2024-02-01', type: 'normal', genre: 'MV・パフォーマンス', songIds: ['1']},
+    {date: '2024-01-01', type: 'shorts', genre: 'MV・パフォーマンス', songIds: ['2']}]};
+  const tv = {programs: [{programId: 'P', name: '番組'}], appearances: [{date: '2024-05-01', programId: 'P', songs: [{songId: '2'}, {songId: '9'}]}, {date: '2024-06-01', programId: 'P', songs: [{songId: '2'}]}]};
+  const live = {shows: [{date: '2024-07-01', title: 'L', setlist: [{songId: '1', counted: false}]}, {date: '2024-08-01', title: 'L2', setlist: [{songId: '1', counted: true}]}]};
+  const events = {events: [{date: '2024-01-10', kind: 'release', name: 'CD'}, {date: '2024-01-11', kind: 'tv', name: 'x'}]};
+  const r = buildAnniversaries(songs, youtube, tv, live, events);
+  assert.deepEqual(r.json.items.map((x) => [x.from, x.kind, x.label]), [
+    ['2024-01-10', 'リリース', 'CD'], ['2024-02-01', 'MV', '「A」MV公開'], ['2024-03-01', 'MV', '「B」MV公開'],
+    ['2024-05-01', 'TV', '「B」TV初披露（番組）'], ['2024-08-01', 'ライブ', '「A」ライブ初披露（L2）']]);
+  assert.equal(r.rows, 5);
 });

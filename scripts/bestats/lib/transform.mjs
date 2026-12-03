@@ -250,6 +250,30 @@ const jstIso = (date) => {
 };
 
 /** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases, songs} それぞれ2次元配列 */
+/**
+ * 記念日のもとになる日（Universe のホームの「今日は何の日」用）。今日に当たるかは画面で見る。
+ * リリース（events の release）と、曲ごとの MV 公開（通常動画の MV・パフォーマンスの最初）・TV 初披露・ライブ初披露（集計対象の曲）。
+ * {items: [{from, kind, label}]}（from の古い順）
+ */
+export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eventsJson) {
+  const title = new Map(songsJson.songs.map((s) => [String(s.SongID), s.Title]));
+  const items = eventsJson.events.filter((e) => e.kind === 'release').map((e) => ({from: e.date, kind: 'リリース', label: e.name}));
+  const firstOf = (list, kind, suffix) => {
+    const seen = new Set();
+    [...list].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).forEach((r) => {
+      if (seen.has(r.songId) || !title.has(r.songId)) return;
+      seen.add(r.songId);
+      items.push({from: r.date, kind, label: `「${title.get(r.songId)}」${suffix}${r.where ? `（${r.where}）` : ''}`});
+    });
+  };
+  firstOf(youtubeJson.videos.filter((v) => v.type !== 'shorts' && v.genre === 'MV・パフォーマンス').flatMap((v) => v.songIds.map((id) => ({date: v.date, songId: String(id)}))), 'MV', 'MV公開');
+  const programName = new Map(tvJson.programs.map((p) => [p.programId, p.name]));
+  firstOf(tvJson.appearances.flatMap((a) => a.songs.map((sg) => ({date: a.date, songId: String(sg.songId), where: programName.get(a.programId) || ''}))), 'TV', 'TV初披露');
+  firstOf(liveJson.shows.flatMap((sh) => sh.setlist.filter((sg) => sg.counted).map((sg) => ({date: sh.date, songId: String(sg.songId), where: sh.title}))), 'ライブ', 'ライブ初披露');
+  items.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  return {json: {items}, rows: items.length};
+}
+
 export function buildAll(sheets, now = new Date()) {
   const releaseDates = readReleaseDates(sheets.liveReleases || []);
   const songs = buildSongs(sheets.songs);
@@ -258,8 +282,9 @@ export function buildAll(sheets, now = new Date()) {
   const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
   const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
   const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);
-  const files = {'metrics.json': metrics.json, 'youtube.json': youtube.json, 'tv.json': tv.json, 'live.json': live.json, 'songs.json': songs.json, 'events.json': events.json};
-  const rows = {'metrics.json': metrics.rows, 'youtube.json': youtube.rows, 'tv.json': tv.rows, 'live.json': live.rows, 'songs.json': songs.rows, 'events.json': events.rows};
+  const anniversaries = buildAnniversaries(songs.json, youtube.json, tv.json, live.json, events.json);
+  const files = {'metrics.json': metrics.json, 'youtube.json': youtube.json, 'tv.json': tv.json, 'live.json': live.json, 'songs.json': songs.json, 'events.json': events.json, 'anniversaries.json': anniversaries.json};
+  const rows = {'metrics.json': metrics.rows, 'youtube.json': youtube.rows, 'tv.json': tv.rows, 'live.json': live.rows, 'songs.json': songs.rows, 'events.json': events.rows, 'anniversaries.json': anniversaries.rows};
   const manifest = {
     version: jstIso(now), generatedAt: jstIso(now), dataEnd: metrics.dataEnd,
     files: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, {rows: v}])),
@@ -276,7 +301,8 @@ export function buildAll(sheets, now = new Date()) {
 export function checkBuild({files, manifest}) {
   const problems = [];
   if (!manifest.dataEnd) problems.push('dataEnd が決まらない（指標_日次が空？）');
-  for (const [name, info] of Object.entries(manifest.files)) if (!info.rows) problems.push(`${name} の件数が0`);
+  // 記念日は 0 件でも配信を止めない（ほかのデータから作るおまけなので）
+  for (const [name, info] of Object.entries(manifest.files)) if (!info.rows && name !== 'anniversaries.json') problems.push(`${name} の件数が0`);
   if (files['metrics.json'].daily.length < 30) problems.push('指標の日数が少なすぎる');
   return problems;
 }

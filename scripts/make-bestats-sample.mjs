@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {buildEvents} from './bestats/lib/transform.mjs';
+import {buildEvents, buildAnniversaries} from './bestats/lib/transform.mjs';
 
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'bestats-sample');
 const DATA_END = '2026-11-29';
@@ -163,6 +163,8 @@ const releaseDates = new Map();
 for (const sg of songs) if (sg.CDTitle && (!releaseDates.has(sg.CDTitle) || sg.ReleaseDate > releaseDates.get(sg.CDTitle))) releaseDates.set(sg.CDTitle, sg.ReleaseDate);
 const events = buildEvents({songs}, {programs, appearances}, daily[0].date, DATA_END, releaseDates).json.events;
 
+const anniversaries = buildAnniversaries({songs}, {videos}, {programs, appearances}, {shows}, {events}).json.items;
+
 const files = {
   'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
   'youtube.json': {videos, members},
@@ -170,8 +172,9 @@ const files = {
   'live.json': {tours, shows},
   'songs.json': {songs},
   'events.json': {events},
+  'anniversaries.json': {items: anniversaries},
 };
-const rows = {'metrics.json': daily.length, 'youtube.json': videos.length, 'tv.json': appearances.length, 'live.json': shows.length, 'songs.json': songs.length, 'events.json': events.length};
+const rows = {'metrics.json': daily.length, 'youtube.json': videos.length, 'tv.json': appearances.length, 'live.json': shows.length, 'songs.json': songs.length, 'events.json': events.length, 'anniversaries.json': anniversaries.length};
 
 fs.mkdirSync(OUT, {recursive: true});
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(OUT, name), JSON.stringify(body) + '\n');

@@ -887,6 +887,11 @@
   .home-intro .home-title .line:nth-child(2) { animation-delay: 270ms; }
   .home-dynamic { display: grid; gap: 24px; margin-top: 22px; padding-bottom: 36px; }
   /* 曲の枠とメンバーの枠は同じ高さ（高いほうに合わせる） */
+  .home-anniversary-host { padding-bottom: 36px; }
+  .home-anniversary-host:empty { display: none; }
+  .home-anniversary { display: grid; gap: 10px; padding: 20px; }
+  .home-anniversary-row { justify-content: flex-start; gap: 12px; padding-right: 4px; }
+  .home-anniversary-copy { display: grid; flex: 1; gap: 4px; min-width: 0; }
   .home-today-grid { display: grid; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 14px; }
   .home-feature-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; min-width: 0; padding: 20px 20px 22px; overflow: hidden; }
   .home-feature-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
@@ -4670,16 +4675,18 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
 <!-- Home.html -->
 <script>
-  const homeState={status:'idle',data:null,error:''};
+  const homeState={status:'idle',data:null,error:'',anniversaries:null};
 
   function renderHome(){
     return '<section class="view home '+(homeIntroPlayed?'':'home-intro')+'">'
       +'<div class="home-title-wrap"><h1 class="ui-display home-title" aria-label="BMSG UNIVERSE"><span class="line">BMSG</span><span class="line">UNIVERSE</span></h1><div class="home-divider" aria-hidden="true"></div></div>'
       +'<div id="homeDynamic" class="home-dynamic">'+renderHomeSkeleton_()+'</div>'
+      +'<div id="homeAnniversary" class="home-anniversary-host"></div>'
       +'</section>';
   }
 
   function initHomePage(){
+    loadHomeAnniversary_();
     const userId=typeof getUniverseUserId==='function'?getUniverseUserId():'';
     if(!userId){homeState.status='idle';homeState.error='';renderHomeDynamic_();return;}
     homeState.status='loading';homeState.error='';renderHomeDynamic_();
@@ -4695,6 +4702,31 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if(homeState.status==='error'){host.innerHTML='<div class="ui-empty home-state"><strong class="ui-heading">エラー</strong><p class="ui-muted">'+escapeHtml(homeState.error)+'</p><button type="button" onclick="initHomePage()">もう一度読み込む</button></div>';return;}
     const data=homeState.data||{};
     host.innerHTML=renderHomeToday_(data.todaySong,data.luckyMember,data.birthdayMembers||[]);
+  }
+
+  // 今日は何の日（BE:FIRST）：活動分析の配信（R2）の anniversaries.json から、今日に当たるものだけ。無ければ何も出さない
+  function loadHomeAnniversary_(){
+    if(homeState.anniversaries){renderHomeAnniversary_();return;}
+    const base=String(window.BMSG_BESTATS_URL||'').replace(/\/+$/,'');
+    if(!base||typeof fetch!=='function')return;
+    const getJson=function(url){return fetch(url,{cache:'no-cache'}).then(function(res){if(!res.ok)throw new Error(String(res.status));return res.json();});};
+    getJson(base+'/manifest.json').then(function(manifest){
+      if(!manifest.files||!manifest.files['anniversaries.json'])return null;
+      return getJson(base+'/anniversaries.json?v='+encodeURIComponent(manifest.version||''));
+    }).then(function(json){
+      if(!json)return;
+      homeState.anniversaries=Array.isArray(json.items)?json.items:[];
+      renderHomeAnniversary_();
+    }).catch(function(){});
+  }
+
+  function renderHomeAnniversary_(){
+    const host=document.getElementById('homeAnniversary');if(!host)return;
+    const list=bsAnniversariesOn(homeState.anniversaries||[],bsTodayJst());
+    if(!list.length){host.innerHTML='';return;}
+    host.innerHTML='<section class="ui-panel home-anniversary"><span class="ui-label home-feature-label">TODAY\'S ANNIVERSARY</span><strong class="ui-heading">今日は何の日</strong><div class="ui-list">'
+      +list.map(function(a){return '<div class="ui-row ui-row-plain home-anniversary-row"><span class="ui-badge">'+escapeHtml(a.kind)+'</span><span class="home-anniversary-copy"><strong class="ui-strong">'+escapeHtml(a.label)+' から '+a.years+' 年</strong><span class="ui-muted">'+escapeHtml(bsSlashDate(a.from))+'</span></span></div>';}).join('')
+      +'</div></section>';
   }
 
   function renderHomeSkeleton_(){
@@ -7727,42 +7759,24 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       .sort(function (x, y) { return y.count - x.count || order[x.a] - order[y.a] || order[x.b] - order[y.b]; });
   }
 
-  // 記念日（今日は何の日）。today から ahead 日先までに来る「n 周年」。
-  //  元になる日：リリース（events.json の release）、曲ごとの MV 公開・TV 初披露・ライブ初披露。1 年未満は出さない。
-  //  [{date（今年の記念日）, from（元の日）, years, days（あと何日。0＝今日）, kind, label}] 近い順
-  function bsAnniversaries(data, today, ahead) {
-    const songs = (data.songs && data.songs.songs) || [];
-    const title = {}; songs.forEach(function (s) { title[String(s.SongID)] = s.Title; });
-    const src = [];
-    ((data.events && data.events.events) || []).forEach(function (e) { if (e.kind === 'release') src.push({from: e.date, kind: 'リリース', label: e.name}); });
-    const firstOf = function (list, kind, suffix) {
-      const seen = {};
-      list.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (r) {
-        if (seen[r.songId] || !title[r.songId]) return;
-        seen[r.songId] = true; src.push({from: r.date, kind: kind, label: '「' + title[r.songId] + '」' + suffix + (r.where ? '（' + r.where + '）' : '')});
-      });
-    };
-    firstOf(((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts' && v.genre === 'MV・パフォーマンス'; })
-      .reduce(function (acc, v) { bsVideoSongIds(v).forEach(function (id) { acc.push({date: v.date, songId: id}); }); return acc; }, []), 'MV', 'MV公開');
-    const programName = {}; ((data.tv && data.tv.programs) || []).forEach(function (p) { programName[p.programId] = p.name; });
-    const tv = []; ((data.tv && data.tv.appearances) || []).forEach(function (a) { (a.songs || []).forEach(function (sg) { tv.push({date: a.date, songId: String(sg.songId), where: programName[a.programId] || ''}); }); });
-    firstOf(tv, 'TV', 'TV初披露');
-    const live = []; ((data.live && data.live.shows) || []).forEach(function (sh) { (sh.setlist || []).forEach(function (sg) { if (sg.counted) live.push({date: sh.date, songId: String(sg.songId), where: sh.title}); }); });
-    firstOf(live, 'ライブ', 'ライブ初披露');
-    const leap = function (y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; };
-    const on = function (y, md) { return md === '02-29' && !leap(y) ? y + '-02-28' : y + '-' + md; };
-    const ty = Number(today.slice(0, 4)), out = [];
-    src.forEach(function (s) {
-      if (!s.from) return;
-      const md = s.from.slice(5);
-      let date = on(ty, md);
-      if (date < today) date = on(ty + 1, md);
-      const years = Number(date.slice(0, 4)) - Number(s.from.slice(0, 4));
-      const days = bsDaysBetween(today, date);
-      if (years >= 1 && days <= ahead) out.push({date: date, from: s.from, years: years, days: days, kind: s.kind, label: s.label});
-    });
-    return out.sort(function (a, b) { return a.days - b.days || (a.label < b.label ? -1 : 1); });
+  // 今日（日本時間）の日付 YYYY-MM-DD
+  function bsTodayJst() {
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   }
+
+  // 今日は何の日：記念日のもと（anniversaries.json の items）から、today と同じ月日で 1 年以上たったもの。
+  //  2/29 の日は、うるう年でない年は 2/28 に出す。[{from, kind, label, years}]（年数の大きい順）
+  function bsAnniversariesOn(items, today) {
+    const y = Number(today.slice(0, 4)), md = today.slice(5);
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    return (items || []).filter(function (a) {
+      if (!a.from || a.from.slice(0, 4) >= today.slice(0, 4)) return false;
+      const m = a.from.slice(5);
+      return m === md || (!leap && m === '02-29' && md === '02-28');
+    }).map(function (a) { return {from: a.from, kind: a.kind, label: a.label, years: y - Number(a.from.slice(0, 4))}; })
+      .sort(function (a, b) { return b.years - a.years || (a.label < b.label ? -1 : 1); });
+  }
+
 
   // 全曲まとめ（曲別のランキング）。対象＝動画が1本以上つながっている曲。dataEnd までの動画だけ。
   //  mvDance / mvBehind：MV（MV・パフォーマンスの最初）から、ダンス / Behind の最初までの日数（短い順。MV より前は負の数で先頭）
@@ -8095,13 +8109,9 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
 <!-- BeStatsHome.html -->
 <script>
-  // BE:STATS ホーム：今日は何の日 → 注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
+  // BE:STATS ホーム：注目の動き → 数字の図鑑 → 直近の活動（この順番で固定）
   const BS_HOME_CARD_IDS = ['spotify_monthly_listeners', 'youtube_total_views', 'spotify_followers', 'youtube_subscribers', 'instagram_followers_official', 'x_followers_official'];
   const BS_ACTIVITY_STEP = 5;
-
-  function bsTodayJst() {
-    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-  }
 
   function bsSparkline(series, endDate) {
     const from = bsAddDays(endDate, -29);
@@ -8116,20 +8126,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return x.toFixed(1) + ',' + y.toFixed(1);
     }).join(' ');
     return '<svg class="ui-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" points="' + points + '"/></svg>';
-  }
-
-  // 今日は何の日：今日の記念日。無ければ 30 日以内に来る記念日（近い順に 5 件）
-  function renderBeStatsAnniversary_() {
-    const today = bsTodayJst();
-    const list = bsAnniversaries(beStatsState.data, today, 30);
-    const todays = list.filter(function (a) { return a.days === 0; });
-    const show = todays.length ? todays : list.slice(0, 5);
-    if (!show.length) return '';
-    return '<section class="bestats-section"><h2 class="ui-label bestats-section-title">' + (todays.length ? '今日は何の日' : 'もうすぐ記念日') + '</h2><div class="ui-list">'
-      + show.map(function (a) {
-        return '<div class="ui-row ui-row-plain bestats-act"><span class="ui-badge">' + escapeHtml(a.kind) + '</span><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(a.label) + ' から ' + a.years + ' 年</strong>'
-          + '<span class="ui-muted">' + (a.days === 0 ? '今日' : 'あと ' + a.days + ' 日（' + bsSlashDate(a.date) + '）') + '　元の日 ' + bsSlashDate(a.from) + '</span></span></div>';
-      }).join('') + '</div></section>';
   }
 
   function renderBeStatsNotable_(metrics, daily, dataEnd) {
@@ -8191,7 +8187,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function renderBeStatsHome(panel) {
     const d = beStatsState.data, m = beStatsState.manifest || {};
     const metrics = d.metrics.metrics, daily = d.metrics.daily;
-    panel.innerHTML = renderBeStatsAnniversary_() + renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
+    panel.innerHTML = renderBeStatsNotable_(metrics, daily, m.dataEnd || (daily.length ? daily[daily.length - 1].date : ''))
       + renderBeStatsCards_(metrics, daily)
       + renderBeStatsActivity_();
   }

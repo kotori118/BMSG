@@ -1,14 +1,16 @@
 <script>
-  const homeState={status:'idle',data:null,error:''};
+  const homeState={status:'idle',data:null,error:'',anniversaries:null};
 
   function renderHome(){
     return '<section class="view home '+(homeIntroPlayed?'':'home-intro')+'">'
       +'<div class="home-title-wrap"><h1 class="ui-display home-title" aria-label="BMSG UNIVERSE"><span class="line">BMSG</span><span class="line">UNIVERSE</span></h1><div class="home-divider" aria-hidden="true"></div></div>'
       +'<div id="homeDynamic" class="home-dynamic">'+renderHomeSkeleton_()+'</div>'
+      +'<div id="homeAnniversary" class="home-anniversary-host"></div>'
       +'</section>';
   }
 
   function initHomePage(){
+    loadHomeAnniversary_();
     const userId=typeof getUniverseUserId==='function'?getUniverseUserId():'';
     if(!userId){homeState.status='idle';homeState.error='';renderHomeDynamic_();return;}
     homeState.status='loading';homeState.error='';renderHomeDynamic_();
@@ -24,6 +26,31 @@
     if(homeState.status==='error'){host.innerHTML='<div class="ui-empty home-state"><strong class="ui-heading">エラー</strong><p class="ui-muted">'+escapeHtml(homeState.error)+'</p><button type="button" onclick="initHomePage()">もう一度読み込む</button></div>';return;}
     const data=homeState.data||{};
     host.innerHTML=renderHomeToday_(data.todaySong,data.luckyMember,data.birthdayMembers||[]);
+  }
+
+  // 今日は何の日（BE:FIRST）：活動分析の配信（R2）の anniversaries.json から、今日に当たるものだけ。無ければ何も出さない
+  function loadHomeAnniversary_(){
+    if(homeState.anniversaries){renderHomeAnniversary_();return;}
+    const base=String(window.BMSG_BESTATS_URL||'').replace(/\/+$/,'');
+    if(!base||typeof fetch!=='function')return;
+    const getJson=function(url){return fetch(url,{cache:'no-cache'}).then(function(res){if(!res.ok)throw new Error(String(res.status));return res.json();});};
+    getJson(base+'/manifest.json').then(function(manifest){
+      if(!manifest.files||!manifest.files['anniversaries.json'])return null;
+      return getJson(base+'/anniversaries.json?v='+encodeURIComponent(manifest.version||''));
+    }).then(function(json){
+      if(!json)return;
+      homeState.anniversaries=Array.isArray(json.items)?json.items:[];
+      renderHomeAnniversary_();
+    }).catch(function(){});
+  }
+
+  function renderHomeAnniversary_(){
+    const host=document.getElementById('homeAnniversary');if(!host)return;
+    const list=bsAnniversariesOn(homeState.anniversaries||[],bsTodayJst());
+    if(!list.length){host.innerHTML='';return;}
+    host.innerHTML='<section class="ui-panel home-anniversary"><span class="ui-label home-feature-label">TODAY\'S ANNIVERSARY</span><strong class="ui-heading">今日は何の日</strong><div class="ui-list">'
+      +list.map(function(a){return '<div class="ui-row ui-row-plain home-anniversary-row"><span class="ui-badge">'+escapeHtml(a.kind)+'</span><span class="home-anniversary-copy"><strong class="ui-strong">'+escapeHtml(a.label)+' から '+a.years+' 年</strong><span class="ui-muted">'+escapeHtml(bsSlashDate(a.from))+'</span></span></div>';}).join('')
+      +'</div></section>';
   }
 
   function renderHomeSkeleton_(){
