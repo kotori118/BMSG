@@ -192,7 +192,7 @@
         const selected=karaokeFavoriteState.editAssignments[member.memberId]===user.userId;
         return '<button type="button" class="ui-btn'+(selected?' is-selected':'')+'" onclick="setKaraokeFavoriteMember(\''+escapeLyrics(member.memberId)+'\',\''+escapeLyrics(user.userId)+'\')">'+escapeLyrics(user.displayName)+'</button>';
       }).join('');
-      return '<div class="ui-divider karaoke-favorite-member-row"><div class="ui-strong ui-member-text karaoke-favorite-member-name" style="--member-color:'+escapeLyrics(member.color||'')+'">'+escapeLyrics(member.name)+'</div><div class="karaoke-favorite-user-options">'+buttons+'</div></div>';
+      return '<div class="ui-divider karaoke-favorite-member-row"><div class="ui-strong ui-member-text karaoke-favorite-member-name"'+(member.color?' style="--member-color:'+escapeLyrics(member.color)+'"':'')+'>'+escapeLyrics(member.name)+'</div><div class="karaoke-favorite-user-options">'+buttons+'</div></div>';
     }).join('');
     const complete=(category.members||[]).length>0&&(category.members||[]).every(function(member){return !!karaokeFavoriteState.editAssignments[member.memberId];});
     body.innerHTML='<div class="karaoke-favorite-category-row"><label class="ui-label">GROUP</label><select class="ui-input karaoke-favorite-category-select" onchange="loadKaraokeFavoriteEditGroup(this.value)">'+options+'</select></div><div class="ui-list karaoke-favorite-member-list">'+members+'</div><button class="ui-btn ui-btn-solid karaoke-favorite-save" type="button" onclick="saveKaraokeFavoriteSettings()"'+(complete?'':' disabled')+'>保存</button>';
