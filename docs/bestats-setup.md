@@ -132,10 +132,29 @@ BE:STATS の数字は、毎日 22:17（日本時間。予備で朝 5:47 にも�
 
 ### E-3. 毎日の自動実行
 
-- 何もしなくても、毎日 22:17（日本時間）に動きます。GitHub が混んで遅れることがあるので、朝 5:47 にも予備で動きます。
+- 毎日 22 時台（日本時間）に、GAS の時間トリガーが GitHub に実行を頼みます（準備は下の **F**）。GitHub 自身の予定実行（22:17・朝 5:47）は、混むと遅れたり飛ばされたりするので、予備として残しています。同じデータを作り直すだけなので、何回動いても問題ありません。
 - **失敗したときにメールで知らせてもらう設定**（おすすめ）：https://github.com/settings/notifications を開き、「Actions」のところで **「Send notifications for failed workflows only」**（失敗したときだけ通知）にチェックを入れます。
 
 ---
+
+## F. 毎日の実行を GAS から頼む（1 回だけ。デプロイのあと）
+
+GitHub の予定実行は当てにならない（12 月初めは 1 日 2 回のはずが数日に 1 回だった）ので、GAS の時間トリガーから頼みます。コードは `gas/pj/BeStatsDailyTrigger.gs`。
+
+1. https://github.com/settings/personal-access-tokens/new を開きます（「Fine-grained token」）。
+2. 次のように入れて、一番下の「Generate token」を押します。
+   - **Token name**：`BMSG 毎日の記録データ`
+   - **Expiration**：選べるいちばん長い期間（切れたら作り直して 4 を繰り返します）
+   - **Repository access**：「Only select repositories」→ `kotori118/BMSG` だけ
+   - **Permissions** → Repository permissions → **Actions** を「**Read and write**」（ほかは触らない）
+3. 出てきたトークン（`github_pat_` で始まる文字）をコピーします。**この画面を閉じると二度と見られません。チャットには貼らないでください。**
+4. GAS のエディタを開き、左の歯車「プロジェクトの設定」→ 一番下「スクリプト プロパティ」→「スクリプト プロパティを追加」。
+   - プロパティ：`BESTATS_DISPATCH_TOKEN`
+   - 値：3 でコピーしたトークン →「スクリプト プロパティを保存」
+5. エディタの左「エディタ」で `BeStatsDailyTrigger.gs` を開き、上の関数の選び欄で **`setupBeStatsDailyTrigger`** を選んで「実行」。権限の確認が出たら、自分のアカウントを選んで許可します（「外部サービスへの接続」「トリガーの管理」）。
+6. 確かめ：同じ欄で **`runBeStatsDaily`** を選んで「実行」。GitHub の Actions 画面に、新しい「BE:STATS data」の実行（手動・`main`）が出れば完了です。左の時計「トリガー」に `runBeStatsDaily`（日タイマー・午後 10 時〜11 時）が 1 つあることも確認します。
+
+> 失敗したとき（トークンの期限切れなど）は、GAS から「トリガーの失敗」のメールが届きます。そのときは 1〜4 でトークンを作り直して、値を入れ替えます。
 
 ## うまくいかないとき（よくある原因）
 
@@ -162,11 +181,11 @@ BE:STATS の数字は、毎日 22:17（日本時間。予備で朝 5:47 にも�
 ## しないこと
 
 - R2 や Cloudflare の **有料プランへの変更**（Workers Paid など）。
-- 鍵（JSON ファイル・シークレットアクセスキー）を、チャット・メール・GitHub のコードに貼ること。
+- 鍵（JSON ファイル・シークレットアクセスキー・GitHub のトークン）を、チャット・メール・GitHub のコードに貼ること。
 - スプレッドシートを「編集者」で共有すること（必ず「閲覧者」）。
 
 ## 仕組み（メモ）
 
-- 実行するコード：`scripts/bestats/build.mjs`（変換は `scripts/bestats/lib/transform.mjs`）。自動実行の設定：`.github/workflows/bestats.yml`。
+- 実行するコード：`scripts/bestats/build.mjs`（変換は `scripts/bestats/lib/transform.mjs`）。自動実行の設定：`.github/workflows/bestats.yml`（毎日の頼み役は GAS の `gas/pj/BeStatsDailyTrigger.gs`）。
 - 7 つのデータ（`metrics` `youtube` `tv` `live` `songs` `events` `anniversaries`）を先に置き、最後に `manifest.json` を置きます。途中で止まっても、前日の版が見えます。
 - 置き場の URL を変える（カスタムドメインにする）ときは、`web/config.js` の `BMSG_BESTATS_URL` の 1 行と、`scripts/bestats/config.mjs` の `PUBLIC_URL` を直します。
