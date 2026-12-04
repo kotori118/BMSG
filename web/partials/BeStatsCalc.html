@@ -985,25 +985,6 @@
     });
   }
 
-  // メンバーの歌唱の割合が「6人同じ」より多い曲と、それ以外の曲で、範囲の中の披露回数（TV＋ライブ）の平均
-  // [{id, high: {songs, avg}, low: {songs, avg}}]（avg は曲が無ければ null）
-  function bsShareAndStage(targets, memberIds, exposures, from, to) {
-    const even = 100 / memberIds.length;
-    const rows = (targets || []).map(function (p) {
-      const sing = bsSongParts(p, memberIds).sing;
-      const e = exposures[String(p.SongID)];
-      if (!sing || !e) return null;
-      const n = e.tv.concat(e.live).filter(function (d) { return d >= from && d <= to; }).length;
-      return {sing: sing, count: n};
-    }).filter(Boolean);
-    const avg = function (list) { return list.length ? Math.round(list.reduce(function (a, r) { return a + r.count; }, 0) / list.length * 10) / 10 : null; };
-    return memberIds.map(function (id, i) {
-      const high = rows.filter(function (r) { return r.sing.members[i].share > even; });
-      const low = rows.filter(function (r) { return r.sing.members[i].share <= even; });
-      return {id: id, high: {songs: high.length, avg: avg(high)}, low: {songs: low.length, avg: avg(low)}};
-    });
-  }
-
   // 総合分析の歌割り：対象の曲（6人の曲で、発売日が from〜to、filter に合うもの）を発売の古い順に。[{part, song}]
   function bsPartSongsIn(targets, songs, from, to, filter) {
     const byId = {};

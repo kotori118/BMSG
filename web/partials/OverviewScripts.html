@@ -333,24 +333,6 @@
 
   function ovFilteredSongs_() { return ovBase_().songs.filter(function (x) { return bsSongFilter(x, overviewState.filter); }); }
 
-  // 歌割りと披露：その人の割合が多い曲と、それ以外の曲の披露回数の平均
-  function ovShareStageHtml_(range) {
-    const b = ovBase_();
-    if (!b.info) return '';
-    const ids = ovFilteredSongs_().map(function (x) { return String(x.SongID); });
-    const targets = b.info.targets.filter(function (p) { return ids.indexOf(String(p.SongID)) >= 0; });
-    const rows = bsShareAndStage(targets, b.info.ids, b.exposures, range.from, range.to);
-    const top = Math.max.apply(null, rows.map(function (r) { return Math.max(r.high.avg || 0, r.low.avg || 0); }).concat([1]));
-    const bar = function (v, color) { return '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + ((v || 0) / top * 100).toFixed(1) + '%;--accent:' + color + '"></span></span>'; };
-    const even = Math.round(1000 / b.info.ids.length) / 10;
-    return ovSection_('歌割りと披露', '<div class="ui-list">' + rows.map(function (r) {
-      const color = escapeHtml(b.info.member[r.id].color);
-      return '<div class="ui-row ui-row-plain overview-pair"><span class="bestats-row-main">' + bsMemberNameHtml_(b.info, r.id) + '</span><span class="overview-pair-bars">'
-        + '<span class="ui-muted">多い曲</span>' + bar(r.high.avg, color) + '<span class="ui-strong">' + (r.high.avg === null ? '—' : r.high.avg) + '</span>'
-        + '<span class="ui-muted">その他</span>' + bar(r.low.avg, 'var(--ui-series-2)') + '<span class="ui-strong">' + (r.low.avg === null ? '—' : r.low.avg) + '</span></span></div>';
-    }).join('') + '</div>');
-  }
-
   // 全曲マップ：横＝ライブ、縦＝TV（選んだ期間の回数）
   function ovMapHtml_(range) {
     const b = ovBase_();
@@ -476,7 +458,7 @@
       + (n ? '<div class="overview-grid">' + grid.rows.map(function (r) {
         return '<span class="overview-grid-name">' + bsMemberNameHtml_(info, r.id) + '</span>' + strip(r) + '<span class="ui-strong">' + r.count + '</span>';
       }).join('') + '</div><p class="ui-muted bestats-hint">' + escapeHtml(grid.songs[0].title) + '（' + bsSlashDate(grid.songs[0].date) + '）→ ' + escapeHtml(grid.songs[n - 1].title) + '（' + bsSlashDate(grid.songs[n - 1].date) + '）</p>' : '<div class="ui-empty">歌詞の行がある曲がありません</div>'));
-    return opening + ovWebHtml_(range, list) + ovShareStageHtml_(range);
+    return opening + ovWebHtml_(range, list);
   }
 
   // 6人の関係図：線の太さ＝歌の受け渡し（パス）か、Shorts で一緒にタグが付いた本数
