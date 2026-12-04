@@ -1,10 +1,11 @@
 <script>
   // 記録 メンバー：1人を選んで、その人の歌割り（6人の曲だけ）・相手・Shorts・言葉・制作した曲
   function bsMembersState_() {
-    if (!beStatsState.membersView) beStatsState.membersView = {id: ''};
+    if (!beStatsState.membersView) beStatsState.membersView = {id: '', partner: 'parts'};
     return beStatsState.membersView;
   }
   function selectBeStatsMember(id) { bsMembersState_().id = id; renderBeStatsView(); }
+  function setBeStatsMemberPartner(kind) { bsMembersState_().partner = kind; renderBeStatsView(); }
 
   // 窓：歌い出し・歌い終わりの曲、歌唱の割合の全曲の順位。曲を押すと窓を閉じてその曲のページへ
   function bsMemberCurrent_() {
@@ -91,10 +92,29 @@
       const hit = pairs.find(function (p) { return (p.a === a && p.b === b) || (p.a === b && p.b === a); });
       return hit ? hit.count : 0;
     };
-    const maxPass = r.partners.length ? Math.max(1, r.partners[0].pass) : 1;
-    const partnerHtml = section('よく一緒になる相手', '<div class="bestats-rank">' + r.partners.map(function (p) {
-      return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + bsMemberNameHtml_(info, p.id) + ' <span class="ui-muted">掛け合い ' + p.trade + '・Shorts で一緒 ' + together(p.id) + '本</span></span><span class="ui-strong">' + p.pass + '</span>' + bar(p.pass, maxPass) + '</div>';
-    }).join('') + '</div>');
+    // よく一緒になる相手：受け渡し（渡した・もらったを並べる）／掛け合い／Shorts で一緒
+    const partner = bsMembersState_().partner || 'parts';
+    const partnerChips = '<div class="bestats-tags" role="group" aria-label="相手の数え方">' + [['parts', '受け渡し'], ['trade', '掛け合い'], ['shorts', 'Shorts で一緒']].map(function (x) {
+      return '<button type="button" class="ui-chip" aria-pressed="' + (x[0] === partner ? 'true' : 'false') + '" onclick="setBeStatsMemberPartner(\'' + x[0] + '\')">' + x[1] + '</button>';
+    }).join('') + '</div>';
+    let partnerBody;
+    if (partner === 'parts') {
+      const top = Math.max.apply(null, r.partners.map(function (p) { return Math.max(p.out, p.in); }).concat([1]));
+      const pbar = function (v, c) { return '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + (v / top * 100).toFixed(1) + '%;--accent:' + c + '"></span></span>'; };
+      partnerBody = '<div class="ui-list">' + r.partners.map(function (p) {
+        return '<div class="ui-row ui-row-plain overview-pair"><span class="bestats-row-main">' + bsMemberNameHtml_(info, p.id) + '</span><span class="overview-pair-bars">'
+          + '<span class="ui-muted">渡した</span>' + pbar(p.out, color) + '<span class="ui-strong">' + p.out + '</span>'
+          + '<span class="ui-muted">もらった</span>' + pbar(p.in, 'var(--ui-series-2)') + '<span class="ui-strong">' + p.in + '</span></span></div>';
+      }).join('') + '</div>';
+    } else {
+      const unit = partner === 'shorts' ? '本' : '回';
+      const list = r.partners.map(function (p) { return {id: p.id, value: partner === 'shorts' ? together(p.id) : p.trade}; }).sort(function (x, y) { return y.value - x.value; });
+      const top = Math.max.apply(null, list.map(function (x) { return x.value; }).concat([1]));
+      partnerBody = '<div class="bestats-rank">' + list.map(function (x) {
+        return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + bsMemberNameHtml_(info, x.id) + '</span><span class="ui-strong">' + x.value + unit + '</span>' + bar(x.value, top) + '</div>';
+      }).join('') + '</div>';
+    }
+    const partnerHtml = section('よく一緒になる相手', partnerChips + partnerBody);
 
     const years = bsMemberTagYears(data.youtube.videos, m.name);
     const maxYear = Math.max.apply(null, years.map(function (y) { return y.count; }).concat([1]));

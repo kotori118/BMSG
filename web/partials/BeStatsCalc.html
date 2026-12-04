@@ -825,7 +825,7 @@
     };
     const best = function (key) { return rows.reduce(function (a, r) { return r[key] !== null && (!a || r[key] > a[key]) ? r : a; }, null); };
     const partners = bsPartPairs(targets, memberIds).filter(function (p) { return p.a === memberId || p.b === memberId; }).map(function (p) {
-      return {id: p.a === memberId ? p.b : p.a, pass: p.pass, trade: p.trade};
+      return {id: p.a === memberId ? p.b : p.a, pass: p.pass, out: p.a === memberId ? p.ab : p.ba, in: p.a === memberId ? p.ba : p.ab, trade: p.trade};
     }).sort(function (x, y) { return y.pass - x.pass || memberIds.indexOf(x.id) - memberIds.indexOf(y.id); });
     const phrases = (themes || []).map(function (t) {
       const words = t.words.map(function (w) {
@@ -994,6 +994,21 @@
       .sort(function (a, b) { return a.song.ReleaseDate < b.song.ReleaseDate ? -1 : a.song.ReleaseDate > b.song.ReleaseDate ? 1 : 0; });
   }
 
+  // 曲の型の数（ids が null なら targets の全曲）。{songs, バランス型, 特化型, 超特化型}（秒数の無い曲は入れない）
+  function bsTypeCounts(targets, memberIds, ids, kind) {
+    const out = {songs: 0, 'バランス型': 0, '特化型': 0, '超特化型': 0};
+    (targets || []).forEach(function (p) {
+      if (ids && ids.indexOf(String(p.SongID)) < 0) return;
+      const side = bsSongParts(p, memberIds)[kind || 'sing'];
+      if (side) { out.songs++; out[side.type]++; }
+    });
+    return out;
+  }
+  // 型の数の文字（0 の型は出さない）。例「バランス型 3・特化型 1」
+  function bsTypeText(counts, sep) {
+    return ['バランス型', '特化型', '超特化型'].filter(function (k) { return counts[k]; }).map(function (k) { return k + ' ' + counts[k]; }).join(sep || '・');
+  }
+
   // 期間（リリース期など）ごとの歌割りの平均と曲の型の数。[{name, from, to, avg（bsPartsAverage）, types: {バランス型, 特化型, 超特化型}}]（曲の無い期間は出さない）
   function bsPartsByPeriod(list, memberIds, periods, kind) {
     return (periods || []).map(function (per) {
@@ -1062,16 +1077,12 @@
     mineSongs.forEach(function (x) { kinds[bsSongKind(x)]++; });
     const targets = bsPartTargets(inRange);
     const mineIds = mine.map(function (p) { return p.SongID; });
-    const evenOf = function (list) {
-      const v = list.map(function (p) { return bsSongParts(p, memberIds).sing; }).filter(Boolean).map(function (x) { return x.evenness; });
-      return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length) : null;
-    };
     const stageOf = function (list) {
       const v = list.map(function (p) { const e = exposures[String(p.SongID)]; return e ? e.tv.concat(e.live).filter(function (d) { return d >= from && d <= to; }).length : null; }).filter(function (n) { return n !== null; });
       return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length * 10) / 10 : null;
     };
     return {songs: mineSongs, roles: roles, years: years, kinds: kinds,
-      evenness: {mine: evenOf(targets.filter(function (p) { return mineIds.indexOf(p.SongID) >= 0; })), all: evenOf(targets)},
+      types: {mine: bsTypeCounts(targets, memberIds, mineIds.map(String), 'sing'), all: bsTypeCounts(targets, memberIds, null, 'sing')},
       stage: {mine: stageOf(mine), all: stageOf(inRange)},
       gap: bsShareGap(targets, mineIds, memberIds, 'sing')};
   }

@@ -266,9 +266,9 @@
     if (b.info) {
       const ids = ps.released.map(function (x) { return String(x.SongID); });
       const avg = bsPartsAverage(b.info.targets, b.info.ids, ids, 'sing');
-      const pavg = pp ? bsPartsAverage(b.info.targets, b.info.ids, pp.released.map(function (x) { return String(x.SongID); }), 'sing') : null;
-      parts = ovCard_('歌割り', avg.songs ? '均等度 ' + avg.evenness : '—', avg.songs ? '' : '6人で歌う曲の発売がありません',
-        avg.songs ? bsPartStackHtml_(b.info, avg) : '', pavg && pavg.songs && avg.songs ? ovDelta_(avg.evenness, pavg.evenness) : '');
+      const types = bsTypeCounts(b.info.targets, b.info.ids, ids, 'sing');
+      parts = ovCard_('歌割り', avg.songs ? avg.songs + '曲' : '—', avg.songs ? bsTypeText(types, '<br>') : '6人で歌う曲の発売がありません',
+        avg.songs ? bsPartStackHtml_(b.info, avg) : '', '');
     }
 
     const metric = ovMetric_();
@@ -560,7 +560,7 @@
     const kinds = ovSection_('曲の形の内訳', '<span class="ui-progress bestats-stack">' + kindKeys.map(function (k) { return r.kinds[k[0]] ? '<span class="ui-progress-fill" style="width:' + (r.kinds[k[0]] / n * 100).toFixed(1) + '%;--accent:var(' + k[1] + ')"></span>' : ''; }).join('') + '</span>'
       + '<div class="bestats-tags">' + kindKeys.filter(function (k) { return r.kinds[k[0]]; }).map(function (k) { return '<span class="bestats-key" style="--accent:var(' + k[1] + ')"><span class="ui-dot"></span> ' + k[0] + ' ' + r.kinds[k[0]] + '</span>'; }).join('') + '</div>');
 
-    // 4. 均等度と披露回数（全曲の平均と並べる）
+    // 4. 曲の型と披露回数（全曲と並べる）
     const pair = function (label, mine, all, unit) {
       const t = Math.max(mine || 0, all || 0, 1);
       const bar = function (v, colorVar) { return '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + ((v || 0) / t * 100).toFixed(1) + '%;--accent:var(' + colorVar + ')"></span></span>'; };
@@ -568,7 +568,16 @@
         + '<span class="ui-muted">この人</span>' + bar(mine, '--ui-series-1') + '<span class="ui-strong">' + (mine === null ? '—' : mine + unit) + '</span>'
         + '<span class="ui-muted">全曲</span>' + bar(all, '--ui-series-2') + '<span class="ui-strong">' + (all === null ? '—' : all + unit) + '</span></span></div>';
     };
-    const compare = ovSection_('均等度と披露', '<div class="ui-list">' + pair('均等度の平均', r.evenness.mine, r.evenness.all, '') + pair('1曲あたりの披露', r.stage.mine, r.stage.all, '回') + '</div>');
+    const typeKeys = [['バランス型', '--ui-series-1'], ['特化型', '--ui-series-2'], ['超特化型', '--ui-series-3']];
+    const typeRow = function (label, t) {
+      const n = t.songs || 1;
+      return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main"><strong class="ui-strong">' + label + '</strong><span class="ui-progress bestats-stack">'
+        + typeKeys.map(function (k) { return t[k[0]] ? '<span class="ui-progress-fill" style="width:' + (t[k[0]] / n * 100).toFixed(1) + '%;--accent:var(' + k[1] + ')"></span>' : ''; }).join('')
+        + '</span><span class="ui-muted">' + (t.songs ? bsTypeText(t) : '—') + '</span></span></div>';
+    };
+    const typeLegend = '<div class="bestats-tags">' + typeKeys.map(function (k) { return '<span class="bestats-key" style="--accent:var(' + k[1] + ')"><span class="ui-dot"></span> ' + k[0] + '</span>'; }).join('') + '</div>';
+    const compare = ovSection_('曲の型', typeLegend + '<div class="ui-list">' + typeRow('この人', r.types.mine) + typeRow('全曲', r.types.all) + '</div>')
+      + ovSection_('1曲あたりの披露', '<div class="ui-list">' + pair('TV・ライブ', r.stage.mine, r.stage.all, '回') + '</div>');
     return head + gap + years + kinds + compare;
   }
 
@@ -617,7 +626,9 @@
       performed: ps.performed.length, newShare: ps.performed.length ? Math.round(ps.newCount / ps.performed.length * 100) : null, top: ps.performed[0] || null, parts: null, metric: null};
     if (b.info) {
       const list = bsPartSongsIn(b.info.targets, b.songs, range.from, range.to, overviewState.filter);
-      out.parts = bsPartsAverage(b.info.targets, b.info.ids, list.map(function (x) { return String(x.part.SongID); }), 'sing');
+      const pids = list.map(function (x) { return String(x.part.SongID); });
+      out.parts = bsPartsAverage(b.info.targets, b.info.ids, pids, 'sing');
+      out.types = bsTypeCounts(b.info.targets, b.info.ids, pids, 'sing');
     }
     if (metric) out.metric = bsMetricChange(bsSeries(beStatsState.data.metrics.daily, metric.id), range.from, range.to);
     return out;
@@ -659,7 +670,7 @@
       row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('うち新曲', A.newShare, B.newShare, {unit: '%'}), textRow('最多披露', topCell(A.top), topCell(B.top))]));
     let parts = '';
     if (b.info && A.parts && B.parts) {
-      parts = ovSection_('歌割り', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('均等度', A.parts.songs ? A.parts.evenness : null, B.parts.songs ? B.parts.evenness : null)]
+      parts = ovSection_('歌割り', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('バランス型', A.parts.songs ? A.types['バランス型'] : null, B.parts.songs ? B.types['バランス型'] : null, {unit: '曲'}), row('特化型', A.parts.songs ? A.types['特化型'] : null, B.parts.songs ? B.types['特化型'] : null, {unit: '曲'}), row('超特化型', A.parts.songs ? A.types['超特化型'] : null, B.parts.songs ? B.types['超特化型'] : null, {unit: '曲'})]
         .concat(b.info.ids.map(function (id, i) { return row(bsMemberNameHtml_(b.info, id), A.parts.songs ? A.parts.members[i].share : null, B.parts.songs ? B.parts.members[i].share : null, {unit: '%'}); }))));
     }
     const numbers = metric ? ovSection_('数字（' + escapeHtml(metric.name) + ' の増え方）', table([row('増えた数', A.metric ? A.metric.delta : null, B.metric ? B.metric.delta : null, {fmt: function (v) { return bsFormatSigned(v); }}),

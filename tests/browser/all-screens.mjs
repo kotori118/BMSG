@@ -129,6 +129,8 @@ for (const id of memberIds) {
   await check('メンバー ' + id, () => run((i) => {
     selectBeStatsView('members'); selectBeStatsMember(i);
     if (!document.getElementById('beStatsMemberChart')) throw new Error('推移のグラフがありません');
+    ['trade', 'shorts', 'parts'].forEach((k) => setBeStatsMemberPartner(k));
+    if (!/渡した[\s\S]*もらった/.test(document.getElementById('beStatsView')?.textContent || document.body.textContent)) throw new Error('相手の受け渡しが向きで分かれていません');
     if (beStatsChart && beStatsChart.data.datasets[0].data.length) beStatsChart.options.onClick({}, [{datasetIndex: 0, index: 0}]);
     if (beStatsState.view !== 'songs') throw new Error('グラフの点から曲へ移れません');
   }, id));

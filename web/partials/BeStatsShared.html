@@ -274,7 +274,7 @@
       + '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" onclick="navigateToWithParams(\'lyrics\',{song:\'' + escapeHtml(id) + '\'})">歌詞ページで見る</button></section>';
   }
 
-  // 1曲の歌割り：歌唱・センターの帯、均等度、歌い出し・歌い終わり、パートの順番、Shorts のタグ
+  // 1曲の歌割り：歌唱・センターの帯、曲の型、歌い出し・歌い終わり、パートの順番、Shorts のタグ
   function bsSongPartsHtml_(id) {
     const info = bsPartInfo_(), p = info && info.byId[id];
     if (!info) return '';
@@ -288,13 +288,13 @@
     };
     const evenCard = function (label, side) {
       if (!side) return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">—</p><span class="ui-muted">まだ計測していません</span></article>';
-      const top = side.type !== 'バランス型' ? '（' + escapeHtml(bsSingerName_(info, side.top)) + '）' : '';
-      return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + side.evenness + '</p><span class="ui-muted">' + side.type + top + '</span></article>';
+      const top = side.type !== 'バランス型' ? 'いちばん多い ' + escapeHtml(bsSingerName_(info, side.top)) : '';
+      return '<article class="ui-panel bestats-card"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + side.type + '</p><span class="ui-muted">' + top + '</span></article>';
     };
     const names = function (list) { return list.length ? list.map(function (x) { return bsMemberNameHtml_(info, x); }).join('・') : '—'; };
     let html = '';
     if (part.sing || part.center) {
-      html += '<div class="bestats-cards">' + evenCard('歌唱の均等度', part.sing) + evenCard('センターの均等度', part.center) + '</div>';
+      html += '<div class="bestats-cards">' + evenCard('歌唱の型', part.sing) + evenCard('センターの型', part.center) + '</div>';
       if (part.sing) html += '<h3 class="ui-label bestats-sub-title">歌唱の割合</h3>' + bsPartStackHtml_(info, part.sing) + legend(part.sing);
       if (part.center) html += '<h3 class="ui-label bestats-sub-title">センターの割合</h3>' + bsPartStackHtml_(info, part.center) + legend(part.center);
     } else {
