@@ -105,11 +105,44 @@ function isHiddenName(name) {
   return HIDDEN_MEMBER_NAMES.includes(t) || HIDDEN_TITLE_WORDS.some((w) => t.includes(w.toUpperCase()));
 }
 
-export function buildYoutube(normalValues, shortValues, memberValues = []) {
-  const videos = [...youtubeRows(normalValues, 'normal'), ...youtubeRows(shortValues, 'shorts')]
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const skipped = rowsToObjects(normalValues).length + rowsToObjects(shortValues).length - videos.length; // 分類が空欄・隠す名前の動画の数
-  return {json: {videos, members: buildMembers(memberValues)}, rows: videos.length, skippedUnclassified: skipped};
+/** 題名に出てくるメンバー（#SOTA のタグも、「SOTA & JUNON w/ …」のような # なしの名前も。英字の単語として探し、大文字・小文字は区別しない） */
+export function titleMembers(titles, names) {
+  const t = titles.filter(Boolean).join(' ');
+  return names.filter((n) => new RegExp(`(^|[^A-Za-z0-9_])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_])`, 'i').test(t));
+}
+
+/**
+ * ショート動画は TikTok を主にする。TikTok の行に「YouTube動画ID」があれば同じ動画として1本にまとめ（題名・日付・曲は TikTok を使い、
+ * 曲が空なら YouTube の分を使う）、TikTok に無い YouTube のショートは「YouTube だけ」として足す。
+ * 1本ごとに platforms（tiktok / youtube）と members（題名から見つけたメンバー名）を付ける。
+ */
+export function buildYoutube(normalValues, shortValues, memberValues = [], tiktokValues = []) {
+  const names = buildMembers(memberValues);
+  const normal = youtubeRows(normalValues, 'normal').map((v) => ({...v, tiktokId: null, url: null, ytTitle: null, platforms: ['youtube'], members: titleMembers([v.title], names)}));
+  const ytShorts = youtubeRows(shortValues, 'shorts');
+  const ytById = new Map(ytShorts.map((v) => [v.videoId, v]));
+  const used = new Set();
+  const tiktok = rowsToObjects(tiktokValues).map((r) => {
+    const ytId = text(r['YouTube動画ID']);
+    const yt = ytId ? ytById.get(ytId) : null;
+    if (yt) used.add(ytId);
+    const own = songFields(r.SongID);
+    const v = {
+      videoId: yt ? yt.videoId : null, tiktokId: text(r['動画ID']), url: text(r.URL) || null, date: normDate(r['公開日']), title: text(r['タイトル']),
+      ytTitle: yt ? yt.title : null, type: 'shorts', genre: text(r['分類']) || (yt ? yt.genre : ''),
+      ...(own.songIds.length || !yt ? own : {songId: yt.songId, songIds: yt.songIds}),
+      liveRef: orNull(r['ライブID']) ?? (yt ? yt.liveRef : null), tvRef: orNull(r['出演ID']) ?? (yt ? yt.tvRef : null),
+      platforms: yt ? ['tiktok', 'youtube'] : ['tiktok'],
+    };
+    return v;
+  }).filter((v) => v.tiktokId && v.date && v.genre && !isHiddenTitle(v.title) && !isHiddenTitle(v.ytTitle));
+  const ytOnly = ytShorts.filter((v) => !used.has(v.videoId)).map((v) => ({...v, tiktokId: null, url: null, ytTitle: null, platforms: ['youtube']}));
+  const shorts = [...tiktok, ...ytOnly].map((v) => ({...v, members: titleMembers([v.title, v.ytTitle], names)}));
+  const videos = [...normal, ...shorts].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const skipped = rowsToObjects(normalValues).length + rowsToObjects(shortValues).length + rowsToObjects(tiktokValues).length - normal.length - ytShorts.length - tiktok.length; // 分類が空欄・隠す名前の動画の数
+  const tiktokLinked = tiktok.filter((v) => v.platforms.length > 1).length;
+  return {json: {videos, members: names}, rows: videos.length, skippedUnclassified: skipped,
+    shortsCount: {tiktok: tiktok.length, both: tiktokLinked, youtubeOnly: ytOnly.length}};
 }
 
 // ---- 楽曲 ----
@@ -405,7 +438,7 @@ export function buildAll(sheets, now = new Date()) {
   const releaseDates = readReleaseDates(sheets.liveReleases || []);
   const songs = buildSongs(sheets.songs);
   const metrics = buildMetrics(sheets.metrics);
-  const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts, sheets.members || []);
+  const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts, sheets.members || [], sheets.youtubeTiktok || []);
   const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
   const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
   const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);

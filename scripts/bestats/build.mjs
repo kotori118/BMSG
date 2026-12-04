@@ -31,7 +31,7 @@ async function readAll(token) {
   const get = async (source) => readSheets(token, SOURCES[source].id, SOURCES[source].sheets);
   const [metrics, youtube, tv, live, songs] = await Promise.all(['metrics', 'youtube', 'tv', 'live', 'songs'].map(get));
   return {
-    metrics: metrics['指標_日次'], youtubeNormal: youtube['動画'], youtubeShorts: youtube['short'],
+    metrics: metrics['指標_日次'], youtubeNormal: youtube['動画'], youtubeShorts: youtube['short'], youtubeTiktok: youtube['TikTok'],
     tvAppearances: tv['出演明細'], tvSongs: tv['披露曲明細'], tvPrograms: tv['番組マスター'], tvMatrix: tv['マトリクス'],
     liveTours: live['ツアー一覧'], liveShows: live['公演一覧'], liveSetlist: live['公演別セトリ'], liveReleases: live['リリース一覧'], songs: songs['06_Songs'], members: songs['02_Members'],
     credits: songs['07_SongCredits'], lyrics: songs['08_LyricsParts'], performance: songs['10_PerformanceMetrics'],

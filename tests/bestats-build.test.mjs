@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {phraseMatcher, buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {titleMembers, phraseMatcher, buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -87,6 +87,29 @@ test('YouTube：分類が空欄の行は入れない。通常動画と Shorts �
   assert.equal(byId.FZPAd4q63ps.liveRef, 'TR013');
   assert.equal(byId.VUJDBi5PyBA.type, 'shorts');
   assert.equal(r.json.videos[0].date >= r.json.videos[1].date, true);
+});
+
+test('ショート：TikTok を主に、同じ動画は1本にまとめ、YouTube だけのものを足す。メンバーは # なしの名前も見る', () => {
+  const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
+  const members = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder'], ['M101', 'G1', 'SOTA', '', '1'], ['M106', 'G1', 'LEO', '', '6'], ['M105', 'G1', 'JUNON', '', '5']];
+  const yt = [head, ['Y1', 'Missing #BEFIRST', '2026-07-01', '楽曲関連Short', '1065'], ['Y2', 'old short #SOTA', '2023-01-01', 'その他Short', ''], ['Y3', 'no date', '', 'その他Short', '']];
+  const tt = [[...head, 'ライブID', '出演ID', 'YouTube動画ID', 'URL'],
+    ['T1', 'Missing #LEO', '2026-07-02', '楽曲関連Short', '', '', '', 'Y1', 'https://www.tiktok.com/@x/video/T1'],
+    ['T2', 'SOTA & JUNON w/ KEIGO', '2026-07-04', '楽曲関連Short', '1065', '', '', '', 'https://www.tiktok.com/@x/video/T2'],
+    ['T3', 'Leon と Jsota', '2026-07-05', 'その他Short', '', '', '', '', ''],
+    ['T4', '分類なし', '2026-07-06', '', '', '', '', '', '']];
+  const r = buildYoutube([head], yt, members, tt);
+  const shorts = r.json.videos.filter((v) => v.type === 'shorts');
+  assert.deepEqual(shorts.map((v) => [v.tiktokId, v.videoId, v.platforms.join('+')]), [['T3', null, 'tiktok'], ['T2', null, 'tiktok'], ['T1', 'Y1', 'tiktok+youtube'], [null, 'Y2', 'youtube']]);
+  const t1 = shorts.find((v) => v.tiktokId === 'T1');
+  assert.equal(t1.date, '2026-07-02');
+  assert.deepEqual(t1.songIds, ['1065']);
+  assert.deepEqual(t1.members, ['LEO']);
+  assert.deepEqual(shorts.find((v) => v.tiktokId === 'T2').members, ['SOTA', 'JUNON']);
+  assert.deepEqual(shorts.find((v) => v.tiktokId === 'T3').members, []);
+  assert.deepEqual(shorts.find((v) => v.videoId === 'Y2').members, ['SOTA']);
+  assert.deepEqual(r.shortsCount, {tiktok: 3, both: 1, youtubeOnly: 1});
+  assert.deepEqual(titleMembers(['#Leo と #sota'], ['SOTA', 'LEO']), ['SOTA', 'LEO']);
 });
 
 test('隠す名前の動画は、データから外す（表記ゆれも）', () => {

@@ -85,7 +85,7 @@
     const topHtml = shares.length ? section('歌唱の割合が高い曲', bsMemberShareRows_(shares.slice(0, 5), m.color)
       + (shares.length > 5 ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" aria-haspopup="dialog" onclick="openBeStatsMemberShares()">すべて見る（' + shares.length + '曲）</button>' : '')) : '';
 
-    // 相手：歌の受け渡し（パス・掛け合い）と、Shorts で一緒にタグが付いた本数
+    // 相手：歌の受け渡し（パス・掛け合い）と、ショートに一緒に出た本数
     const pairs = bsMemberPairs(data.youtube.videos, info.names);
     const together = function (other) {
       const a = m.name, b = info.member[other].name;
@@ -94,7 +94,7 @@
     };
     // よく一緒になる相手：受け渡し（渡した・もらったを並べる）／掛け合い／Shorts で一緒
     const partner = bsMembersState_().partner || 'parts';
-    const partnerChips = '<div class="bestats-tags" role="group" aria-label="相手の数え方">' + [['parts', '受け渡し'], ['trade', '掛け合い'], ['shorts', 'Shorts で一緒']].map(function (x) {
+    const partnerChips = '<div class="bestats-tags" role="group" aria-label="相手の数え方">' + [['parts', '受け渡し'], ['trade', '掛け合い'], ['shorts', 'ショートで一緒']].map(function (x) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (x[0] === partner ? 'true' : 'false') + '" onclick="setBeStatsMemberPartner(\'' + x[0] + '\')">' + x[1] + '</button>';
     }).join('') + '</div>';
     let partnerBody;
@@ -118,7 +118,7 @@
 
     const years = bsMemberTagYears(data.youtube.videos, m.name);
     const maxYear = Math.max.apply(null, years.map(function (y) { return y.count; }).concat([1]));
-    const tagHtml = years.length ? section('Shorts でタグが付いた本数（年ごと）', '<div class="bestats-yearly">' + years.map(function (y) {
+    const tagHtml = years.length ? section('ショートに出た本数（年ごと）', '<div class="bestats-yearly">' + years.map(function (y) {
       return '<div class="bestats-yearly-row"><span class="ui-muted">' + y.year + '年</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (y.count / maxYear * 100).toFixed(1) + '%;--accent:' + color + '"></span></span><span class="ui-strong bestats-yearly-value">' + y.count + '本</span></div>';
     }).join('') + '</div>') : '';
 

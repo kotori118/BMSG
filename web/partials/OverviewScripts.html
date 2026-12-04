@@ -379,7 +379,7 @@
     const songs = ovFilteredSongs_().filter(function (x) { return x.ReleaseDate && x.ReleaseDate >= range.from && x.ReleaseDate <= range.to; });
     const r = bsAfterRelease(songs, b.exposures, 30, b.dataEnd);
     if (!r.ranked.length) return ovSection_('発売後30日の露出', '<div class="ui-empty">この期間に発売して30日たった曲はありません</div>');
-    const keys = [['tv', 'TV', '--ui-series-1'], ['live', 'ライブ', '--ui-series-3'], ['normal', '動画', '--ui-series-2'], ['shorts', 'Shorts', '--ui-series-4']];
+    const keys = [['tv', 'TV', '--ui-series-1'], ['live', 'ライブ', '--ui-series-3'], ['normal', '動画', '--ui-series-2'], ['shorts', 'ショート', '--ui-series-4']];
     const top = r.ranked[0].counts.total || 1;
     const shown = overviewState.shown.after || OVERVIEW_STEP;
     return ovSection_('発売後30日の露出', '<div class="bestats-tags">' + keys.map(function (k) { return '<span class="bestats-key" style="--accent:var(' + k[2] + ')"><span class="ui-dot"></span> ' + k[1] + '</span>'; }).join('') + '</div>'
@@ -522,7 +522,7 @@
       const shown = pairs.filter(function (p) { return !focus || p.a === focus || p.b === focus; }).slice().sort(function (x, y) { return y.value - x.value; }).slice(0, 5);
       listHtml = '<div class="bestats-rank">' + shown.map(function (p) { return rankRow(bsMemberNameHtml_(info, p.a) + ' と ' + bsMemberNameHtml_(info, p.b), p.value, max); }).join('') + '</div>';
     }
-    return ovSection_('6人の関係図', ovToggle_([['parts', '受け渡し'], ['trade', '掛け合い'], ['shorts', 'Shorts で一緒']], s.web, 'setOverviewWeb', '線の中身')
+    return ovSection_('6人の関係図', ovToggle_([['parts', '受け渡し'], ['trade', '掛け合い'], ['shorts', 'ショートで一緒']], s.web, 'setOverviewWeb', '線の中身')
       + '<svg class="overview-web" viewBox="0 0 100 100" role="img" aria-label="6人の関係図">' + lines + nodes + '</svg>' + chips + listHtml);
   }
 
@@ -672,7 +672,7 @@
     };
     const textRow = function (label, a, bv) { return '<tr><td>' + label + '</td><td class="num">' + a + '</td><td class="num">' + bv + '</td></tr>'; };
     const controls = ovSection_('比べる期間', '<div class="overview-compare">' + side('a', '左の列') + side('b', '右の列') + '</div>');
-    const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('ライブ', A.live, B.live, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('Shorts', A.shorts, B.shorts, {unit: '本'})]));
+    const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('ライブ', A.live, B.live, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('ショート', A.shorts, B.shorts, {unit: '本'})]));
     const topCell = function (x) { return x ? ovSongButton_(x.song) + '<br><span class="ui-muted">' + x.count + '回</span>' : '—'; };
     const songs = ovSection_('曲', ovFilterChips_() + table([row('発売', A.released, B.released, {unit: '曲'}), row('うち表題曲', A.title, B.title, {unit: '曲'}),
       row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('うち新曲', A.newShare, B.newShare, {unit: '%'}), textRow('最多披露', topCell(A.top), topCell(B.top))]));

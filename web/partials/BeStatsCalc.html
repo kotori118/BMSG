@@ -334,7 +334,7 @@
     else { add(release, '発売', '', 'release', true); add(mv, 'MV公開', '', 'base', true); }
     if (live.length) add(live[0].date, 'ライブ初披露', live[0].title, 'live', true);
     if (tv.length) add(tv[0].date, 'TV初披露', tv[0].title, 'tv', true);
-    if (shorts.length) add(shorts[0].date, 'Short スタート', '全 ' + shorts.length + ' 本', 'shorts', true);
+    if (shorts.length) add(shorts[0].date, 'ショート スタート', '全 ' + shorts.length + ' 本', 'shorts', true);
     const firsts = {}, counts = {};
     normal.forEach(function (v) { counts[v.genre] = (counts[v.genre] || 0) + 1; if (!firsts[v.genre]) firsts[v.genre] = v.date; });
     Object.keys(firsts).filter(function (g) { return g !== 'MV・パフォーマンス'; }).sort(function (a, b) { return firsts[a] < firsts[b] ? -1 : firsts[a] > firsts[b] ? 1 : 0; })
@@ -423,13 +423,21 @@
     return found;
   }
 
+  // 動画の題名の # タグ（TikTok と YouTube の両方の題名から。重複なし）
+  function bsVideoTags(v) { return bsExtractTags([v.title, v.ytTitle].filter(Boolean).join(' ')); }
+  // 動画に出ているメンバー（配信で題名から見つけた members。無い古いデータは # タグから）。names の順・names にある人だけ
+  function bsVideoMembers(v, names) {
+    const keys = (Array.isArray(v.members) ? v.members : bsVideoTags(v)).map(function (x) { return String(x).toUpperCase(); });
+    return (names || []).filter(function (n) { return BS_HIDDEN_TAGS.indexOf(String(n).toUpperCase()) < 0 && keys.indexOf(String(n).toUpperCase()) >= 0; });
+  }
+
   // ショートのハッシュタグ集計（隠すタグは数えない）。members＝BE:FIRST のメンバー名。
   // 返り値 {tags: [{tag, count, videos}], memberTags: [{name, count, videos}]}（多い順）。tag は一番多く使われた書き方
   function bsShortTagStats(videos, members) {
     const map = {};
     videos.forEach(function (v) {
       if (v.type !== 'shorts') return;
-      bsExtractTags(v.title).forEach(function (tag) {
+      bsVideoTags(v).forEach(function (tag) {
         const key = tag.toUpperCase();
         const e = map[key] || (map[key] = {key: key, count: 0, videos: [], spellings: {}});
         e.count++; e.videos.push(v); e.spellings[tag] = (e.spellings[tag] || 0) + 1;
@@ -441,9 +449,10 @@
       return {tag: tag, key: k, count: e.count, videos: e.videos};
     }).sort(function (a, b) { return b.count - a.count || (a.tag < b.tag ? -1 : 1); });
     const memberKeys = (members || []).map(function (n) { return String(n).toUpperCase(); }).filter(function (k) { return BS_HIDDEN_TAGS.indexOf(k) < 0; });
+    // メンバーは # なしの名前も入れて数える（bsVideoMembers）
     const memberTags = (members || []).filter(function (n) { return BS_HIDDEN_TAGS.indexOf(String(n).toUpperCase()) < 0; }).map(function (name) {
-      const e = map[String(name).toUpperCase()];
-      return {name: name, count: e ? e.count : 0, videos: e ? e.videos : []};
+      const list = videos.filter(function (v) { return v.type === 'shorts' && bsVideoMembers(v, [name]).length; });
+      return {name: name, count: list.length, videos: list};
     });
     return {tags: all, memberTags: memberTags, memberKeys: memberKeys};
   }
@@ -499,14 +508,13 @@
       unknownTv: unknownTv, tvNoSongs: tvNoSongs, unknownLive: unknownLive, liveNoSetlist: liveNoSetlist, songsNoVideo: songsNoVideo};
   }
 
-  // Shorts で一緒にタグが付いたメンバーの組み合わせ。[{a, b, count, videos}] 多い順（0 件の組み合わせは出さない）
+  // ショートに一緒に出ているメンバーの組み合わせ（# なしの名前も）。[{a, b, count, videos}] 多い順（0 件の組み合わせは出さない）
   function bsMemberPairs(videos, members) {
     const names = (members || []).filter(function (n) { return BS_HIDDEN_TAGS.indexOf(String(n).toUpperCase()) < 0; });
     const map = {};
     videos.forEach(function (v) {
       if (v.type !== 'shorts') return;
-      const keys = bsExtractTags(v.title).map(function (x) { return x.toUpperCase(); });
-      const here = names.filter(function (n) { return keys.indexOf(String(n).toUpperCase()) >= 0; });
+      const here = bsVideoMembers(v, names);
       for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
         const k = here[i] + '|' + here[j];
         const e = map[k] || (map[k] = {a: here[i], b: here[j], count: 0, videos: []});
@@ -784,22 +792,21 @@
   function bsSongShortTags(videos, songId, names) {
     const list = (videos || []).filter(function (v) { return v.type === 'shorts' && bsVideoSongIds(v).indexOf(String(songId)) >= 0; });
     const counts = names.map(function (n) {
-      const key = String(n).toUpperCase();
-      return list.filter(function (v) { return bsExtractTags(v.title).some(function (t) { return t.toUpperCase() === key; }); }).length;
+      return list.filter(function (v) { return bsVideoMembers(v, [n]).length > 0; }).length;
     });
     return {total: list.length, counts: counts};
   }
 
   // 1人のメンバーの Shorts のタグの本数（年ごと）。[{year, count}] 古い順（0 の年も入れる）
   function bsMemberTagYears(videos, name) {
-    const key = String(name).toUpperCase(), map = {};
+    const map = {};
     let min = '', max = '';
     (videos || []).forEach(function (v) {
       if (v.type !== 'shorts' || !v.date) return;
       const y = v.date.slice(0, 4);
       if (!min || y < min) min = y;
       if (!max || y > max) max = y;
-      if (bsExtractTags(v.title).some(function (t) { return t.toUpperCase() === key; })) map[y] = (map[y] || 0) + 1;
+      if (bsVideoMembers(v, [name]).length) map[y] = (map[y] || 0) + 1;
     });
     const out = [];
     if (min) for (let y = Number(min); y <= Number(max); y++) out.push({year: String(y), count: map[String(y)] || 0});

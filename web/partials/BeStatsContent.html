@@ -1,6 +1,6 @@
 <script>
   // BE:STATS コンテンツ：媒体（TV出演・ライブ披露・YouTube）→ 期間と集計 → 内訳のタグ → 中身
-  const BS_CONTENT_MEDIA = [['tv', 'TV出演'], ['live', 'ライブ披露'], ['youtube', 'YouTube']];
+  const BS_CONTENT_MEDIA = [['tv', 'TV出演'], ['live', 'ライブ披露'], ['youtube', '動画']];
   const BS_CONTENT_TAGS = {
     tv: [['count', '出演回数'], ['program', '番組別'], ['songs', '披露曲'], ['history', '出演履歴']],
     live: [['count', '公演回数'], ['history', '公演履歴'], ['region', '開催地域'], ['songs', '披露曲'], ['tour', 'ツアー'], ['order', '曲順']],
@@ -273,7 +273,7 @@
     const s = bsContentState_();
     const all = beStatsState.data.youtube.videos.filter(function (v) { return v.date <= dataEnd; });
     const inRange = all.filter(function (v) { return v.date >= range.from && v.date <= range.to; });
-    const typeLabels = {normal: '通常動画', shorts: 'Shorts'};
+    const typeLabels = {normal: '通常動画', shorts: 'ショート'};
     if (tag === 'count') return bsCountChartBlock_('投稿本数', all.map(function (v) { return {date: v.date, type: v.type}; }), range, dataEnd, function (v) { return v.type; }, typeLabels, '期間の合計（投稿）');
     if (tag === 'genre') return renderBeStatsYoutubeGenre_(inRange, range, dataEnd);
     return renderBeStatsYoutubeHashtag_(inRange, range, dataEnd);
@@ -283,7 +283,14 @@
   function renderBeStatsYoutubeGenre_(inRange, range, dataEnd) {
     const s = bsContentState_(), type = s.seg.genre === 'shorts' ? 'shorts' : 'normal';
     const list = inRange.filter(function (v) { return (v.type === 'shorts') === (type === 'shorts'); });
-    const seg = bsSegTabs_('genre', [['normal', '通常動画'], ['shorts', 'Shorts']], type);
+    // ショートは TikTok が主。YouTube にしかないものは補い（どこに出たかの本数を添える）
+    const where = type === 'shorts' ? (function () {
+      const n = function (f) { return list.filter(f).length; };
+      const tt = function (v) { return (v.platforms || []).indexOf('tiktok') >= 0; }, yt = function (v) { return (v.platforms || []).indexOf('youtube') >= 0; };
+      return '<div class="bestats-tags">' + [['TikTok と YouTube', n(function (v) { return tt(v) && yt(v); })], ['TikTok だけ', n(function (v) { return tt(v) && !yt(v); })], ['YouTube だけ', n(function (v) { return !tt(v); })]]
+        .map(function (x) { return '<span class="bestats-key">' + x[0] + ' <strong class="ui-strong">' + x[1] + '</strong></span>'; }).join('') + '</div>';
+    })() : '';
+    const seg = bsSegTabs_('genre', [['normal', '通常動画'], ['shorts', 'ショート']], type) + where;
     const stats = bsGenreStats(list);
     if (!stats.length) return seg + '<div class="ui-empty">この期間の記録はありません</div>';
     const options = stats.map(function (g) { return {key: g.genre, label: g.genre}; });
@@ -297,14 +304,14 @@
     }).join('') + '</div>';
     return seg
       + bsPickChips_('genre-' + type, options, picks, 'ほかのジャンル') + chart
-      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">ジャンルの割合（' + (type === 'shorts' ? 'Shorts' : '通常動画') + '）</h2>' + rows + '</section>';
+      + '<section class="bestats-section"><h2 class="ui-label bestats-section-title">ジャンルの割合（' + (type === 'shorts' ? 'ショート' : '通常動画') + '）</h2>' + rows + '</section>';
   }
 
   // ハッシュタグ：Shorts のタイトルの # を数える（通常動画は対象外）
   function renderBeStatsYoutubeHashtag_(inRange, range, dataEnd) {
     const s = bsContentState_(), d = beStatsState.data.youtube;
     const shorts = inRange.filter(function (v) { return v.type === 'shorts'; });
-    if (!shorts.length) return '<div class="ui-empty">この期間の Shorts はありません</div>';
+    if (!shorts.length) return '<div class="ui-empty">この期間のショートはありません</div>';
     const st = bsShortTagStats(shorts, d.members || []);
     const mode = s.seg.tag === 'tag' ? 'tag' : 'member';
     const memberKeys = st.memberTags.map(function (m) { return m.name.toUpperCase(); });
@@ -313,16 +320,16 @@
       : st.tags.filter(function (t) { return memberKeys.indexOf(t.key) < 0; }).slice(0, 18).map(function (t) { return {key: t.key, label: '#' + t.tag}; });
     const picks = bsPicks_('tag-' + mode, options);
     const items = [];
-    shorts.forEach(function (v) { const keys = bsExtractTags(v.title).map(function (x) { return x.toUpperCase(); }); picks.forEach(function (k) { if (keys.indexOf(k) >= 0) items.push({date: v.date, key: k}); }); });
+    shorts.forEach(function (v) { const keys = (mode === 'member' ? bsVideoMembers(v, d.members || []) : bsVideoTags(v)).map(function (x) { return x.toUpperCase(); }); picks.forEach(function (k) { if (keys.indexOf(k) >= 0) items.push({date: v.date, key: k}); }); });
     const chart = bsSeriesChartBlock_(mode === 'member' ? 'メンバーのタグの推移' : 'タグの推移', items, picks.map(function (k) { return {key: k, label: (options.find(function (o) { return o.key === k; }) || {label: k}).label}; }), range, dataEnd);
     const memberRows = st.memberTags.slice().sort(function (a, b) { return b.count - a.count; });
     const memberTop = memberRows[0] && memberRows[0].count || 1;
-    const members = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">メンバー別（タグが付いた Shorts の本数）</h2><div class="ui-list">' + memberRows.map(function (m) {
+    const members = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">メンバー別（出ているショートの本数）</h2><div class="ui-list">' + memberRows.map(function (m) {
       return bsAccordion_('ym-' + m.name, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(m.name) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (m.count / memberTop * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + m.count + '</span>', bsVideoLinks_(m.videos, 30));
     }).join('') + '</div></section>';
     const pairList = bsMemberPairs(shorts, d.members || []);
     const pairTop = pairList[0] ? pairList[0].count : 1;
-    const pairs = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">一緒にタグが付いた組み合わせ</h2>' + (pairList.length ? '<div class="ui-list">' + pairList.map(function (p) {
+    const pairs = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">一緒に出ている組み合わせ</h2>' + (pairList.length ? '<div class="ui-list">' + pairList.map(function (p) {
       return bsAccordion_('yp-' + p.a + '-' + p.b, '<span class="bestats-row-main"><span class="bestats-rank-label">' + escapeHtml(p.a) + ' × ' + escapeHtml(p.b) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (p.count / pairTop * 100).toFixed(1) + '%"></span></span></span><span class="ui-strong bestats-rank-count">' + p.count + '</span>', bsVideoLinks_(p.videos, 30));
     }).join('') + '</div>' : '<p class="ui-muted">この期間はありません</p>') + '</section>';
     const topCount = st.tags[0] ? st.tags[0].count : 1;

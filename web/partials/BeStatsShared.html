@@ -205,14 +205,18 @@
   // 選んで比べるグラフの色（白・赤・グレーの順。見分けやすいように）
   const BS_PICK_COLORS = ['--ui-series-1', '--ui-series-3', '--ui-series-2'];
 
-  function bsVideoUrl_(v) { return (v.type === 'shorts' ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.videoId); }
+  // TikTok にある動画は TikTok を開く。無ければ YouTube
+  function bsVideoUrl_(v) {
+    if (v.url) return escapeHtml(v.url);
+    return (v.type === 'shorts' ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.videoId);
+  }
 
   // 押すと YouTube が開く動画の一覧（新しい順）
   function bsVideoLinks_(videos, limit) {
     const list = videos.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     if (!list.length) return '<p class="ui-muted">この期間の記録はありません</p>';
     return list.slice(0, limit || 30).map(function (v) {
-      return '<a class="ui-row ui-row-plain bestats-act" href="' + bsVideoUrl_(v) + '" target="_blank" rel="noopener"><span class="ui-badge">' + (v.type === 'shorts' ? 'Shorts' : '動画') + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(v.date) + '</span><span>' + escapeHtml(v.title) + '</span></span></a>';
+      return '<a class="ui-row ui-row-plain bestats-act" href="' + bsVideoUrl_(v) + '" target="_blank" rel="noopener"><span class="ui-badge">' + (v.type !== 'shorts' ? '動画' : (v.platforms || []).indexOf('tiktok') >= 0 ? 'TikTok' : 'YouTube') + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(v.date) + '</span><span>' + escapeHtml(v.title) + '</span></span></a>';
     }).join('') + (list.length > (limit || 30) ? '<p class="ui-muted">ほか ' + (list.length - (limit || 30)) + ' 本（新しい順に ' + (limit || 30) + ' 本まで）</p>' : '');
   }
 
@@ -316,7 +320,7 @@
     const tags = bsSongShortTags(beStatsState.data.youtube.videos, id, info.names);
     if (tags.total) {
       const top = Math.max.apply(null, tags.counts) || 1;
-      html += '<h3 class="ui-label bestats-sub-title">Shorts にタグが付いた本数</h3><div class="bestats-rank">'
+      html += '<h3 class="ui-label bestats-sub-title">ショートに出た本数</h3><div class="bestats-rank">'
         + info.ids.map(function (mid, i) {
           const share = part.sing ? part.sing.members[i].share + '%' : '—';
           return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + bsMemberNameHtml_(info, mid) + ' <span class="ui-muted">歌唱 ' + share + '</span></span><span class="ui-strong">' + tags.counts[i] + '</span>'
