@@ -9627,14 +9627,14 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         return {other: other, out: p.a === focus ? p.ab : p.ba, in: p.a === focus ? p.ba : p.ab};
       });
       const top = Math.max.apply(null, mine.map(function (r) { return Math.max(r.out, r.in); }).concat([1]));
-      const name = function (id) { return bsMemberNameHtml_(info, id); };
-      const side = function (title, field, label) {
-        return '<p class="ui-muted bestats-hint">' + title + '</p><div class="bestats-rank">' + mine.slice().sort(function (x, y) { return y[field] - x[field]; }).map(function (r) {
-          return rankRow(label(r.other), r[field], top);
-        }).join('') + '</div>';
-      };
-      listHtml = side('渡した相手', 'out', function (o) { return name(focus) + ' → ' + name(o); })
-        + side('受け取った相手', 'in', function (o) { return name(o) + ' → ' + name(focus); });
+      const color = escapeHtml(info.member[focus].color);
+      const bar = function (v, c) { return '<span class="ui-progress"><span class="ui-progress-fill" style="width:' + (v / top * 100).toFixed(1) + '%;--accent:' + c + '"></span></span>'; };
+      // 相手ごとに、渡した（選んだ人の色）ともらった（灰色）を並べる。合計の多い順
+      listHtml = '<div class="ui-list">' + mine.slice().sort(function (x, y) { return (y.out + y.in) - (x.out + x.in); }).map(function (r) {
+        return '<div class="ui-row ui-row-plain overview-pair"><span class="bestats-row-main">' + bsMemberNameHtml_(info, r.other) + '</span><span class="overview-pair-bars">'
+          + '<span class="ui-muted">渡した</span>' + bar(r.out, color) + '<span class="ui-strong">' + r.out + '</span>'
+          + '<span class="ui-muted">もらった</span>' + bar(r.in, 'var(--ui-series-2)') + '<span class="ui-strong">' + r.in + '</span></span></div>';
+      }).join('') + '</div>';
     } else {
       const shown = pairs.filter(function (p) { return !focus || p.a === focus || p.b === focus; }).slice().sort(function (x, y) { return y.value - x.value; }).slice(0, 5);
       listHtml = '<div class="bestats-rank">' + shown.map(function (p) { return rankRow(bsMemberNameHtml_(info, p.a) + ' と ' + bsMemberNameHtml_(info, p.b), p.value, max); }).join('') + '</div>';
