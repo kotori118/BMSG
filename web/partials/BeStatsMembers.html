@@ -15,13 +15,13 @@
   function openBeStatsMemberLines(key) {
     const c = bsMemberCurrent_(); if (!c) return;
     const list = c.r.songs.filter(function (x) { return key === 'first' ? x.first : x.last; });
-    bsMemberModal_(escapeHtml(c.m.name) + ' の' + (key === 'first' ? '歌い出し' : '歌い終わり') + '（' + list.length + '曲）', '<div class="ui-list">'
-      + list.map(function (x) { return '<button type="button" class="ui-row" onclick="closeBeStatsMemberModal();openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.title) + '</button>'; }).join('') + '</div>');
+    bsModal_(escapeHtml(c.m.name) + ' の' + (key === 'first' ? '歌い出し' : '歌い終わり') + '（' + list.length + '曲）', '<div class="ui-list">'
+      + list.map(function (x) { return '<button type="button" class="ui-row" onclick="closeBeStatsModal();openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.title) + '</button>'; }).join('') + '</div>');
   }
   function openBeStatsMemberShares() {
     const c = bsMemberCurrent_(); if (!c) return;
     const list = bsMemberShareOrder_(c.r.songs);
-    bsMemberModal_(escapeHtml(c.m.name) + ' の歌唱の割合（' + list.length + '曲）', bsMemberShareRows_(list, c.m.color, 'closeBeStatsMemberModal();'));
+    bsModal_(escapeHtml(c.m.name) + ' の歌唱の割合（' + list.length + '曲）', bsMemberShareRows_(list, c.m.color, 'closeBeStatsModal();'));
   }
   function bsMemberShareOrder_(songs) {
     return songs.filter(function (x) { return x.share !== null; }).sort(function (a, b) { return b.share - a.share; });
@@ -32,21 +32,6 @@
       return '<button type="button" class="ui-row bestats-rank-row" onclick="' + (before || '') + 'openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')"><span class="bestats-rank-label">' + escapeHtml(x.title) + '</span><span class="ui-strong">' + x.share + '%</span>'
         + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (top ? x.share / top * 100 : 0).toFixed(1) + '%;--accent:' + escapeHtml(color) + '"></span></span></button>';
     }).join('') + '</div>';
-  }
-  function bsMemberModal_(titleHtml, bodyHtml) {
-    closeBeStatsMemberModal();
-    const overlay = document.createElement('div');
-    overlay.id = 'beStatsMemberOverlay'; overlay.className = 'ui-modal';
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeBeStatsMemberModal(); });
-    overlay.innerHTML = '<section class="ui-modal-card" role="dialog" aria-modal="true" aria-labelledby="beStatsMemberModalTitle"><header class="ui-modal-head"><h2 id="beStatsMemberModalTitle">' + titleHtml + '</h2>'
-      + '<button type="button" class="ui-btn ui-btn-icon" onclick="closeBeStatsMemberModal()" aria-label="閉じる">×</button></header><div class="ui-modal-body">' + bodyHtml + '</div></section>';
-    document.body.appendChild(overlay);
-    document.addEventListener('keydown', bsMemberModalEscape_);
-  }
-  function bsMemberModalEscape_(e) { if (e.key === 'Escape') closeBeStatsMemberModal(); }
-  function closeBeStatsMemberModal() {
-    const old = document.getElementById('beStatsMemberOverlay'); if (old) old.remove();
-    document.removeEventListener('keydown', bsMemberModalEscape_);
   }
 
   function renderBeStatsMembers(panel) {

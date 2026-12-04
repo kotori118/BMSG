@@ -186,11 +186,26 @@ await check('総合分析 比べるの切り替え', () => run(() => {
   }));
   if (document.querySelectorAll('#overviewPanel .overview-cmp-table tbody tr').length < 15) throw new Error('比べる行が足りません');
 }));
+await check('総合分析 数字を窓で選ぶ（2つ以上は増え方）', () => run(() => {
+  selectOverviewTab('activity'); setOverviewUnit('all'); setOverviewSub('activity', 'trend');
+  const ids = beStatsState.data.metrics.metrics.map((m) => m.id);
+  openOverviewMetricPicker('multi');
+  ids.forEach((id) => { if (ovMetrics_().every((m) => m.id !== id)) pickOverviewMetric('multi', id); });
+  if (ovMetrics_().length !== Math.min(OVERVIEW_METRIC_MAX, ids.length)) throw new Error('選べる数が違います');
+  if (document.querySelectorAll('#beStatsModalOverlay .ui-row[aria-pressed="true"]').length !== ovMetrics_().length) throw new Error('窓の印が合いません');
+  const chart = overviewCharts.find((c) => c.canvas && c.canvas.id === 'overviewMetricChart');
+  if (!chart || chart.data.datasets.length !== ovMetrics_().length) throw new Error('数字の線の数が違います');
+  ovMetrics_().slice(1).forEach((m) => pickOverviewMetric('multi', m.id));
+  ovMetrics_().forEach((m) => pickOverviewMetric('multi', m.id));
+  if (ovMetrics_().length !== 1) throw new Error('最後の1つは外せないはずです');
+  closeBeStatsModal();
+}));
 await check('総合分析 切り替え・もっと見る・曲へ', () => run(() => {
   selectOverviewTab('activity'); setOverviewUnit('all'); setOverviewSub('activity', 'songs');
   OVERVIEW_FILTERS.forEach((f) => setOverviewFilter(f[0]));
   BS_SONG_RANKS.forEach((r) => setOverviewRank(r[0]));
-  beStatsState.data.metrics.metrics.forEach((m) => setOverviewMetric(m.id));
+  beStatsState.data.metrics.metrics.forEach((m) => { openOverviewMetricPicker('single'); pickOverviewMetric('single', m.id); });
+  if (document.getElementById('beStatsModalOverlay')) throw new Error('カードの数字を選んでも窓が閉じません');
   document.querySelectorAll('#overviewPanel .bestats-more').forEach((b) => b.click());
   const map = overviewCharts.find((c) => c.config.type === 'scatter');
   if (map) map.options.onClick({}, [{index: 0}]);

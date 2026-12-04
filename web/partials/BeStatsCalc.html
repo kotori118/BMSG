@@ -684,6 +684,14 @@
   }
 
   // 発売の間隔の平均（日）。同じ日の発売（アルバムなど）は1回と数える。発売日が2つ未満なら null
+  // 増え方（%）：基準の値からの増加率。基準は from 番目以降で最初に値がある所。欠測は null のまま
+  function bsGrowthValues(values, from) {
+    const list = values || [];
+    let base = null;
+    for (let i = Math.max(0, from || 0); i < list.length; i++) if (list[i] !== null && list[i] !== undefined && list[i] > 0) { base = list[i]; break; }
+    return list.map(function (v) { return base === null || v === null || v === undefined ? null : Math.round((v / base - 1) * 1000) / 10; });
+  }
+
   function bsReleaseGap(dates) {
     const days = Array.from(new Set((dates || []).filter(Boolean))).sort();
     return days.length < 2 ? null : Math.round(bsDaysBetween(days[0], days[days.length - 1]) / (days.length - 1));
