@@ -1,12 +1,33 @@
 <script>
   // 記録 メンバー：1人を選んで、その人の歌割り（6人の曲だけ）・相手・Shorts・言葉・制作した曲
   function bsMembersState_() {
-    if (!beStatsState.membersView) beStatsState.membersView = {id: '', open: ''};
+    if (!beStatsState.membersView) beStatsState.membersView = {id: ''};
     return beStatsState.membersView;
   }
-  function selectBeStatsMember(id) { const s = bsMembersState_(); s.id = id; s.open = ''; renderBeStatsView(); }
-  // 歌い出し・歌い終わりのカードを押すと、その曲の一覧を開く（もう一度押すと閉じる）
-  function toggleBeStatsMemberLines(key) { const s = bsMembersState_(); s.open = s.open === key ? '' : key; renderBeStatsView(); }
+  function selectBeStatsMember(id) { bsMembersState_().id = id; renderBeStatsView(); }
+
+  // 歌い出し・歌い終わりのカードを押すと、その曲の一覧を窓で出す。曲を押すとその曲のページへ
+  function openBeStatsMemberLines(key) {
+    const info = bsPartInfo_(); if (!info) return;
+    const id = bsMembersState_().id, m = info.member[id];
+    const r = bsMemberSummary(info.targets, info.ids, id, beStatsState.data.songs.songs, info.parts.themes || []);
+    const list = r.songs.filter(function (x) { return key === 'first' ? x.first : x.last; });
+    closeBeStatsMemberLines();
+    const overlay = document.createElement('div');
+    overlay.id = 'beStatsLinesOverlay'; overlay.className = 'ui-modal';
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeBeStatsMemberLines(); });
+    overlay.innerHTML = '<section class="ui-modal-card" role="dialog" aria-modal="true" aria-labelledby="beStatsLinesTitle"><header class="ui-modal-head"><h2 id="beStatsLinesTitle">' + escapeHtml(m.name) + ' の' + (key === 'first' ? '歌い出し' : '歌い終わり') + '（' + list.length + '曲）</h2>'
+      + '<button type="button" class="ui-btn ui-btn-icon" onclick="closeBeStatsMemberLines()" aria-label="閉じる">×</button></header><div class="ui-modal-body"><div class="ui-list">'
+      + list.map(function (x) { return '<button type="button" class="ui-row" onclick="closeBeStatsMemberLines();openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.title) + '</button>'; }).join('')
+      + '</div></div></section>';
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', bsLinesEscape_);
+  }
+  function bsLinesEscape_(e) { if (e.key === 'Escape') closeBeStatsMemberLines(); }
+  function closeBeStatsMemberLines() {
+    const old = document.getElementById('beStatsLinesOverlay'); if (old) old.remove();
+    document.removeEventListener('keydown', bsLinesEscape_);
+  }
 
   function renderBeStatsMembers(panel) {
     const info = bsPartInfo_();
@@ -20,11 +41,11 @@
     const chips = '<div class="bestats-tags" role="group" aria-label="メンバー">' + info.members.map(function (m) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (m.id === s.id ? 'true' : 'false') + '" onclick="selectBeStatsMember(\'' + escapeHtml(m.id) + '\')"><span class="ui-dot" style="--accent:' + escapeHtml(m.color) + '"></span> ' + escapeHtml(m.name) + '</button>';
     }).join('') + '</div>';
-    panel.innerHTML = '<div class="bestats-controls">' + chips + '</div>' + bsMemberPageHtml_(info, s.id, s.open);
+    panel.innerHTML = '<div class="bestats-controls">' + chips + '</div>' + bsMemberPageHtml_(info, s.id);
     if (beStatsState.pendingMemberChart) { const c = beStatsState.pendingMemberChart; beStatsState.pendingMemberChart = null; drawBeStatsMemberChart_(c); }
   }
 
-  function bsMemberPageHtml_(info, id, open) {
+  function bsMemberPageHtml_(info, id) {
     const m = info.member[id], data = beStatsState.data;
     const r = bsMemberSummary(info.targets, info.ids, id, data.songs.songs, info.parts.themes || []);
     const color = escapeHtml(m.color);
@@ -40,16 +61,14 @@
     const head = '<section class="bestats-section"><h2 class="ui-heading-lg">' + name + '</h2></section>';
     const linesCard = function (key, label, count) {
       if (!count) return card(label, '0曲');
-      return '<button type="button" class="ui-panel bestats-card" aria-pressed="' + (open === key ? 'true' : 'false') + '" onclick="toggleBeStatsMemberLines(\'' + key + '\')"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + count + '曲</p></button>';
+      return '<button type="button" class="ui-panel bestats-card" aria-haspopup="dialog" onclick="openBeStatsMemberLines(\'' + key + '\')"><span class="ui-label">' + label + '</span><p class="ui-num bestats-card-value">' + count + '曲</p></button>';
     };
-    const opened = open ? r.songs.filter(function (x) { return open === 'first' ? x.first : x.last; }) : [];
-    const linesList = opened.length ? '<div class="bestats-tags bestats-lines-list">' + opened.map(function (x) { return songBtn(x); }).join('') + '</div>' : '';
     const cards = '<section class="bestats-section"><div class="bestats-cards">'
-      + card('歌唱の割合（平均）', r.avgShare === null ? '—' : r.avgShare + '%')
-      + card('センターの割合（平均）', r.avgCenter === null ? '—' : r.avgCenter + '%', withCenter.length ? '' : 'まだ計測していません')
+      + card('歌唱の割合', r.avgShare === null ? '—' : r.avgShare + '%')
+      + card('センターの割合', r.avgCenter === null ? '—' : r.avgCenter + '%', withCenter.length ? '' : 'まだ計測していません')
       + linesCard('first', '歌い出し', r.firstCount)
       + linesCard('last', '歌い終わり', r.lastCount)
-      + '</div>' + linesList + '</section>';
+      + '</div></section>';
 
     let trend = '';
     if (withSing.length) {
@@ -81,9 +100,9 @@
 
     const b = r.best;
     const records = section('記録', '<div class="bestats-cards">'
-      + (b.sec ? card('いちばん長く歌った曲', Math.round(b.sec.sec) + '秒', escapeHtml(b.sec.title)) : '')
-      + (b.share ? card('歌唱の割合がいちばん高い曲', b.share.share + '%', escapeHtml(b.share.title)) : '')
-      + (b.center ? card('センターの割合がいちばん高い曲', b.center.center + '%', escapeHtml(b.center.title)) : '')
+      + (b.sec ? card('最長の歌唱', Math.round(b.sec.sec) + '秒', escapeHtml(b.sec.title)) : '')
+      + (b.share ? card('最高の歌唱割合', b.share.share + '%', escapeHtml(b.share.title)) : '')
+      + (b.center ? card('最高のセンター割合', b.center.center + '%', escapeHtml(b.center.title)) : '')
       + '</div>');
 
     const maxTheme = Math.max.apply(null, r.phrases.map(function (t) { return t.total; }).concat([1]));
