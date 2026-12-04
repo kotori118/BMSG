@@ -643,7 +643,7 @@
     const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('ライブ', A.live, B.live, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('Shorts', A.shorts, B.shorts, {unit: '本'})]));
     const topCell = function (x) { return x ? ovSongButton_(x.song) + '<br><span class="ui-muted">' + x.count + '回</span>' : '—'; };
     const songs = ovSection_('曲', ovFilterChips_() + table([row('発売', A.released, B.released, {unit: '曲'}), row('うち表題曲', A.title, B.title, {unit: '曲'}),
-      row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('そのうち期間の新曲', A.newShare, B.newShare, {unit: '%'}), textRow('いちばん披露された曲', topCell(A.top), topCell(B.top))]));
+      row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('うち新曲', A.newShare, B.newShare, {unit: '%'}), textRow('最多披露', topCell(A.top), topCell(B.top))]));
     let parts = '';
     if (b.info && A.parts && B.parts) {
       parts = ovSection_('歌割り', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('均等度', A.parts.songs ? A.parts.evenness : null, B.parts.songs ? B.parts.evenness : null)]

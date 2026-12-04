@@ -828,7 +828,10 @@
     if (a < 0 || b < 0) range = {from: firstDate, to: dataEnd, label: '全期間'};
     else {
       const i = Math.min(a, b), j = Math.max(a, b);
-      range = {from: list[i].from, to: list[j].to, label: i === j ? list[i].name : list[i].name + '〜' + list[j].name};
+      // 年の範囲は「2023〜24年」と短く書く（表の見出しで折り返さないように）
+      const y1 = /^(\d{4})年$/.exec(list[i].name), y2 = /^(\d{4})年$/.exec(list[j].name);
+      const label = i === j ? list[i].name : y1 && y2 ? y1[1] + '〜' + (y1[1].slice(0, 2) === y2[1].slice(0, 2) ? y2[1].slice(2) : y2[1]) + '年' : list[i].name + '〜' + list[j].name;
+      range = {from: list[i].from, to: list[j].to, label: label};
     }
     const days = bsDaysBetween(range.from, range.to) + 1;
     const prevTo = bsAddDays(range.from, -1);

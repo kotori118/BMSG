@@ -440,7 +440,7 @@ test('総合分析：期間の単位と範囲（前の同じ長さ）', () => {
   const all = plain(api.bsOverviewRange([], '', '', '2022-05-10', '2024-06-30'));
   assert.deepEqual([all.from, all.to, all.label, all.prev], ['2022-05-10', '2024-06-30', '全期間', null]);
   const y = plain(api.bsOverviewRange(u.year, '2024', '2023', '2022-05-10', '2024-06-30'));
-  assert.deepEqual([y.from, y.to, y.label], ['2023-01-01', '2024-06-30', '2023年〜2024年']);
+  assert.deepEqual([y.from, y.to, y.label], ['2023-01-01', '2024-06-30', '2023〜24年']);
   assert.deepEqual(y.prev, {from: '2022-05-10', to: '2022-12-31', partial: true});
   const one = plain(api.bsOverviewRange(u.year, '2023', '2023', '2022-05-10', '2024-06-30'));
   assert.deepEqual([one.label, one.prev.from, one.prev.to, one.prev.partial], ['2023年', '2022-05-10', '2022-12-31', true]);
