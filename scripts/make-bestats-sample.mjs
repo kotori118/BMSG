@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {buildEvents, buildAnniversaries, buildParts} from './bestats/lib/transform.mjs';
+import {buildEvents, buildAnniversaries, buildParts, titleMembers} from './bestats/lib/transform.mjs';
 
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'bestats-sample');
 const DATA_END = '2026-11-29';
@@ -157,6 +157,14 @@ for (let i = 0; i < 160; i++) {
   addVideo({date, title: `サンプル Short ${i + 1} ${tags}${m2}${hidden} #BEFIRST`, type: 'shorts', genre: pick(shortGenres), songId: rand() < 0.5 ? pick(songs).SongID : null});
 }
 videos.sort((a, b) => b.date.localeCompare(a.date));
+// ショートは TikTok が主（配信の buildYoutube と同じ形）。2024年5月から、5本のうち3本は TikTok と YouTube の両方、1本は TikTok だけ、ほかは YouTube だけ
+videos.forEach((v, i) => {
+  const tt = v.type === 'shorts' && v.date >= '2024-05-01' && i % 5 < 4;
+  const id = '7' + String((i % 5 === 3 ? 200000000000000000 : 100000000000000000) + i);
+  Object.assign(v, tt ? {tiktokId: id, url: 'https://www.tiktok.com/@befirst_official/video/' + id, ytTitle: i % 5 === 3 ? null : v.title, platforms: i % 5 === 3 ? ['tiktok'] : ['tiktok', 'youtube']} : {tiktokId: null, url: null, ytTitle: null, platforms: ['youtube']});
+  if (tt && i % 5 === 3) v.videoId = null;
+  v.members = titleMembers([v.title, v.ytTitle], members);
+});
 
 // 出来事は配信側と同じ作り方（CDごと・先行・年末特番と夏特番は入れない）。CD の発売日は、その CD の最後の曲の日
 const releaseDates = new Map();
