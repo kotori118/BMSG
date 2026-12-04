@@ -1024,14 +1024,6 @@
     }).filter(function (r) { return r.avg.songs > 0; });
   }
 
-  // 曲ごとの均等度（発売の古い順）。[{SongID, title, date, evenness, type}]（秒数の無い曲は入れない）
-  function bsEvenPoints(list, memberIds, kind) {
-    return list.map(function (x) {
-      const side = bsSongParts(x.part, memberIds)[kind || 'sing'];
-      return side ? {SongID: String(x.part.SongID), title: x.song.Title, date: x.song.ReleaseDate, evenness: side.evenness, type: side.type} : null;
-    }).filter(Boolean);
-  }
-
   // 歌い出し（which = first）か歌い終わり（last）の表：曲（発売の古い順）× メンバー。{songs: [{SongID, title, date}], rows: [{id, cells: [bool], count}]}
   // 全員（ALL）の行は、全員にしるしを付ける。歌詞の行が無い曲は入れない
   function bsOpeningGrid(list, memberIds, which) {

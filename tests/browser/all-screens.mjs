@@ -157,8 +157,7 @@ await check('総合分析 歌割りの切り替え', () => run(() => {
     OVERVIEW_FILTERS.forEach((f) => setOverviewFilter(f[0])); setOverviewFilter('all');
   });
   setOverviewSub('parts', 'share'); setOverviewPartKind('center'); setOverviewPartKind('sing');
-  const even = overviewCharts.find((c) => c.config.type === 'scatter');
-  if (!even) throw new Error('均等度のグラフがありません');
+  if (!/型 \d/.test(document.querySelector('#overviewPanel .overview-period-head')?.textContent || '')) throw new Error('リリース期の行に曲の型の数がありません');
   setOverviewSub('parts', 'links'); setOverviewGrid('last'); setOverviewGrid('first');
   setOverviewWeb('shorts'); setOverviewWebFocus(bsPartInfo_().ids[0]); setOverviewWeb('parts'); setOverviewWebFocus(bsPartInfo_().ids[0]);
   if (!document.querySelector('#overviewPanel .overview-web line')) throw new Error('関係図の線がありません');

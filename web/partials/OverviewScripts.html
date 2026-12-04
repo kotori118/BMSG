@@ -445,24 +445,9 @@
     const rows = bsPartsByPeriod(list, info.ids, periods.length ? periods : [{name: range.label, from: range.from, to: range.to}], kind);
     const kindChips = ovToggle_([['sing', '歌唱'], ['center', 'センター']], kind, 'setOverviewPartKind', '秒数の種類');
     const trend = ovSection_('6人の割合の推移（リリース期ごと）', kindChips + ovMemberLegend_(info) + (rows.length ? '<div class="ui-list">' + rows.map(function (r) {
-      return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main"><span><strong class="ui-strong">' + escapeHtml(r.name) + '</strong>　<span class="ui-muted">' + r.avg.songs + '曲・均等度 ' + r.avg.evenness + '</span></span>' + bsPartStackHtml_(info, r.avg) + '</span></div>';
+      const types = ['バランス型', '特化型', '超特化型'].filter(function (k) { return r.types[k]; }).map(function (k) { return k + ' ' + r.types[k]; }).join('・');
+      return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main"><span class="overview-period-head"><strong class="ui-strong">' + escapeHtml(r.name) + '</strong><span class="ui-muted">' + r.avg.songs + '曲・' + types + '</span></span>' + bsPartStackHtml_(info, r.avg) + '</span></div>';
     }).join('') + '</div>' : '<div class="ui-empty">' + (kind === 'center' ? 'センターを計測した曲がありません' : '秒数のある曲がありません') + '</div>'));
-
-    const pts = bsEvenPoints(list, info.ids, kind);
-    let even = '';
-    if (pts.length) {
-      overviewPending.push(function () { ovDrawEven_(pts, rows); });
-      even = ovSection_('均等度の推移', '<div class="ui-panel bestats-chart"><canvas id="overviewEvenChart" aria-label="均等度の推移"></canvas></div>');
-    }
-
-    const typeKeys = [['バランス型', '--ui-series-1'], ['特化型', '--ui-series-2'], ['超特化型', '--ui-series-3']];
-    const types = rows.length ? ovSection_('曲の型の内訳', '<div class="bestats-tags">' + typeKeys.map(function (k) { return '<span class="bestats-key" style="--accent:var(' + k[1] + ')"><span class="ui-dot"></span> ' + k[0] + '</span>'; }).join('') + '</div>'
-      + '<div class="ui-list">' + rows.map(function (r) {
-        const n = typeKeys.reduce(function (a, k) { return a + r.types[k[0]]; }, 0) || 1;
-        return '<div class="ui-row ui-row-plain overview-last"><span class="bestats-row-main"><strong class="ui-strong">' + escapeHtml(r.name) + '</strong><span class="ui-progress bestats-stack">'
-          + typeKeys.map(function (k) { return r.types[k[0]] ? '<span class="ui-progress-fill" style="width:' + (r.types[k[0]] / n * 100).toFixed(1) + '%;--accent:var(' + k[1] + ')"></span>' : ''; }).join('')
-          + '</span><span class="ui-muted">' + typeKeys.map(function (k) { return k[0] + ' ' + r.types[k[0]]; }).join('・') + '</span></span></div>';
-      }).join('') + '</div>') : '';
 
     const ids = list.map(function (x) { return String(x.part.SongID); });
     const sing = bsPartsAverage(info.targets, info.ids, ids, 'sing'), center = bsPartsAverage(info.targets, info.ids, ids, 'center');
@@ -474,7 +459,7 @@
         + '<span class="ui-muted">歌唱</span>' + bar(sing.members[i].share, color) + '<span class="ui-strong">' + (sing.songs ? sing.members[i].share + '%' : '—') + '</span>'
         + '<span class="ui-muted">センター</span>' + bar(center.members[i].share, 'var(--ui-series-2)') + '<span class="ui-strong">' + (center.songs ? center.members[i].share + '%' : '—') + '</span></span></div>';
     }).join('') + '</div>');
-    return trend + even + types + sc;
+    return trend + sc;
   }
 
   function ovPartsLinksHtml_(range, list) {
@@ -742,30 +727,6 @@
         scales: {x: {grid: {display: false}, ticks: ovMonthTicks_(b.months)}, y: {grid: {color: grid}, ticks: {color: sub, maxTicksLimit: 5, callback: function (v) { return growth ? (v > 0 ? '+' : '') + v + '%' : bsFormatCount(v); }}}}
       },
       plugins: [ovBandPlugin]
-    }));
-  }
-
-  function ovDrawEven_(pts, periods) {
-    const canvas = document.getElementById('overviewEvenChart');
-    if (!canvas || typeof Chart === 'undefined') return;
-    const grid = uiCssVar('--ui-line'), sub = uiCssVar('--ui-text-sub'), text = uiCssVar('--ui-text');
-    const base = pts[0].date;
-    const x = function (d) { return bsDaysBetween(base, d); };
-    const avg = [];
-    periods.forEach(function (p) { avg.push({x: Math.max(0, x(p.from)), y: p.avg.evenness}, {x: x(p.to), y: p.avg.evenness}, {x: x(p.to), y: null}); });
-    overviewCharts.push(new Chart(canvas, {
-      type: 'scatter',
-      data: {datasets: [
-        {label: '曲', data: pts.map(function (p) { return {x: x(p.date), y: p.evenness}; }), backgroundColor: text, pointRadius: 3.5, pointHoverRadius: 6},
-        {label: '平均', data: avg, showLine: true, spanGaps: false, borderColor: sub, borderWidth: 2, pointRadius: 0, pointHoverRadius: 0}
-      ]},
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        onClick: function (e, items) { const it = (items || []).find(function (i) { return i.datasetIndex === 0; }); if (it) openOverviewSong(pts[it.index].SongID); },
-        plugins: {legend: {display: false}, tooltip: {filter: function (i) { return i.datasetIndex === 0; }, callbacks: {label: function (c) { const p = pts[c.dataIndex]; return p.title + '（' + p.evenness + '・' + p.type + '）'; }}}},
-        scales: {x: {grid: {display: false}, ticks: {color: sub, maxTicksLimit: 5, callback: function (v) { return bsAddDays(base, v).slice(0, 7).replace('-', '/'); }}},
-          y: {min: 0, max: 100, grid: {color: grid}, ticks: {color: sub, stepSize: 20}}}
-      }
     }));
   }
 
