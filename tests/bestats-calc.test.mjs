@@ -7,7 +7,7 @@ import vm from 'node:vm';
 // 画面に触らない計算（web/partials/BeStatsCalc.html の <script>）をそのまま動かす
 const file = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'partials', 'BeStatsCalc.html');
 const source = fs.readFileSync(file, 'utf8').replace(/^<script>\n?/, '').replace(/<\/script>\s*$/, '');
-const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsRange', 'bsLast30', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsReleasePeriods', 'bsCreators', 'bsShareGap', 'bsOverviewUnits', 'bsOverviewRange', 'bsMonthList', 'bsActivityDates', 'bsMonthlyCounts', 'bsRangeCounts', 'bsMonthEndValues', 'bsValueAtOrBefore', 'bsMetricChange', 'bsMetricAroundReleases', 'bsSongFilter', 'bsPeriodSongs', 'bsPartsAverage', 'bsLastPerformed', 'bsShareAndStage', 'bsPartSongsIn', 'bsPartsByPeriod', 'bsEvenPoints', 'bsOpeningGrid', 'bsSongKind', 'bsCreatorsIn', 'bsCreatorSummary', 'bsMemberCredits'];
+const names = ['bsAddDays', 'bsDaysBetween', 'bsSeries', 'bsValueOn', 'bsFormatCount', 'bsFormatSigned', 'bsFormatPercent', 'bsRange', 'bsLast30', 'bsAfter30', 'bsSeasonStats', 'bsYearlyAverages', 'bsEventsInRange', 'bsContentRange', 'bsBucketize', 'bsBucketLabel', 'bsCountBy', 'bsTvSongRanking', 'bsLiveSongRanking', 'bsSetlistMarks', 'bsGenreStats', 'bsMatrixSymbol', 'bsSongExposures', 'bsExposureCount', 'bsAfterRelease', 'bsSongRecords', 'bsSongJourney', 'bsSongYearly', 'bsSongRanks', 'bsSongList', 'bsExtractTags', 'bsIsHiddenVideo', 'bsShortTagStats', 'bsGenreOrder', 'bsDaysText', 'bsSpanText', 'bsLinkCheck', 'bsMemberPairs', 'bsAnniversariesOn', 'bsSongRankings', 'bsVideoSongIds', 'bsPartTargets', 'bsEvenness', 'bsFormMatch', 'bsSongRows', 'bsSongShortTags', 'bsMemberTagYears', 'bsMemberSummary', 'bsEvenType', 'bsSongParts', 'bsPartPairs', 'bsSixReleaseEvents', 'bsReleasePeriods', 'bsCreators', 'bsShareGap', 'bsOverviewUnits', 'bsOverviewRange', 'bsMonthList', 'bsActivityDates', 'bsMonthlyCounts', 'bsRangeCounts', 'bsMonthEndValues', 'bsValueAtOrBefore', 'bsMetricChange', 'bsMetricAroundReleases', 'bsSongFilter', 'bsPeriodSongs', 'bsPartsAverage', 'bsLastPerformed', 'bsShareAndStage', 'bsPartSongsIn', 'bsPartsByPeriod', 'bsEvenPoints', 'bsOpeningGrid', 'bsSongKind', 'bsCreatorsIn', 'bsCreatorSummary', 'bsMemberCredits'];
 const context = vm.createContext({});
 vm.runInContext(source + `\nthis.api = {${names.join(',')}};`, context);
 const api = context.api;
@@ -560,4 +560,23 @@ test('総合分析：制作（曲の形・期間の制作者・1人のまとめ�
   const mc = plain(api.bsMemberCredits(parts, songs, M, ['M1', 'M2', 'M3'], '2023-01-01', '2024-12-31'));
   assert.deepEqual(mc[0], {id: 'M101', songs: 3, roles: {lyricists: 1, composers: 0, choreographers: 2}, mine: 27.8, all: 27.8});
   assert.deepEqual([mc[1].songs, mc[1].mine], [0, null]);
+});
+
+test('リリース期：ユニット曲・コラボ曲だけの発売は区切りにしない（songIds が無いときは曲名・CD名で照らす）', () => {
+  const songs = [
+    {SongID: '1', Title: 'A', CDTitle: 'CD1'}, {SongID: '2', Title: 'B', CDTitle: 'CD1'},
+    {SongID: '3', Title: 'Collab', CDTitle: ''}, {SongID: '4', Title: 'Unit', CDTitle: 'CD2'}, {SongID: '5', Title: 'New', CDTitle: ''},
+  ];
+  const parts = [{SongID: '1', analysis: '6人'}, {SongID: '2', analysis: 'ユニット'}, {SongID: '3', analysis: 'コラボ'}, {SongID: '4', analysis: 'ユニット'}];
+  const events = [
+    {date: '2024-01-01', kind: 'release', name: 'CD1（シングル）'},
+    {date: '2024-02-01', kind: 'release', name: 'Collab'},
+    {date: '2024-03-01', kind: 'release', name: 'CD2（シングル）', songIds: ['4']},
+    {date: '2024-04-01', kind: 'release', name: 'New'},
+    {date: '2024-02-15', kind: 'tv', name: '番組'},
+  ];
+  assert.deepEqual(api.bsSixReleaseEvents(events, songs, parts).map((e) => e.name), ['CD1（シングル）', 'New', '番組']);
+  assert.equal(api.bsSixReleaseEvents(events, songs, null).length, 5, '歌割りのデータが無いときはそのまま');
+  const periods = plain(api.bsReleasePeriods(api.bsSixReleaseEvents(events, songs, parts), '2024-12-31'));
+  assert.deepEqual(periods.map((p) => [p.name, p.from, p.to]), [['CD1（シングル）', '2024-01-01', '2024-03-31'], ['New', '2024-04-01', '2024-12-31']]);
 });

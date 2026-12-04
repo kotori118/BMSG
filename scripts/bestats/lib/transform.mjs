@@ -205,7 +205,7 @@ function buildReleaseEvents(songs, releaseDates) {
   const groups = new Map();
   for (const s of songs) {
     if (!s.ReleaseDate && !s.CDTitle) continue;
-    if (!s.CDTitle) { events.push({date: s.ReleaseDate, kind: 'release', name: s.Title}); continue; }
+    if (!s.CDTitle) { events.push({date: s.ReleaseDate, kind: 'release', name: s.Title, songIds: [String(s.SongID)]}); continue; }
     if (!groups.has(s.CDTitle)) groups.set(s.CDTitle, []);
     groups.get(s.CDTitle).push(s);
   }
@@ -220,9 +220,9 @@ function buildReleaseEvents(songs, releaseDates) {
       warnings.push(`リリース一覧に無い CD「${cd}」は、仮に ${date || '日付なし'} にしています（リリース一覧に1行足してください）`);
     }
     if (!date) continue;
-    events.push({date, kind: 'release', name: form ? `${cd}（${form}）` : cd});
+    events.push({date, kind: 'release', name: form ? `${cd}（${form}）` : cd, songIds: list.map((s) => String(s.SongID))});
     for (const s of list) {
-      if (s.ReleaseDate && s.ReleaseDate < date) events.push({date: s.ReleaseDate, kind: 'release', name: `${s.Title}（先行）`, pre: true});
+      if (s.ReleaseDate && s.ReleaseDate < date) events.push({date: s.ReleaseDate, kind: 'release', name: `${s.Title}（先行）`, pre: true, songIds: [String(s.SongID)]});
     }
   }
   for (const cd of releaseDates.keys()) if (!groups.has(cd)) warnings.push(`リリース一覧の「${cd}」に当たる曲がありません（CDタイトルの書き方を確認してください）`);

@@ -82,8 +82,10 @@
     const months = bsMonthList(first, dataEnd);
     const monthly = bsMonthlyCounts(dates, months);
     monthly.video = monthly.normal.map(function (n, i) { return n + monthly.shorts[i]; });
+    // リリース期は6人の曲を含む発売だけで区切る（ユニット曲・コラボ曲だけの発売は区切りにしない）
+    const info = bsPartInfo_(), events = bsSixReleaseEvents(data.events.events, songs, info ? info.parts.songs : null);
     overviewState.base = {data: data, dataEnd: dataEnd, firstDate: first, dates: dates, songs: songs, months: months, monthly: monthly,
-      units: bsOverviewUnits(data.events.events, first, dataEnd), releases: bsReleasePeriods(data.events.events, dataEnd), exposures: bsExposures_(), info: bsPartInfo_()};
+      units: bsOverviewUnits(events, first, dataEnd), releases: bsReleasePeriods(events, dataEnd), exposures: bsExposures_(), info: info};
     return overviewState.base;
   }
 

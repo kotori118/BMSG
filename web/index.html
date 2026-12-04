@@ -7531,6 +7531,26 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   // リリース期：CD・デジタルの発売日（先行は区切りにしない）から、次の発売日の前日まで。最後は dataEnd まで。
   // events の release から作る。同じ日の発売は1つの期にまとめる。[{name, from, to}] 古い順
+  // 6人の曲を1曲も含まない発売（ユニット曲・コラボ曲だけ）を出来事から外す。リリース期の区切りにしないため。
+  // 発売の曲は songIds（配信で付く）、無いときは曲名・CD名で照らす。区分が分からない曲（parts に無い）は6人の曲として残す
+  function bsSixReleaseEvents(events, songs, partSongs) {
+    if (!partSongs || !partSongs.length) return events || [];
+    const analysis = {};
+    partSongs.forEach(function (p) { analysis[String(p.SongID)] = p.analysis; });
+    const idsOf = function (e) {
+      if (e.songIds) return e.songIds.map(String);
+      const base = e.pre ? String(e.name).replace(/（先行）$/, '') : String(e.name);
+      return (songs || []).filter(function (s) {
+        return e.pre ? s.Title === base : s.Title === base || (s.CDTitle && (base === s.CDTitle || base.indexOf(s.CDTitle + '（') === 0));
+      }).map(function (s) { return String(s.SongID); });
+    };
+    return (events || []).filter(function (e) {
+      if (e.kind !== 'release') return true;
+      const ids = idsOf(e);
+      return !ids.length || ids.some(function (id) { return !analysis[id] || analysis[id] === '6人'; });
+    });
+  }
+
   function bsReleasePeriods(events, dataEnd) {
     const byDate = {};
     (events || []).forEach(function (e) {
@@ -9198,8 +9218,10 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const months = bsMonthList(first, dataEnd);
     const monthly = bsMonthlyCounts(dates, months);
     monthly.video = monthly.normal.map(function (n, i) { return n + monthly.shorts[i]; });
+    // リリース期は6人の曲を含む発売だけで区切る（ユニット曲・コラボ曲だけの発売は区切りにしない）
+    const info = bsPartInfo_(), events = bsSixReleaseEvents(data.events.events, songs, info ? info.parts.songs : null);
     overviewState.base = {data: data, dataEnd: dataEnd, firstDate: first, dates: dates, songs: songs, months: months, monthly: monthly,
-      units: bsOverviewUnits(data.events.events, first, dataEnd), releases: bsReleasePeriods(data.events.events, dataEnd), exposures: bsExposures_(), info: bsPartInfo_()};
+      units: bsOverviewUnits(events, first, dataEnd), releases: bsReleasePeriods(events, dataEnd), exposures: bsExposures_(), info: info};
     return overviewState.base;
   }
 
