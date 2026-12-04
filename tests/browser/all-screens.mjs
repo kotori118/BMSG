@@ -152,6 +152,18 @@ for (const [tab, sub] of [['summary'], ['activity', 'trend'], ['activity', 'song
     }, [tab, sub, unit]));
   }
 }
+await check('総合分析 範囲は逆になったら合わせる', () => run(() => {
+  selectOverviewTab('summary'); setOverviewUnit('year');
+  const keys = ovBase_().units.year.map((x) => x.key);
+  if (keys.length < 2) return;
+  const [y1, y2] = [keys[keys.length - 2], keys[keys.length - 1]];
+  setOverviewFrom(y2); setOverviewTo(y1);
+  if (overviewState.from !== y1 || overviewState.to !== y1) throw new Error('「まで」を前にしても「から」が合いません');
+  setOverviewTo(y2);
+  if (overviewState.from !== y1 || overviewState.to !== y2) throw new Error('逆でないのに「から」が動きました');
+  setOverviewTo(y1); setOverviewFrom(y2);
+  if (overviewState.from !== y2 || overviewState.to !== y2) throw new Error('「から」を後にしても「まで」が合いません');
+}));
 await check('総合分析 歌割りの切り替え', () => run(() => {
   selectOverviewTab('parts'); setOverviewUnit('all');
   ['share', 'links'].forEach((v) => {

@@ -9193,8 +9193,16 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     s.from = s.to = list.length ? list[list.length - 1].key : '';
     s.shown = {}; renderOverviewView();
   }
-  function setOverviewFrom(key) { overviewState.from = key; overviewState.shown = {}; renderOverviewView(); }
-  function setOverviewTo(key) { overviewState.to = key; overviewState.shown = {}; renderOverviewView(); }
+  // 「から」を「まで」より後にしたら「まで」を、「まで」を「から」より前にしたら「から」を合わせる（逆になったときだけ）
+  function ovFollowRange_(r, unit, which, key) {
+    const list = unit === 'all' ? [] : ovBase_().units[unit] || [];
+    const at = function (k) { return list.findIndex(function (x) { return x.key === k; }); };
+    r[which] = key;
+    if (which === 'from' && at(r.to) >= 0 && at(key) > at(r.to)) r.to = key;
+    if (which === 'to' && at(r.from) >= 0 && at(key) < at(r.from)) r.from = key;
+  }
+  function setOverviewFrom(key) { ovFollowRange_(overviewState, overviewState.unit, 'from', key); overviewState.shown = {}; renderOverviewView(); }
+  function setOverviewTo(key) { ovFollowRange_(overviewState, overviewState.unit, 'to', key); overviewState.shown = {}; renderOverviewView(); }
   // 数字は窓で選ぶ。single＝まとめ・比べるのカード（1つ）、multi＝活動のグラフ（4つまで。2つ以上は増え方％で重ねる）
   const OVERVIEW_METRIC_MAX = 4;
   function openOverviewMetricPicker(mode) {
@@ -9238,8 +9246,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const c = ovCompareState_()[side], list = unit === 'all' ? [] : ovBase_().units[unit];
     c.unit = unit; c.from = c.to = list.length ? list[list.length - 1].key : ''; renderOverviewView();
   }
-  function setOverviewCompareFrom(side, key) { ovCompareState_()[side].from = key; renderOverviewView(); }
-  function setOverviewCompareTo(side, key) { ovCompareState_()[side].to = key; renderOverviewView(); }
+  function setOverviewCompareFrom(side, key) { const c = ovCompareState_()[side]; ovFollowRange_(c, c.unit, 'from', key); renderOverviewView(); }
+  function setOverviewCompareTo(side, key) { const c = ovCompareState_()[side]; ovFollowRange_(c, c.unit, 'to', key); renderOverviewView(); }
   function showMoreOverview(key) { overviewState.shown[key] = (overviewState.shown[key] || OVERVIEW_STEP) + OVERVIEW_STEP; renderOverviewView(); }
   // 曲・メンバーは記録のページで開く
   function openOverviewSong(id) { openBeStatsSongPage(id); }
