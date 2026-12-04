@@ -980,8 +980,6 @@
   .overview-range-note { margin: 0; }
   .overview-card { align-content: start; }
   .overview-mini { display: block; width: 100%; height: 28px; margin-top: 4px; }
-  .overview-mini-rank { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4px 8px; margin-top: 4px; }
-  .overview-mini-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .overview-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
   .overview-pair-bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
   .overview-last { padding-top: 12px; padding-bottom: 12px; }
@@ -7551,6 +7549,12 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     });
   }
 
+  // 発売の間隔の平均（日）。同じ日の発売（アルバムなど）は1回と数える。発売日が2つ未満なら null
+  function bsReleaseGap(dates) {
+    const days = Array.from(new Set((dates || []).filter(Boolean))).sort();
+    return days.length < 2 ? null : Math.round(bsDaysBetween(days[0], days[days.length - 1]) / (days.length - 1));
+  }
+
   function bsReleasePeriods(events, dataEnd) {
     const byDate = {};
     (events || []).forEach(function (e) {
@@ -9312,12 +9316,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }
     return '<svg class="overview-mini" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">' + rects + '</svg>';
   }
-  // 範囲の中の印（発売など）。dates を from〜to の位置に縦線で
-  function ovMiniTicks_(dates, from, to) {
-    const span = bsDaysBetween(from, to) || 1;
-    const lines = dates.map(function (d) { const x = bsDaysBetween(from, d) / span * 100; return '<line x1="' + x.toFixed(2) + '" x2="' + x.toFixed(2) + '" y1="4" y2="24" vector-effect="non-scaling-stroke"/>'; }).join('');
-    return '<svg class="ui-spark overview-mini" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="100" y1="24" y2="24" vector-effect="non-scaling-stroke" style="stroke:var(--ui-line-strong)"/>' + lines + '</svg>';
-  }
   // 範囲の中の数字の線
   function ovMiniLine_(series, from, to, accent) {
     const pts = series.filter(function (p) { return p.date >= from && p.date <= to; });
@@ -9357,21 +9355,24 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const i1 = ovMonthIndex_(b.months, range.from), i2 = ovMonthIndex_(b.months, range.to);
     const slice = function (k) { return b.monthly[k].slice(i1, i2 + 1); };
     const activity = ovCard_('活動の量', (cur.tv + cur.live + cur.video).toLocaleString('en-US'),
-      'TV ' + cur.tv + '・ライブ ' + cur.live + '・動画 ' + cur.video + '（うち Shorts ' + cur.shorts + '）',
+      'TV ' + cur.tv + '・ライブ ' + cur.live + '<br>動画 ' + cur.video.toLocaleString('en-US'),
       ovMiniBars_(OVERVIEW_ACTIVITY.map(function (a) { return {values: slice(a[0]), colorVar: a[2]}; })),
       old ? ovDelta_(cur.tv + cur.live + cur.video, old.tv + old.live + old.video) : '');
 
     const ps = bsPeriodSongs(b.songs, b.exposures, range.from, range.to, 'all');
     const pp = prev ? bsPeriodSongs(b.songs, b.exposures, prev.from, prev.to, 'all') : null;
-    const release = ovCard_('発売', ps.released.length + '曲', 'うち表題曲 ' + ps.titleCount,
-      ovMiniTicks_(ps.released.map(function (x) { return x.ReleaseDate; }), range.from, range.to), pp ? ovDelta_(ps.released.length, pp.released.length, '曲') : '');
+    const gap = bsReleaseGap(ps.released.map(function (x) { return x.ReleaseDate; }));
+    const release = ovCard_('発売', ps.released.length + '曲', 'うち表題曲 ' + ps.titleCount + (gap === null ? '' : '<br>平均 ' + gap + '日ごとに発売'),
+      '', pp ? ovDelta_(ps.released.length, pp.released.length, '曲') : '');
 
     const total = ps.performed.length;
     const band = total ? '<span class="ui-progress bestats-stack" role="img" aria-label="新曲 ' + ps.newCount + '・前からの曲 ' + ps.oldCount + '">'
       + '<span class="ui-progress-fill" style="width:' + (ps.newCount / total * 100).toFixed(1) + '%;--accent:var(--ui-series-3)"></span>'
       + '<span class="ui-progress-fill" style="width:' + (ps.oldCount / total * 100).toFixed(1) + '%;--accent:var(--ui-series-2)"></span></span>' : '';
-    const performed = ovCard_('披露した曲（TV・ライブ）', total + '曲', '<span class="bestats-key" style="--accent:var(--ui-series-3)"><span class="ui-dot"></span> この期間の新曲 ' + ps.newCount + '</span>　<span class="bestats-key" style="--accent:var(--ui-series-2)"><span class="ui-dot"></span> 前からの曲 ' + ps.oldCount + '</span>',
-      band, pp ? ovDelta_(total, pp.performed.length, '曲') : '');
+    // 全期間はすべてが新曲になるので、新曲と前からの曲の内訳は出さない
+    const split = overviewState.unit !== 'all' && total;
+    const performed = ovCard_('披露した曲', total + '曲', split ? '<span class="bestats-key" style="--accent:var(--ui-series-3)"><span class="ui-dot"></span> 新曲 ' + ps.newCount + '</span><br><span class="bestats-key" style="--accent:var(--ui-series-2)"><span class="ui-dot"></span> 前から ' + ps.oldCount + '</span>' : '',
+      split ? band : '', pp ? ovDelta_(total, pp.performed.length, '曲') : '');
 
     let parts = '';
     if (b.info) {
@@ -9387,16 +9388,14 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (metric) {
       const series = bsSeries(beStatsState.data.metrics.daily, metric.id);
       const ch = bsMetricChange(series, range.from, range.to), pch = prev ? bsMetricChange(series, prev.from, prev.to) : null;
-      numbers = ovCard_(escapeHtml(metric.name) + ' の増え方', ch ? bsFormatSigned(ch.delta) : '—',
+      numbers = ovCard_(escapeHtml(metric.name), ch ? bsFormatSigned(ch.delta) : '—',
         ch ? (ch.rate === null ? '' : bsFormatPercent(ch.rate)) : 'この期間の記録がありません',
         ovMiniLine_(series, range.from, range.to, bsMetricAccent(metric.id)), ch && pch ? ovDelta_(ch.delta, pch.delta) : '');
     }
 
-    const top = ps.performed.slice(0, 3);
-    const topCard = top.length ? ovCard_('いちばん披露された曲', ovSongButton_(top[0].song), 'TV ' + top[0].tv + '・ライブ ' + top[0].live + '（' + top[0].count + '回）',
-      '<div class="overview-mini-rank">' + top.map(function (x) {
-        return '<span class="ui-muted overview-mini-label">' + escapeHtml(x.song.Title) + '</span><span class="ui-progress"><span class="ui-progress-fill" style="width:' + (x.count / top[0].count * 100).toFixed(1) + '%"></span></span>';
-      }).join('') + '</div>') : ovCard_('いちばん披露された曲', '—', 'この期間の披露はありません');
+    const top = ps.performed.slice(0, 1);
+    const topCard = top.length ? ovCard_('最多披露', ovSongButton_(top[0].song), top[0].count + '回<br>TV ' + top[0].tv + '・ライブ ' + top[0].live)
+      : ovCard_('最多披露', '—', 'この期間の披露はありません');
 
     const metricChips = '<div class="bestats-tags" role="group" aria-label="数字の種類">' + beStatsState.data.metrics.metrics.map(function (x) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (x.id === overviewState.metric ? 'true' : 'false') + '" onclick="setOverviewMetric(\'' + escapeHtml(x.id) + '\')"><span class="ui-dot" style="--accent:' + bsMetricAccent(x.id) + '"></span> ' + escapeHtml(x.name) + '</button>';
