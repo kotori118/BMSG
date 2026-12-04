@@ -8946,27 +8946,47 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
   function selectBeStatsMember(id) { bsMembersState_().id = id; renderBeStatsView(); }
 
-  // 歌い出し・歌い終わりのカードを押すと、その曲の一覧を窓で出す。曲を押すとその曲のページへ
-  function openBeStatsMemberLines(key) {
-    const info = bsPartInfo_(); if (!info) return;
-    const id = bsMembersState_().id, m = info.member[id];
-    const r = bsMemberSummary(info.targets, info.ids, id, beStatsState.data.songs.songs, info.parts.themes || []);
-    const list = r.songs.filter(function (x) { return key === 'first' ? x.first : x.last; });
-    closeBeStatsMemberLines();
-    const overlay = document.createElement('div');
-    overlay.id = 'beStatsLinesOverlay'; overlay.className = 'ui-modal';
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeBeStatsMemberLines(); });
-    overlay.innerHTML = '<section class="ui-modal-card" role="dialog" aria-modal="true" aria-labelledby="beStatsLinesTitle"><header class="ui-modal-head"><h2 id="beStatsLinesTitle">' + escapeHtml(m.name) + ' の' + (key === 'first' ? '歌い出し' : '歌い終わり') + '（' + list.length + '曲）</h2>'
-      + '<button type="button" class="ui-btn ui-btn-icon" onclick="closeBeStatsMemberLines()" aria-label="閉じる">×</button></header><div class="ui-modal-body"><div class="ui-list">'
-      + list.map(function (x) { return '<button type="button" class="ui-row" onclick="closeBeStatsMemberLines();openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.title) + '</button>'; }).join('')
-      + '</div></div></section>';
-    document.body.appendChild(overlay);
-    document.addEventListener('keydown', bsLinesEscape_);
+  // 窓：歌い出し・歌い終わりの曲、歌唱の割合の全曲の順位。曲を押すと窓を閉じてその曲のページへ
+  function bsMemberCurrent_() {
+    const info = bsPartInfo_(); if (!info) return null;
+    const id = bsMembersState_().id;
+    return {info: info, m: info.member[id], r: bsMemberSummary(info.targets, info.ids, id, beStatsState.data.songs.songs, info.parts.themes || [])};
   }
-  function bsLinesEscape_(e) { if (e.key === 'Escape') closeBeStatsMemberLines(); }
-  function closeBeStatsMemberLines() {
-    const old = document.getElementById('beStatsLinesOverlay'); if (old) old.remove();
-    document.removeEventListener('keydown', bsLinesEscape_);
+  function openBeStatsMemberLines(key) {
+    const c = bsMemberCurrent_(); if (!c) return;
+    const list = c.r.songs.filter(function (x) { return key === 'first' ? x.first : x.last; });
+    bsMemberModal_(escapeHtml(c.m.name) + ' の' + (key === 'first' ? '歌い出し' : '歌い終わり') + '（' + list.length + '曲）', '<div class="ui-list">'
+      + list.map(function (x) { return '<button type="button" class="ui-row" onclick="closeBeStatsMemberModal();openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')">' + escapeHtml(x.title) + '</button>'; }).join('') + '</div>');
+  }
+  function openBeStatsMemberShares() {
+    const c = bsMemberCurrent_(); if (!c) return;
+    const list = bsMemberShareOrder_(c.r.songs);
+    bsMemberModal_(escapeHtml(c.m.name) + ' の歌唱の割合（' + list.length + '曲）', bsMemberShareRows_(list, c.m.color, 'closeBeStatsMemberModal();'));
+  }
+  function bsMemberShareOrder_(songs) {
+    return songs.filter(function (x) { return x.share !== null; }).sort(function (a, b) { return b.share - a.share; });
+  }
+  function bsMemberShareRows_(list, color, before) {
+    const top = list.length ? list[0].share : 0;
+    return '<div class="bestats-rank">' + list.map(function (x) {
+      return '<button type="button" class="ui-row bestats-rank-row" onclick="' + (before || '') + 'openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')"><span class="bestats-rank-label">' + escapeHtml(x.title) + '</span><span class="ui-strong">' + x.share + '%</span>'
+        + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (top ? x.share / top * 100 : 0).toFixed(1) + '%;--accent:' + escapeHtml(color) + '"></span></span></button>';
+    }).join('') + '</div>';
+  }
+  function bsMemberModal_(titleHtml, bodyHtml) {
+    closeBeStatsMemberModal();
+    const overlay = document.createElement('div');
+    overlay.id = 'beStatsMemberOverlay'; overlay.className = 'ui-modal';
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeBeStatsMemberModal(); });
+    overlay.innerHTML = '<section class="ui-modal-card" role="dialog" aria-modal="true" aria-labelledby="beStatsMemberModalTitle"><header class="ui-modal-head"><h2 id="beStatsMemberModalTitle">' + titleHtml + '</h2>'
+      + '<button type="button" class="ui-btn ui-btn-icon" onclick="closeBeStatsMemberModal()" aria-label="閉じる">×</button></header><div class="ui-modal-body">' + bodyHtml + '</div></section>';
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', bsMemberModalEscape_);
+  }
+  function bsMemberModalEscape_(e) { if (e.key === 'Escape') closeBeStatsMemberModal(); }
+  function closeBeStatsMemberModal() {
+    const old = document.getElementById('beStatsMemberOverlay'); if (old) old.remove();
+    document.removeEventListener('keydown', bsMemberModalEscape_);
   }
 
   function renderBeStatsMembers(panel) {
@@ -9015,10 +9035,9 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       beStatsState.pendingMemberChart = {labels: withSing.map(function (x) { return x.title; }), ids: withSing.map(function (x) { return x.SongID; }), values: withSing.map(function (x) { return x.share; }), even: even, color: m.color, name: m.name};
       trend = section('歌唱の割合の推移', '<div class="ui-panel bestats-chart"><canvas id="beStatsMemberChart" aria-label="' + escapeHtml(m.name) + 'の歌唱の割合の推移"></canvas></div>');
     }
-    const top = withSing.slice().sort(function (a, b) { return b.share - a.share; }).slice(0, 5);
-    const topHtml = top.length ? section('歌唱の割合が高い曲', '<div class="bestats-rank">' + top.map(function (x) {
-      return '<button type="button" class="ui-row bestats-rank-row" onclick="openBeStatsSongPage(\'' + escapeHtml(x.SongID) + '\')"><span class="bestats-rank-label">' + escapeHtml(x.title) + '</span><span class="ui-strong">' + x.share + '%</span>' + bar(x.share, top[0].share) + '</button>';
-    }).join('') + '</div>') : '';
+    const shares = bsMemberShareOrder_(r.songs);
+    const topHtml = shares.length ? section('歌唱の割合が高い曲', bsMemberShareRows_(shares.slice(0, 5), m.color)
+      + (shares.length > 5 ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" aria-haspopup="dialog" onclick="openBeStatsMemberShares()">すべて見る（' + shares.length + '曲）</button>' : '')) : '';
 
     // 相手：歌の受け渡し（パス・掛け合い）と、Shorts で一緒にタグが付いた本数
     const pairs = bsMemberPairs(data.youtube.videos, info.names);
