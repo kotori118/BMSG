@@ -470,7 +470,8 @@
       const byName = {}; info.members.forEach(function (m) { byName[m.name] = m.id; });
       pairs = bsMemberPairs(videos, info.names).map(function (p) { return {a: byName[p.a], b: byName[p.b], value: p.count}; });
     } else {
-      pairs = bsPartPairs(list.map(function (x) { return x.part; }), ids).map(function (p) { return {a: p.a, b: p.b, value: p.pass, trade: p.trade}; });
+      const trade = s.web === 'trade';
+      pairs = bsPartPairs(list.map(function (x) { return x.part; }), ids).map(function (p) { return {a: p.a, b: p.b, value: trade ? p.trade : p.pass, ab: p.ab, ba: p.ba}; });
     }
     const max = Math.max.apply(null, pairs.map(function (p) { return p.value; }).concat([1]));
     const pos = {};
@@ -488,13 +489,32 @@
     const chips = '<div class="bestats-tags" role="group" aria-label="メンバーを選ぶ">' + info.members.map(function (m) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (m.id === focus ? 'true' : 'false') + '" onclick="setOverviewWebFocus(\'' + escapeHtml(m.id) + '\')"><span class="ui-dot" style="--accent:' + escapeHtml(m.color) + '"></span> ' + escapeHtml(m.name) + '</button>';
     }).join('') + '</div>';
-    const shown = pairs.filter(function (p) { return !focus || p.a === focus || p.b === focus; }).slice().sort(function (x, y) { return y.value - x.value; }).slice(0, focus ? 5 : 5);
     const unit = s.web === 'shorts' ? '本' : '回';
-    const listHtml = '<div class="bestats-rank">' + shown.map(function (p) {
-      return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + bsMemberNameHtml_(info, p.a) + ' と ' + bsMemberNameHtml_(info, p.b) + (p.trade !== undefined ? ' <span class="ui-muted">掛け合い ' + p.trade + '</span>' : '') + '</span><span class="ui-strong">' + p.value + unit + '</span>'
-        + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (p.value / max * 100).toFixed(1) + '%"></span></span></div>';
-    }).join('') + '</div>';
-    return ovSection_('6人の関係図', ovToggle_([['parts', '歌の受け渡し'], ['shorts', 'Shorts で一緒']], s.web, 'setOverviewWeb', '線の中身')
+    const rankRow = function (label, value, top) {
+      return '<div class="bestats-rank-row"><span class="bestats-rank-label">' + label + '</span><span class="ui-strong">' + value + unit + '</span>'
+        + '<span class="ui-progress bestats-rank-bar"><span class="ui-progress-fill" style="width:' + (value / top * 100).toFixed(1) + '%"></span></span></div>';
+    };
+    let listHtml;
+    if (focus && s.web === 'parts') {
+      // 選んだ人が渡した相手・受け取った相手（向きを分ける）
+      const mine = pairs.filter(function (p) { return p.a === focus || p.b === focus; }).map(function (p) {
+        const other = p.a === focus ? p.b : p.a;
+        return {other: other, out: p.a === focus ? p.ab : p.ba, in: p.a === focus ? p.ba : p.ab};
+      });
+      const top = Math.max.apply(null, mine.map(function (r) { return Math.max(r.out, r.in); }).concat([1]));
+      const name = function (id) { return bsMemberNameHtml_(info, id); };
+      const side = function (title, field, label) {
+        return '<p class="ui-muted bestats-hint">' + title + '</p><div class="bestats-rank">' + mine.slice().sort(function (x, y) { return y[field] - x[field]; }).map(function (r) {
+          return rankRow(label(r.other), r[field], top);
+        }).join('') + '</div>';
+      };
+      listHtml = side('渡した相手', 'out', function (o) { return name(focus) + ' → ' + name(o); })
+        + side('受け取った相手', 'in', function (o) { return name(o) + ' → ' + name(focus); });
+    } else {
+      const shown = pairs.filter(function (p) { return !focus || p.a === focus || p.b === focus; }).slice().sort(function (x, y) { return y.value - x.value; }).slice(0, 5);
+      listHtml = '<div class="bestats-rank">' + shown.map(function (p) { return rankRow(bsMemberNameHtml_(info, p.a) + ' と ' + bsMemberNameHtml_(info, p.b), p.value, max); }).join('') + '</div>';
+    }
+    return ovSection_('6人の関係図', ovToggle_([['parts', '受け渡し'], ['trade', '掛け合い'], ['shorts', 'Shorts で一緒']], s.web, 'setOverviewWeb', '線の中身')
       + '<svg class="overview-web" viewBox="0 0 100 100" role="img" aria-label="6人の関係図">' + lines + nodes + '</svg>' + chips + listHtml);
   }
 

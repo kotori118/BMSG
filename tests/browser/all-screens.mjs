@@ -159,7 +159,9 @@ await check('総合分析 歌割りの切り替え', () => run(() => {
   setOverviewSub('parts', 'share'); setOverviewPartKind('center'); setOverviewPartKind('sing');
   if (!/型 \d/.test(document.querySelector('#overviewPanel .overview-period-head')?.textContent || '')) throw new Error('リリース期の行に曲の型の数がありません');
   setOverviewSub('parts', 'links'); setOverviewGrid('last'); setOverviewGrid('first');
-  setOverviewWeb('shorts'); setOverviewWebFocus(bsPartInfo_().ids[0]); setOverviewWeb('parts'); setOverviewWebFocus(bsPartInfo_().ids[0]);
+  setOverviewWeb('shorts'); setOverviewWebFocus(bsPartInfo_().ids[0]); setOverviewWeb('trade'); setOverviewWeb('parts');
+  if (!/渡した相手[\s\S]*受け取った相手/.test(document.getElementById('overviewPanel').textContent)) throw new Error('受け渡しの向きが分かれていません');
+  setOverviewWebFocus(bsPartInfo_().ids[0]);
   if (!document.querySelector('#overviewPanel .overview-web line')) throw new Error('関係図の線がありません');
 }));
 await check('総合分析 制作の切り替え', () => run(() => {

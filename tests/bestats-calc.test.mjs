@@ -343,6 +343,7 @@ test('受け渡し：パスと掛け合い（A→B→A は続いても1回）、
   assert.equal(r.length, 3);
   assert.deepEqual([get('M101', 'M102').pass, get('M101', 'M102').trade], [3, 1]);
   assert.deepEqual([get('M101', 'M103').pass, get('M101', 'M103').trade], [1, 0]);
+  assert.deepEqual([get('M101', 'M102').ab, get('M101', 'M102').ba, get('M101', 'M103').ab, get('M101', 'M103').ba], [2, 1, 0, 1]);
   assert.deepEqual([get('M102', 'M103').pass, get('M102', 'M103').trade], [0, 0]);
   assert.equal(r[0].a + r[0].b, 'M101M102');
 });

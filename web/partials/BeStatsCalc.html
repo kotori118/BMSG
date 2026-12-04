@@ -632,13 +632,13 @@
   }
 
   // 歌の受け渡し：2人ずつ（6人なら15組）の「パス」（前の行の人 → 次の行の別の人）と「掛け合い」（A→B→A。続く間は1回）の回数。
-  // 全員（ALL）は数えない。[{a, b, pass, trade}] パスの多い順（同じなら memberIds の順）
+  // 全員（ALL）は数えない。[{a, b, pass, ab（a→b）, ba（b→a）, trade}] パスの多い順（同じなら memberIds の順）
   function bsPartPairs(partSongs, memberIds) {
     const order = {};
     memberIds.forEach(function (id, i) { order[id] = i; });
     const map = {};
     for (let i = 0; i < memberIds.length; i++) for (let j = i + 1; j < memberIds.length; j++) {
-      map[memberIds[i] + '|' + memberIds[j]] = {a: memberIds[i], b: memberIds[j], pass: 0, trade: 0};
+      map[memberIds[i] + '|' + memberIds[j]] = {a: memberIds[i], b: memberIds[j], pass: 0, ab: 0, ba: 0, trade: 0};
     }
     const key = function (x, y) { return order[x] < order[y] ? x + '|' + y : y + '|' + x; };
     (partSongs || []).forEach(function (song) {
@@ -646,7 +646,7 @@
       let active = {};
       lines.forEach(function (cur, i) {
         const prev = i > 0 ? lines[i - 1] : [], prev2 = i > 1 ? lines[i - 2] : [];
-        prev.forEach(function (p) { cur.forEach(function (c) { if (p !== c) map[key(p, c)].pass++; }); });
+        prev.forEach(function (p) { cur.forEach(function (c) { if (p === c) return; const e = map[key(p, c)]; e.pass++; if (order[p] < order[c]) e.ab++; else e.ba++; }); });
         const next = {};
         prev2.forEach(function (pp) { prev.forEach(function (p) {
           if (pp === p || cur.indexOf(pp) < 0) return;
