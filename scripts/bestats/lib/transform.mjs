@@ -72,11 +72,22 @@ export function splitSongIds(value) {
   return String(value ?? '').split(/[/／,、]/).map((s) => s.trim()).filter(Boolean);
 }
 
+/** 題名から、隠す名前を消す（# 付きも）。公開するデータに名前を残さないため。余った空白は詰める */
+export function stripHiddenName(title) {
+  let t = String(title ?? '');
+  for (const w of HIDDEN_TITLE_WORDS) t = t.replace(new RegExp(`[#＃]?${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'gi'), '');
+  return t.replace(/\s{2,}/g, ' ').trim();
+}
+
+// 隠す名前が題名に入っている動画は、数には入れるが名前は消し、hidden: true を付ける（画面は一覧に出さない）
 function youtubeRows(values, type) {
-  return rowsToObjects(values).map((r) => ({
-    videoId: text(r['動画ID']), date: normDate(r['公開日']), title: text(r['タイトル']), type, genre: text(r['分類']),
-    ...songFields(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
-  })).filter((v) => v.videoId && v.date && v.genre && !isHiddenTitle(v.title)); // 分類が空欄の行は「要確認」なので入れない。隠す名前の動画も入れない
+  return rowsToObjects(values).map((r) => {
+    const raw = text(r['タイトル']);
+    return {
+      videoId: text(r['動画ID']), date: normDate(r['公開日']), title: stripHiddenName(raw), type, genre: text(r['分類']), hidden: isHiddenTitle(raw),
+      ...songFields(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
+    };
+  }).filter((v) => v.videoId && v.date && v.genre); // 分類が空欄の行は「要確認」なので入れない
 }
 
 /** songIds＝全部の曲ID、songId＝最初の1つ（前の画面との互換のため残す） */
@@ -127,21 +138,23 @@ export function buildYoutube(normalValues, shortValues, memberValues = [], tikto
     const yt = ytId ? ytById.get(ytId) : null;
     if (yt) used.add(ytId);
     const own = songFields(r.SongID);
+    const rawTitle = text(r['タイトル']);
     const v = {
-      videoId: yt ? yt.videoId : null, tiktokId: text(r['動画ID']), url: text(r.URL) || null, date: normDate(r['公開日']), title: text(r['タイトル']),
-      ytTitle: yt ? yt.title : null, type: 'shorts', genre: text(r['分類']) || (yt ? yt.genre : ''),
+      videoId: yt ? yt.videoId : null, tiktokId: text(r['動画ID']), url: text(r.URL) || null, date: normDate(r['公開日']), title: stripHiddenName(rawTitle),
+      ytTitle: yt ? yt.title : null, type: 'shorts', genre: text(r['分類']) || (yt ? yt.genre : ''), hidden: isHiddenTitle(rawTitle) || (yt ? yt.hidden : false),
       ...(own.songIds.length || !yt ? own : {songId: yt.songId, songIds: yt.songIds}),
       liveRef: orNull(r['ライブID']) ?? (yt ? yt.liveRef : null), tvRef: orNull(r['出演ID']) ?? (yt ? yt.tvRef : null),
       platforms: yt ? ['tiktok', 'youtube'] : ['tiktok'],
     };
     return v;
-  }).filter((v) => v.tiktokId && v.date && v.genre && !isHiddenTitle(v.title) && !isHiddenTitle(v.ytTitle));
+  }).filter((v) => v.tiktokId && v.date && v.genre);
   const ytOnly = ytShorts.filter((v) => !used.has(v.videoId)).map((v) => ({...v, tiktokId: null, url: null, ytTitle: null, platforms: ['youtube']}));
   const shorts = [...tiktok, ...ytOnly].map((v) => ({...v, members: titleMembers([v.title, v.ytTitle], names)}));
   const videos = [...normal, ...shorts].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const skipped = rowsToObjects(normalValues).length + rowsToObjects(shortValues).length + rowsToObjects(tiktokValues).length - normal.length - ytShorts.length - tiktok.length; // 分類が空欄・隠す名前の動画の数
   const tiktokLinked = tiktok.filter((v) => v.platforms.length > 1).length;
-  return {json: {videos, members: names}, rows: videos.length, skippedUnclassified: skipped,
+  const hiddenCount = videos.filter((v) => v.hidden).length;
+  return {json: {videos, members: names}, rows: videos.length, skippedUnclassified: skipped, hiddenCount,
     shortsCount: {tiktok: tiktok.length, both: tiktokLinked, youtubeOnly: ytOnly.length}};
 }
 
@@ -452,7 +465,8 @@ export function buildAll(sheets, now = new Date()) {
   };
   const warnings = [];
   if (metrics.unknownMetrics.length) warnings.push(`指標 ${metrics.unknownMetrics.join(', ')} は使わない（7つの外）`);
-  if (youtube.skippedUnclassified) warnings.push(`YouTube の分類が空欄の ${youtube.skippedUnclassified} 行は入れていない`);
+  if (youtube.hiddenCount) warnings.push(`外す名前が題名に入っていた ${youtube.hiddenCount} 本は、名前を消して数に入れた（画面の一覧には出さない）`);
+  if (youtube.skippedUnclassified) warnings.push(`YouTube の分類が空欄（または日付・IDが無い）の ${youtube.skippedUnclassified} 行は入れていない`);
   warnings.push(...events.warnings, ...parts.warnings);
   if (!parts.rows) warnings.push('歌割り（parts.json）が0曲です（07_SongCredits・08_LyricsParts・10_PerformanceMetrics を確認してください）');
   if (live.songsWithoutTitle.length) warnings.push(`曲名が見つからない SongID（ライブ）: ${live.songsWithoutTitle.join(', ')}`);

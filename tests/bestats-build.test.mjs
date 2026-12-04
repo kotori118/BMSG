@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {titleMembers, phraseMatcher, buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {titleMembers, stripHiddenName, phraseMatcher, buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -112,15 +112,25 @@ test('ショート：TikTok を主に、同じ動画は1本にまとめ、YouTub
   assert.deepEqual(titleMembers(['#Leo と #sota'], ['SOTA', 'LEO']), ['SOTA', 'LEO']);
 });
 
-test('隠す名前の動画は、データから外す（表記ゆれも）', () => {
+test('隠す名前の動画：数には入れるが、題名から名前を消して hidden を付ける（表記ゆれも）', () => {
   assert.equal(isHiddenTitle('x #RYOKI y'), true);
   assert.equal(isHiddenTitle('ryoki'), true);
   assert.equal(isHiddenTitle('リョウキの動画'), true);
   assert.equal(isHiddenTitle('BE:FIRST / NOW U KNOW'), false);
+  assert.equal(stripHiddenName('Blissful #RYOKI w/ #小瀧望'), 'Blissful w/ #小瀧望');
+  assert.equal(stripHiddenName('#BF_Sailing #BEFIRST #MANATO #ryoki'), '#BF_Sailing #BEFIRST #MANATO');
   const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
-  const r = buildYoutube([head, ['A1', '普通の動画', '2026-01-01', 'Vlog', ''], ['A2', 'RYOKI の動画', '2026-01-02', 'Vlog', '']], [head, ['S1', 'ショート #SOTA', '2026-01-03', '楽曲関連Short', ''], ['S2', 'ショート #RYOKI', '2026-01-04', '楽曲関連Short', '']]);
-  assert.deepEqual(r.json.videos.map((v) => v.videoId).sort(), ['A1', 'S1']);
+  const members = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder'], ['M101', 'G1', 'SOTA', '', '1'], ['M107', 'G1', 'RYOKI', '', '7']];
+  const r = buildYoutube([head, ['A1', '普通の動画', '2026-01-01', 'Vlog', ''], ['A2', 'RYOKI の動画 #SOTA', '2026-01-02', 'Vlog', '']], [head, ['S1', 'ショート #SOTA', '2026-01-03', '楽曲関連Short', ''], ['S2', 'ショート #RYOKI #SOTA', '2026-01-04', '楽曲関連Short', '']], members);
+  const byId = Object.fromEntries(r.json.videos.map((v) => [v.videoId, v]));
+  assert.deepEqual(Object.keys(byId).sort(), ['A1', 'A2', 'S1', 'S2']);
+  assert.deepEqual([byId.A1.hidden, byId.A2.hidden, byId.S1.hidden, byId.S2.hidden], [false, true, false, true]);
+  assert.equal(byId.S2.title, 'ショート #SOTA');
+  assert.deepEqual(byId.S2.members, ['SOTA']);
+  assert.equal(r.hiddenCount, 2);
   assert.equal(JSON.stringify(r.json).toUpperCase().includes('RYOKI'), false);
+  const t = buildYoutube([head], [head], members, [[...head, 'ライブID', '出演ID', 'YouTube動画ID', 'URL'], ['T9', 'リョウキ #SOTA', '2026-02-01', 'その他Short', '', '', '', '', '']]);
+  assert.deepEqual(t.json.videos.map((v) => [v.tiktokId, v.hidden, v.title]), [['T9', true, '#SOTA']]);
 });
 
 test('メンバー：G1 の ACTIVE だけ。表示順。隠す名前は入れない', () => {

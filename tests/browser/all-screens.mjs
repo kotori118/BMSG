@@ -152,6 +152,12 @@ for (const [tab, sub] of [['summary'], ['activity', 'trend'], ['activity', 'song
     }, [tab, sub, unit]));
   }
 }
+await check('動画の一覧：hidden の動画は出さない', () => run(() => {
+  const v = {videoId: 'X1', date: '2026-01-01', title: '見えてはいけない', type: 'shorts', hidden: true, platforms: ['youtube']};
+  const html = bsVideoLinks_([v, {...v, videoId: 'X2', title: '見える', hidden: false}], 30);
+  if (html.includes('見えてはいけない') || !html.includes('見える')) throw new Error('hidden の動画の扱いが違います');
+  if (!bsVideoLinks_([v], 30).includes('記録はありません')) throw new Error('hidden だけのときの表示が違います');
+}));
 await check('総合分析 範囲は逆になったら合わせる', () => run(() => {
   selectOverviewTab('summary'); setOverviewUnit('year');
   const keys = ovBase_().units.year.map((x) => x.key);

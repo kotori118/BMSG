@@ -8208,7 +8208,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   // 押すと YouTube が開く動画の一覧（新しい順）
   function bsVideoLinks_(videos, limit) {
-    const list = videos.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    // 配信で hidden を付けた動画は、数には入れるが一覧には出さない
+    const list = videos.filter(function (v) { return !v.hidden; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     if (!list.length) return '<p class="ui-muted">この期間の記録はありません</p>';
     return list.slice(0, limit || 30).map(function (v) {
       return '<a class="ui-row ui-row-plain bestats-act" href="' + bsVideoUrl_(v) + '" target="_blank" rel="noopener"><span class="ui-badge">' + (v.type !== 'shorts' ? '動画' : (v.platforms || []).indexOf('tiktok') >= 0 ? 'TikTok' : 'YouTube') + '</span><span class="bestats-row-main"><span class="ui-muted">' + bsSlashDate(v.date) + '</span><span>' + escapeHtml(v.title) + '</span></span></a>';

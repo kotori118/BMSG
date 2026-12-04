@@ -163,6 +163,7 @@ videos.forEach((v, i) => {
   const id = '7' + String((i % 5 === 3 ? 200000000000000000 : 100000000000000000) + i);
   Object.assign(v, tt ? {tiktokId: id, url: 'https://www.tiktok.com/@befirst_official/video/' + id, ytTitle: i % 5 === 3 ? null : v.title, platforms: i % 5 === 3 ? ['tiktok'] : ['tiktok', 'youtube']} : {tiktokId: null, url: null, ytTitle: null, platforms: ['youtube']});
   if (tt && i % 5 === 3) v.videoId = null;
+  v.hidden = false;
   v.members = titleMembers([v.title, v.ytTitle], members);
 });
 

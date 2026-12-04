@@ -14,7 +14,7 @@ export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 's
 export const BEFIRST_ARTIST_ID = 'G1';
 // 画面にも集計にも出さない名前（どんな場合も、メンバー一覧から外す）
 export const HIDDEN_MEMBER_NAMES = ['RYOKI'];
-// 題名にこれが入っている動画は、データから丸ごと外す（表記ゆれも）
+// 題名にこれが入っている動画は、数には入れるが、配信の題名から名前を消して hidden: true を付ける（画面の一覧には出さない。表記ゆれも）
 export const HIDDEN_TITLE_WORDS = ['RYOKI', 'リョウキ', 'りょうき', 'ﾘｮｳｷ'];
 
 // 歌割り（parts.json）で、歌った行の回数を数える言葉（テーマごと）。歌詞の本文は配信しない（数だけ）。
