@@ -7122,13 +7122,19 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     return v.songId ? [String(v.songId)] : [];
   }
 
+  // ライブの公演すべて（単独＋フェス）。フェスには fes: true
+  function bsLiveAll(data) {
+    const live = data.live || {};
+    return (live.shows || []).concat((live.fes || []).map(function (x) { return Object.assign({fes: true}, x); }));
+  }
+
   function bsSongExposures(songs, data) {
     const map = {};
     songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], normal: [], shorts: []}; });
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       (a.songs || []).forEach(function (sg) { const e = map[String(sg.songId)]; if (e) e.tv.push(a.date); });
     });
-    ((data.live && data.live.shows) || []).forEach(function (sh) {
+    bsLiveAll(data).forEach(function (sh) {
       const seen = {};
       (sh.setlist || []).forEach(function (sg) {
         const id = String(sg.songId), e = map[id];
@@ -7172,8 +7178,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       if ((a.songs || []).some(function (sg) { return String(sg.songId) === id; })) out.tv.push({date: a.date, title: programName[a.programId] || a.programId});
     });
-    ((data.live && data.live.shows) || []).forEach(function (sh) {
-      if ((sh.setlist || []).some(function (sg) { return String(sg.songId) === id && sg.counted; })) out.live.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join('　')});
+    bsLiveAll(data).forEach(function (sh) {
+      if ((sh.setlist || []).some(function (sg) { return String(sg.songId) === id && sg.counted; })) out.live.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join('　'), fes: !!sh.fes});
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
       if (bsVideoSongIds(v).indexOf(id) >= 0) (v.type === 'shorts' ? out.shorts : out.normal).push({date: v.date, title: v.title, genre: v.genre});
@@ -7362,7 +7368,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       (a.songs || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownTv.push({date: a.date, title: title, songId: String(sg.songId)}); });
     });
     const unknownLive = [], liveNoSetlist = [];
-    ((data.live && data.live.shows) || []).forEach(function (sh) {
+    bsLiveAll(data).forEach(function (sh) {
       if (sh.date > end) return;
       if (!(sh.setlist || []).length) liveNoSetlist.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join(' ')});
       (sh.setlist || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownLive.push({date: sh.date, title: sh.title, songId: String(sg.songId)}); });
@@ -7761,7 +7767,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function bsActivityDates(data) {
     return {
       tv: ((data.tv && data.tv.appearances) || []).map(function (a) { return a.date; }),
-      live: ((data.live && data.live.shows) || []).map(function (x) { return x.date; }),
+      live: bsLiveAll(data).map(function (x) { return x.date; }),
       normal: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts'; }).map(function (v) { return v.date; }),
       shorts: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type === 'shorts'; }).map(function (v) { return v.date; })
     };
@@ -8371,7 +8377,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         + '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>'
         + '<div class="ui-list">' + lists + '</div>';
     }
-    const line = function (r) { return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(r.date) + '</span>　' + escapeHtml(r.title) + (r.detail ? '　<span class="ui-muted">' + escapeHtml(r.detail) + '</span>' : '') + '</p>'; };
+    const line = function (r) { return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(r.date) + '</span>　' + (r.fes ? '<span class="ui-muted">フェス</span>　' : '') + escapeHtml(r.title) + (r.detail ? '　<span class="ui-muted">' + escapeHtml(r.detail) + '</span>' : '') + '</p>'; };
     const group = function (key, label, list) {
       return bsAccordion_('sr-' + id + '-' + key, '<span class="bestats-row-main"><span class="bestats-rank-label">' + label + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', list.length ? list.map(line).join('') : '<p class="ui-muted bestats-acc-line">記録なし</p>');
     };
@@ -8537,6 +8543,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   const BS_CONTENT_TAGS = {
     tv: [['count', '出演回数'], ['program', '番組別'], ['songs', '披露曲'], ['history', '出演履歴']],
     live: [['count', '公演回数'], ['history', '公演履歴'], ['region', '開催地域'], ['songs', '披露曲'], ['tour', 'ツアー'], ['order', '曲順']],
+    fes: [['count', '出演回数'], ['history', '出演履歴'], ['region', '開催地域'], ['songs', '披露曲']],
     youtube: [['count', '投稿本数'], ['genre', 'ジャンル'], ['hashtag', 'ハッシュタグ']]
   };
 
@@ -8550,7 +8557,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   ];
 
   function bsContentState_() {
-    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, seg: {genre: 'normal', tag: 'member'}, more: {}};
+    if (!beStatsState.contentView) beStatsState.contentView = {media: 'tv', period: 'all', agg: 'month', tag: {tv: 'count', live: 'count', youtube: 'count'}, open: {}, pick: {}, seg: {genre: 'normal', tag: 'member', live: 'solo'}, more: {}};
     return beStatsState.contentView;
   }
 
@@ -8571,11 +8578,15 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function setBeStatsSeg(group, value) { bsContentState_().seg[group] = value; renderBeStatsView(); }
   function toggleBeStatsMore(group) { const s = bsContentState_(); s.more[group] = !s.more[group]; renderBeStatsView(); }
 
+  // ライブ披露で見ている方（単独＝shows／フェス＝fes）
+  function bsLiveIsFes_() { return bsContentState_().seg.live === 'fes'; }
+  function bsLiveList_() { const d = beStatsState.data.live; return (bsLiveIsFes_() ? d.fes : d.shows) || []; }
+
   // その媒体の「日付つきの記録」の一覧（期間の選択肢と集計の元）
   function bsContentItems_(media) {
     const d = beStatsState.data;
     if (media === 'tv') return d.tv.appearances.map(function (a) { return {date: a.date, ref: a}; });
-    if (media === 'live') return d.live.shows.map(function (s) { return {date: s.date, ref: s}; });
+    if (media === 'live') return bsLiveList_().map(function (s) { return {date: s.date, ref: s}; });
     return d.youtube.videos.map(function (v) { return {date: v.date, ref: v, type: v.type, genre: v.genre}; });
   }
 
@@ -8632,7 +8643,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const firstDate = items.length ? items.reduce(function (m, it) { return it.date < m ? it.date : m; }, items[0].date) : dataEnd;
     const years = Array.from(new Set(items.map(function (it) { return it.date.slice(0, 4); }))).sort().reverse();
     const range = bsContentRange(s.period, dataEnd, firstDate);
-    const tags = BS_CONTENT_TAGS[s.media];
+    const tags = BS_CONTENT_TAGS[s.media === 'live' && bsLiveIsFes_() ? 'fes' : s.media];
     if (!tags.some(function (t) { return t[0] === s.tag[s.media]; })) s.tag[s.media] = tags[0][0];
     const tag = s.tag[s.media];
 
@@ -8650,12 +8661,14 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return '<button type="button" class="ui-chip" aria-pressed="' + (t[0] === tag ? 'true' : 'false') + '" onclick="setBeStatsContentTag(\'' + t[0] + '\')">' + t[1] + '</button>';
     }).join('') + '</div>';
 
+    const liveSeg = s.media === 'live' ? bsSegTabs_('live', [['solo', '単独'], ['fes', 'フェス']], bsLiveIsFes_() ? 'fes' : 'solo') : '';
+
     let body = '';
     if (s.media === 'tv') body = renderBeStatsTv_(tag, range, dataEnd, tags[0][0] === tag);
     else if (s.media === 'live') body = renderBeStatsLive_(tag, range, dataEnd, tags[0][0] === tag);
     else body = renderBeStatsYoutube_(tag, range, dataEnd, tags[0][0] === tag);
 
-    panel.innerHTML = '<div class="bestats-controls">' + mediaTabs + '<div class="bestats-content-controls">' + periodSelect + aggSelect + '</div>' + tagChips + '</div>' + body;
+    panel.innerHTML = '<div class="bestats-controls">' + mediaTabs + liveSeg + '<div class="bestats-content-controls">' + periodSelect + aggSelect + '</div>' + tagChips + '</div>' + body;
     if (beStatsState.pendingChart) { const c = beStatsState.pendingChart; beStatsState.pendingChart = null; drawBeStatsBarChart_(c); }
   }
 
@@ -8714,16 +8727,16 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   // ---- ライブ披露 ----
   function renderBeStatsLive_(tag, range, dataEnd, isFirst) {
-    const d = beStatsState.data.live;
-    const inRange = d.shows.filter(function (x) { return x.date >= range.from && x.date <= range.to && x.date <= dataEnd; });
+    const d = beStatsState.data.live, all = bsLiveList_(), fes = bsLiveIsFes_();
+    const inRange = all.filter(function (x) { return x.date >= range.from && x.date <= range.to && x.date <= dataEnd; });
     const showLine = function (x) { return '<span class="bestats-row-main"><span><span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.slot || '') + '</span><strong class="ui-strong">' + escapeHtml(x.title) + '</strong><span class="ui-muted">' + escapeHtml(x.region || '') + '</span></span>'; };
-    if (tag === 'count') return bsCountChartBlock_('公演回数', d.shows.map(function (x) { return {date: x.date}; }), range, dataEnd, null, null, '期間の合計（公演）');
+    if (tag === 'count') return bsCountChartBlock_(fes ? '出演回数' : '公演回数', all.map(function (x) { return {date: x.date}; }), range, dataEnd, null, null, fes ? '期間の合計（出演）' : '期間の合計（公演）');
     if (tag === 'history') {
       const list = inRange.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
       return list.length ? '<div class="ui-list">' + list.map(function (x) { return '<div class="ui-row ui-row-plain bestats-act">' + showLine(x) + '</div>'; }).join('') + '</div>' : '<div class="ui-empty">この期間の記録はありません</div>';
     }
     if (tag === 'region') return bsRank_(bsCountBy(inRange, function (x) { return x.region; }).map(function (r) { return {label: r.key, count: r.count}; }));
-    if (tag === 'songs') return bsRankAcc_(bsLiveSongRanking(d.shows, range.from, range.to).map(function (r) {
+    if (tag === 'songs') return bsRankAcc_(bsLiveSongRanking(all, range.from, range.to).map(function (r) {
       const shows = inRange.filter(function (x) { return (x.setlist || []).some(function (sg) { return String(sg.songId) === r.songId && sg.counted; }); })
         .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
       return {key: r.songId, songId: r.songId, label: r.title, count: r.count, lines: shows.map(function (x) { return '<span class="ui-muted">' + bsSlashDate(x.date) + '</span>　' + escapeHtml(x.title) + (x.venue ? '　' + escapeHtml(x.venue) : ''); })};

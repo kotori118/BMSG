@@ -103,6 +103,10 @@ tours.forEach((t, ti) => {
     shows.push({eventId: 'EVT' + String(showNo++).padStart(3, '0'), date, tourId: t.tourId, title: t.name, venue: 'サンプル会場' + (k + 1), region: pick(regions), slot: k % 2 ? '夜公演' : '昼公演', setlist});
   }
 });
+// フェス（単独とは別。FesID）。乱数は使わない（ほかのサンプルの並びを変えないため）
+const fes = [['2025-08-16', 'サンプルフェス 2025', '大阪府'], ['2025-09-13', 'サンプルロックフェス 2025', '千葉県'], ['2026-08-15', 'サンプルフェス 2026', '千葉県']]
+  .map(([date, title, region], i) => ({eventId: 'FES' + String(i + 1).padStart(3, '0'), date, title, venue: 'サンプル野外会場', region, slot: '通常',
+    setlist: songs.slice(i, i + 5).map((song, o) => ({order: o + 1, songId: song.SongID, title: song.Title, section: 'MAIN', counted: true}))}));
 function bsDays(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }
 tours.forEach((t) => {
   const own = shows.filter((x) => x.tourId === t.tourId);
@@ -172,7 +176,7 @@ const releaseDates = new Map();
 for (const sg of songs) if (sg.CDTitle && (!releaseDates.has(sg.CDTitle) || sg.ReleaseDate > releaseDates.get(sg.CDTitle))) releaseDates.set(sg.CDTitle, sg.ReleaseDate);
 const events = buildEvents({songs}, {programs, appearances}, daily[0].date, DATA_END, releaseDates).json.events;
 
-const anniversaries = buildAnniversaries({songs}, {videos}, {programs, appearances}, {shows}, {events}).json.items;
+const anniversaries = buildAnniversaries({songs}, {videos}, {programs, appearances}, {shows, fes}, {events}).json.items;
 
 // 歌割り：配信と同じ関数で、作り物のシートから作る（最後の曲は歌割りのデータなし）。他のサンプルを変えないよう、乱数はここで最後に使う
 const memberSheet = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder', 'RecordStatus'],
@@ -210,13 +214,13 @@ const files = {
   'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
   'youtube.json': {videos, members},
   'tv.json': {programs, appearances, matrix},
-  'live.json': {tours, shows},
+  'live.json': {tours, shows, fes},
   'songs.json': {songs},
   'events.json': {events},
   'anniversaries.json': {items: anniversaries},
   'parts.json': parts.json,
 };
-const rows = {'metrics.json': daily.length, 'youtube.json': videos.length, 'tv.json': appearances.length, 'live.json': shows.length, 'songs.json': songs.length, 'events.json': events.length, 'anniversaries.json': anniversaries.length, 'parts.json': parts.rows};
+const rows = {'metrics.json': daily.length, 'youtube.json': videos.length, 'tv.json': appearances.length, 'live.json': shows.length + fes.length, 'songs.json': songs.length, 'events.json': events.length, 'anniversaries.json': anniversaries.length, 'parts.json': parts.rows};
 
 fs.mkdirSync(OUT, {recursive: true});
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(OUT, name), JSON.stringify(body) + '\n');

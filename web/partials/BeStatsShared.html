@@ -376,7 +376,7 @@
         + '<div class="bestats-timeline"><div class="bestats-track-axis ui-muted"><span>' + bsSlashDate(start) + '</span><span>' + bsSlashDate(end) + '</span></div>' + rows + '</div>'
         + '<div class="ui-list">' + lists + '</div>';
     }
-    const line = function (r) { return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(r.date) + '</span>　' + escapeHtml(r.title) + (r.detail ? '　<span class="ui-muted">' + escapeHtml(r.detail) + '</span>' : '') + '</p>'; };
+    const line = function (r) { return '<p class="bestats-acc-line"><span class="ui-muted">' + bsSlashDate(r.date) + '</span>　' + (r.fes ? '<span class="ui-muted">フェス</span>　' : '') + escapeHtml(r.title) + (r.detail ? '　<span class="ui-muted">' + escapeHtml(r.detail) + '</span>' : '') + '</p>'; };
     const group = function (key, label, list) {
       return bsAccordion_('sr-' + id + '-' + key, '<span class="bestats-row-main"><span class="bestats-rank-label">' + label + '</span></span><span class="ui-strong bestats-rank-count">' + list.length + '</span>', list.length ? list.map(line).join('') : '<p class="ui-muted bestats-acc-line">記録なし</p>');
     };

@@ -255,13 +255,19 @@
     return v.songId ? [String(v.songId)] : [];
   }
 
+  // ライブの公演すべて（単独＋フェス）。フェスには fes: true
+  function bsLiveAll(data) {
+    const live = data.live || {};
+    return (live.shows || []).concat((live.fes || []).map(function (x) { return Object.assign({fes: true}, x); }));
+  }
+
   function bsSongExposures(songs, data) {
     const map = {};
     songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], normal: [], shorts: []}; });
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       (a.songs || []).forEach(function (sg) { const e = map[String(sg.songId)]; if (e) e.tv.push(a.date); });
     });
-    ((data.live && data.live.shows) || []).forEach(function (sh) {
+    bsLiveAll(data).forEach(function (sh) {
       const seen = {};
       (sh.setlist || []).forEach(function (sg) {
         const id = String(sg.songId), e = map[id];
@@ -305,8 +311,8 @@
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       if ((a.songs || []).some(function (sg) { return String(sg.songId) === id; })) out.tv.push({date: a.date, title: programName[a.programId] || a.programId});
     });
-    ((data.live && data.live.shows) || []).forEach(function (sh) {
-      if ((sh.setlist || []).some(function (sg) { return String(sg.songId) === id && sg.counted; })) out.live.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join('　')});
+    bsLiveAll(data).forEach(function (sh) {
+      if ((sh.setlist || []).some(function (sg) { return String(sg.songId) === id && sg.counted; })) out.live.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join('　'), fes: !!sh.fes});
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
       if (bsVideoSongIds(v).indexOf(id) >= 0) (v.type === 'shorts' ? out.shorts : out.normal).push({date: v.date, title: v.title, genre: v.genre});
@@ -495,7 +501,7 @@
       (a.songs || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownTv.push({date: a.date, title: title, songId: String(sg.songId)}); });
     });
     const unknownLive = [], liveNoSetlist = [];
-    ((data.live && data.live.shows) || []).forEach(function (sh) {
+    bsLiveAll(data).forEach(function (sh) {
       if (sh.date > end) return;
       if (!(sh.setlist || []).length) liveNoSetlist.push({date: sh.date, title: sh.title, detail: [sh.slot, sh.venue].filter(Boolean).join(' ')});
       (sh.setlist || []).forEach(function (sg) { if (sg.songId && !sg.title && !known[String(sg.songId)]) unknownLive.push({date: sh.date, title: sh.title, songId: String(sg.songId)}); });
@@ -894,7 +900,7 @@
   function bsActivityDates(data) {
     return {
       tv: ((data.tv && data.tv.appearances) || []).map(function (a) { return a.date; }),
-      live: ((data.live && data.live.shows) || []).map(function (x) { return x.date; }),
+      live: bsLiveAll(data).map(function (x) { return x.date; }),
       normal: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts'; }).map(function (v) { return v.date; }),
       shorts: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type === 'shorts'; }).map(function (v) { return v.date; })
     };

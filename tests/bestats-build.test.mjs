@@ -51,6 +51,11 @@ const liveSetlist = [
   ['EVT001', '9', '1075', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'ORIGINAL'],
   ['EVT001', '10', '7777', 'ENCORE', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
   ['EVT001', '11', '', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'COVER', '', '在るべき形'],
+  ['FES001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
+];
+const liveFes = [
+  ['FesID', '公演日', '開演日時', '公演名', '会場', '地域', '区分'],
+  ['FES001', '2021-09-18', '', 'SUPERSONIC 2021', 'ZOZOマリンスタジアム', '千葉県', '通常'],
 ];
 
 test('日付と数の読み取り：スラッシュ区切り・カンマ・空', () => {
@@ -242,7 +247,7 @@ test('TV：披露順に並べ、曲名を付ける。マトリクスの記号は
 
 test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名はカバー曲も（曲マスターにない曲は注記の曲名）。公演種別・会場形式は入れない', () => {
   const titleMap = buildSongs(songs06).titleMap;
-  const r = buildLive(liveTours, liveShows, liveSetlist, titleMap);
+  const r = buildLive(liveTours, liveShows, liveFes, liveSetlist, titleMap);
   const show = r.json.shows[0];
   assert.deepEqual(show.setlist.map((s) => [s.order, s.songId, s.title, s.section, s.counted]), [
     [1, '1001', 'Shining One', 'MAIN', true], [3, '5032', 'To The First', 'MAIN', true], [9, '1075', 'Royal', 'ENCORE', false], [10, '7777', '', 'ENCORE', true], [11, '', '在るべき形', 'ENCORE', false],
@@ -251,6 +256,10 @@ test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名�
   assert.equal(r.json.shows[1].setlist.length, 0);
   assert.equal(r.json.tours[0].shows, 2);
   assert.equal(r.json.tours[0].showsWithSetlist, 2);
+  // フェスは別（単独の数には入らない）。セトリは公演別セトリの FesID の行
+  assert.equal(r.json.shows.length, 2);
+  assert.deepEqual(r.json.fes.map((x) => [x.eventId, x.date, x.title, x.setlist.map((s) => s.songId)]), [['FES001', '2021-09-18', 'SUPERSONIC 2021', ['1001']]]);
+  assert.equal(r.rows, 3);
   const keys = new Set([...Object.keys(show), ...Object.keys(r.json.tours[0]), ...Object.keys(show.setlist[0])]);
   for (const banned of ['タイプ', 'type', 'format', 'kind', 'version', 'arrangement']) assert.equal(keys.has(banned), false, banned);
 });
@@ -292,7 +301,7 @@ test('出来事：リリースは CD ごとに1つ。発売日はリリース一
 function fakeSheets() {
   const many = [['date', 'metric', 'value']];
   for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
-  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, liveReleases: [['CDタイトル', '形態', '発売日'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, liveReleases: [['CDタイトル', '形態', '発売日'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
     members: members02, credits: [['SongID', 'Lyricists']], lyrics: [['SongID', 'PartOrder', 'Singer', 'Lyrics'], ['1001', '1', 'M101', 'a']], performance: []};
 }
 

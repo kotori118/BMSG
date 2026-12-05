@@ -77,6 +77,8 @@ for (const media of Object.keys(tags)) {
     for (const [period, agg] of [['all', 'month'], ['all', 'year'], ['365', 'month']]) {
       await check(`活動 ${media}/${tag} ${period}/${agg}`, () => run(([m, t, p, a]) => {
         selectBeStatsView('activity'); const s = bsContentState_();
+        // fes はライブ披露の「フェス」側（媒体は live）
+        s.seg.live = m === 'fes' ? 'fes' : 'solo'; if (m === 'fes') m = 'live';
         s.media = m; s.tag[m] = t; s.period = p; s.agg = a; renderBeStatsView();
         document.querySelectorAll('#beStatsPanel .bestats-acc-head[aria-expanded="false"]').forEach((b) => b.click());
       }, [media, tag, period, agg]));

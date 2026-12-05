@@ -12,7 +12,7 @@ test('BE:STATS サンプル：manifest の件数が各ファイルと合って�
     'metrics.json': read('metrics.json').daily.length,
     'youtube.json': read('youtube.json').videos.length,
     'tv.json': read('tv.json').appearances.length,
-    'live.json': read('live.json').shows.length,
+    'live.json': read('live.json').shows.length + read('live.json').fes.length,
     'songs.json': read('songs.json').songs.length,
     'events.json': read('events.json').events.length,
     'anniversaries.json': read('anniversaries.json').items.length,
