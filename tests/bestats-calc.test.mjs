@@ -167,7 +167,7 @@ test('楽曲：記録・あゆみ・年ごとの数', () => {
   assert.deepEqual(cut.steps.map((x) => x.label), ['発売', 'MV公開', 'ショート スタート', 'TV初披露', 'ライブ初披露', '最新']);
   assert.equal(api.bsSongJourney({ReleaseDate: ''}, {tv: [], live: [], normal: [], shorts: []}, '2025-12-31', 9), null);
   const y = JSON.parse(JSON.stringify(api.bsSongYearly(r, '2026-03-01')));
-  assert.deepEqual(y, {years: ['2025', '2026'], tv: [2, 0], live: [1, 0], video: [4, 0]});
+  assert.deepEqual(y, {years: ['2025', '2026'], tv: [2, 0], solo: [1, 0], fes: [0, 0], normal: [3, 0], shorts: [1, 0]});
 });
 
 test('楽曲：全曲の中での順位（同じ数は同じ順位、0 件は数えない）', () => {

@@ -358,8 +358,8 @@
 
   // 曲の年ごとの数（TV 出演・ライブ披露・動画）。最初の記録の年から dataEnd の年まで
   function bsSongYearly(records, dataEnd) {
-    const keys = {tv: records.tv, live: records.live, video: records.normal.concat(records.shorts)};
-    const dates = [].concat(keys.tv, keys.live, keys.video).map(function (r) { return r.date; }).filter(function (d) { return d <= dataEnd; }).sort();
+    const keys = {tv: records.tv, solo: records.live.filter(function (r) { return !r.fes; }), fes: records.live.filter(function (r) { return r.fes; }), normal: records.normal, shorts: records.shorts};
+    const dates = [].concat(keys.tv, records.live, keys.normal, keys.shorts).map(function (r) { return r.date; }).filter(function (d) { return d <= dataEnd; }).sort();
     if (!dates.length) return null;
     const years = [];
     for (let y = Number(dates[0].slice(0, 4)); y <= Number(dataEnd.slice(0, 4)); y++) years.push(String(y));

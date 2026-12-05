@@ -267,11 +267,8 @@
     const y = bsSongYearly(records, dataEnd);
     let yearly = '';
     if (y) {
-      const keys = ['tv', 'live', 'video'], names = {tv: 'TV', live: 'ライブ', video: '動画'};
-      beStatsState.pendingChart = {labels: y.years.map(function (v) { return v + '年'; }), keys: keys, counts: {tv: y.tv, live: y.live, video: y.video}, keyLabels: names, stacked: true, colors: BS_PICK_COLORS};
-      let bi = 0;
-      const sum = function (i) { return y.tv[i] + y.live[i] + y.video[i]; };
-      y.years.forEach(function (v, i) { if (sum(i) > sum(bi)) bi = i; });
+      const keys = ['tv', 'solo', 'fes', 'normal', 'shorts'], names = {tv: 'TV', solo: '単独', fes: 'フェス', normal: '動画', shorts: 'ショート'};
+      beStatsState.pendingChart = {labels: y.years.map(function (v) { return v + '年'; }), keys: keys, counts: {tv: y.tv, solo: y.solo, fes: y.fes, normal: y.normal, shorts: y.shorts}, keyLabels: names, stacked: true, colors: ['--ui-series-1', '--ui-series-3', '--ui-series-5', '--ui-series-2', '--ui-series-4']};
       yearly = '<section class="bestats-section"><h2 class="ui-label bestats-section-title">年ごとの露出</h2><div class="ui-panel bestats-chart"><canvas id="beStatsBarChart" aria-label="年ごとの露出"></canvas></div>'
         + '</section>';
     }
