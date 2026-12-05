@@ -210,7 +210,8 @@ export function buildLive(tourValues, showValues, setlistValues, titleMap) {
     if (!eventId) continue;
     if (!setlistByEvent.has(eventId)) setlistByEvent.set(eventId, []);
     const songId = text(r.SongID);
-    const title = titleMap?.get(songId) ?? '';
+    // 曲マスターにないカバー曲は SongID を空にして、曲名を注記に書く
+    const title = songId ? (titleMap?.get(songId) ?? '') : text(r['注記']);
     if (songId && !title) warnings.add(songId);
     setlistByEvent.get(eventId).push({order: toNumber(r['曲順']) ?? 0, songId, title, section: text(r['セクション']) || 'MAIN', counted: isTrue(r['披露集計対象'])});
   }

@@ -50,6 +50,7 @@ const liveSetlist = [
   ['EVT001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
   ['EVT001', '9', '1075', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'ORIGINAL'],
   ['EVT001', '10', '7777', 'ENCORE', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
+  ['EVT001', '11', '', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'COVER', '', '在るべき形'],
 ];
 
 test('日付と数の読み取り：スラッシュ区切り・カンマ・空', () => {
@@ -239,12 +240,12 @@ test('TV：披露順に並べ、曲名を付ける。マトリクスの記号は
   assert.equal(r.json.programs[0].category, '年末特番');
 });
 
-test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名はカバー曲も。公演種別・会場形式は入れない', () => {
+test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名はカバー曲も（曲マスターにない曲は注記の曲名）。公演種別・会場形式は入れない', () => {
   const titleMap = buildSongs(songs06).titleMap;
   const r = buildLive(liveTours, liveShows, liveSetlist, titleMap);
   const show = r.json.shows[0];
   assert.deepEqual(show.setlist.map((s) => [s.order, s.songId, s.title, s.section, s.counted]), [
-    [1, '1001', 'Shining One', 'MAIN', true], [3, '5032', 'To The First', 'MAIN', true], [9, '1075', 'Royal', 'ENCORE', false], [10, '7777', '', 'ENCORE', true],
+    [1, '1001', 'Shining One', 'MAIN', true], [3, '5032', 'To The First', 'MAIN', true], [9, '1075', 'Royal', 'ENCORE', false], [10, '7777', '', 'ENCORE', true], [11, '', '在るべき形', 'ENCORE', false],
   ]);
   assert.deepEqual(r.songsWithoutTitle, ['7777']);
   assert.equal(r.json.shows[1].setlist.length, 0);
