@@ -1,15 +1,32 @@
 <script>
-  const coverState={ready:false,busy:false,screen:'home',bootstrap:null,coverGroup:null,artist:'',songs:[],editor:null,viewMode:'cover',dirty:false,memberSheetOrder:null,dialogAction:null,libraryProjects:[],returnScreen:'projects',allStarMemberIds:[],externalDraft:null,externalParts:[]};
+  const coverState={ready:false,loading:false,loadId:0,pending:null,busy:false,screen:'home',bootstrap:null,coverGroup:null,artist:'',songs:[],editor:null,viewMode:'cover',dirty:false,memberSheetOrder:null,dialogAction:null,libraryProjects:[],returnScreen:'projects',allStarMemberIds:[],externalDraft:null,externalParts:[]};
 
   function renderCover(){const tpl=document.getElementById('coverPageTemplate');return tpl?tpl.innerHTML:'<section class="view cover-page"><div id="coverApp"></div></section>';}
 
   function initCoverPage(){
-    coverState.ready=false;coverState.busy=false;coverState.screen='home';coverState.dirty=false;coverState.editor=null;coverState.libraryProjects=[];coverState.returnScreen='projects';coverState.allStarMemberIds=[];coverState.externalDraft=null;coverState.externalParts=[];
-    renderCoverLoading();
+    coverState.ready=false;coverState.pending=null;coverState.busy=false;coverState.screen='home';coverState.dirty=false;coverState.editor=null;coverState.libraryProjects=[];coverState.returnScreen='projects';coverState.allStarMemberIds=[];coverState.externalDraft=null;coverState.externalParts=[];
     const userId=getUniverseUserId();
     if(!userId){if(typeof openUserChooser==='function')openUserChooser(true);renderCoverMessage('利用ユーザーを選択してください。');return;}
-    google.script.run.withSuccessHandler(function(data){coverState.ready=true;coverState.bootstrap=data||{};renderCoverHome();})
-      .withFailureHandler(showCoverError).getCoverMakerBootstrap(userId);
+    // ホームの3択はすぐ出す。グループなどは裏で読み、「新しく作る」で使う
+    renderCoverHome();
+    loadCoverBootstrap();
+  }
+  function loadCoverBootstrap(){
+    const id=coverState.loadId=(coverState.loadId||0)+1;coverState.loading=true;
+    google.script.run.withSuccessHandler(function(data){
+      if(id!==coverState.loadId)return;
+      coverState.loading=false;coverState.ready=true;coverState.bootstrap=data||{};
+      const next=coverState.pending;coverState.pending=null;if(next)next();
+    }).withFailureHandler(function(error){
+      if(id!==coverState.loadId)return;
+      coverState.loading=false;const waiting=!!coverState.pending;coverState.pending=null;showCoverError(error);if(waiting)renderCoverHome();
+    }).getCoverMakerBootstrap(getUniverseUserId());
+  }
+  // 読み込みが終わっていれば fn をすぐ、まだなら読み込み中を出して、届いたら fn
+  function whenCoverReady(fn){
+    if(coverState.ready)return fn();
+    coverState.pending=fn;coverState.screen='wait';renderCoverLoading();
+    if(!coverState.loading)loadCoverBootstrap();
   }
 
   function renderCoverLoading(){
@@ -206,6 +223,7 @@
   }
 
   function openCoverGroupSelect(){
+    if(!coverState.ready)return whenCoverReady(openCoverGroupSelect);
     coverState.screen='group';const groups=coverState.bootstrap&&coverState.bootstrap.groups||[];const app=document.getElementById('coverApp');
     app.innerHTML='<h2 class="ui-label cover-section-title">歌うアーティスト</h2><div class="ui-group-tiles cover-group-tiles">'+groups.filter(function(g){return isUniverseAllstars(g.groupId,g.groupName)||!isUniverseUnitGroup(g.groupId,g.groupName);}).map(function(g){return renderUniverseGroupTile({name:g.groupName,color:g.color,sub:(isUniverseAllstars(g.groupId,g.groupName))?'メンバー全員から選ぶ':'',onclick:'selectCoverGroup(\''+escapeHtml(g.groupId)+'\')'});}).join('')+'</div>';
     setCanonicalCoverVisualMode('group');
@@ -368,7 +386,7 @@
   function openCoverProjects(){
     coverState.screen='projects';coverState.returnScreen='projects';const app=document.getElementById('coverApp');if(!app)return;
     app.innerHTML=renderUniverseLoading();setCanonicalCoverVisualMode('projects');
-    google.script.run.withSuccessHandler(function(projects){if(coverState.screen!=='projects')return;coverState.bootstrap.projects=projects||[];app.innerHTML='<h2 class="ui-label cover-section-title">作ったカバー</h2>'+renderCoverProjectRows(ownCanonicalCoverProjects(projects||[]),false,false);}).withFailureHandler(showCoverError).getCoverProjects(getUniverseUserId());
+    google.script.run.withSuccessHandler(function(projects){if(coverState.screen!=='projects')return;(coverState.bootstrap||(coverState.bootstrap={})).projects=projects||[];app.innerHTML='<h2 class="ui-label cover-section-title">作ったカバー</h2>'+renderCoverProjectRows(ownCanonicalCoverProjects(projects||[]),false,false);}).withFailureHandler(showCoverError).getCoverProjects(getUniverseUserId());
   }
 
   function openCoverLibrary(){

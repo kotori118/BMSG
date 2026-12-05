@@ -10156,10 +10156,14 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 </script>
 <!-- PokerScripts.html -->
 <script>
-  const pokerState={userId:'',users:[],cards:[],room:null,screen:'menu',busy:false,pollTimer:null,sortIndex:-1,exchangeIndices:[],interaction:'sort',onlineRevealCount:0,offline:null,flipIndices:[],flipTimer:null,highlightConfirmAction:null};
+  const pokerState={ready:false,loading:false,loadId:0,pending:null,userId:'',users:[],cards:[],room:null,screen:'menu',busy:false,pollTimer:null,sortIndex:-1,exchangeIndices:[],interaction:'sort',onlineRevealCount:0,offline:null,flipIndices:[],flipTimer:null,highlightConfirmAction:null};
 
   function renderPoker(){const template=document.getElementById('pokerPageTemplate');return template?template.innerHTML:'<section class="view"><h1 class="title">POKER</h1></section>';}
-  function initPokerPage(params){stopPokerPolling();const uid=typeof getUniverseUserId==='function'?getUniverseUserId():'';if(!uid){const host=document.getElementById('pokerApp');if(host)host.innerHTML='<div class="ui-panel poker-panel"><p>USERを選択してください。</p></div>';if(typeof openUserChooser==='function')openUserChooser(true);return;}pokerState.userId=uid;pokerState.screen='menu';pokerLoading();google.script.run.withSuccessHandler(function(data){data=data||{};pokerState.users=data.users||[];pokerState.cards=data.cards||[];pokerState.room=data.room||null;if(data.room){pokerState.screen='online';renderPokerRoom();startPokerPolling();}else renderPokerMenu();}).withFailureHandler(pokerFailure).getPokerBootstrap(uid,params&&params.room?params.room:'');}
+  function initPokerPage(params){stopPokerPolling();const uid=typeof getUniverseUserId==='function'?getUniverseUserId():'';if(!uid){const host=document.getElementById('pokerApp');if(host)host.innerHTML='<div class="ui-panel poker-panel"><p>USERを選択してください。</p></div>';if(typeof openUserChooser==='function')openUserChooser(true);return;}pokerState.userId=uid;pokerState.ready=false;pokerState.pending=null;renderPokerMenu();loadPokerBootstrap(params&&params.room?params.room:'');}
+  // メニューはすぐ出す。カードの一覧と入りかけのルームは裏で読む。ルームがあり、まだメニューにいればルームへ
+  function loadPokerBootstrap(roomId){const id=pokerState.loadId=(pokerState.loadId||0)+1;pokerState.loading=true;google.script.run.withSuccessHandler(function(data){if(id!==pokerState.loadId)return;data=data||{};pokerState.loading=false;pokerState.ready=true;pokerState.users=data.users||[];pokerState.cards=data.cards||[];const next=pokerState.pending;pokerState.pending=null;if(data.room&&(pokerState.screen==='menu'||next)){pokerState.room=data.room;pokerState.screen='online';renderPokerRoom();startPokerPolling();return;}if(next)next();}).withFailureHandler(function(error){if(id!==pokerState.loadId)return;pokerState.loading=false;const waiting=!!pokerState.pending;pokerState.pending=null;pokerFailure(error);if(waiting)renderPokerMenu();}).getPokerBootstrap(pokerState.userId,roomId||'');}
+  // カードが届いていれば fn をすぐ、まだなら読み込み中を出して、届いたら fn
+  function whenPokerReady(fn){if(pokerState.ready)return fn();pokerState.pending=fn;pokerState.screen='wait';pokerLoading();if(!pokerState.loading)loadPokerBootstrap('');}
   function pokerLoading(){const host=document.getElementById('pokerApp');if(host)host.innerHTML=renderUniverseLoading('ポーカーを準備中…');}
 
   function pokerRuleLabel(rule){return rule==='A'?'交換無制限モード':'交換1回モード';}
@@ -10171,7 +10175,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function pokerRuleRows(handler){return renderUniverseIndexRows([{title:pokerRuleLabel('A'),desc:'何回でもカードを交換できる',onclick:handler+'(\'A\')'},{title:pokerRuleLabel('B'),desc:'カードの交換は1回だけ',onclick:handler+'(\'B\')'}],'poker-rules');}
 
   function renderPokerOfflineRules(){pokerState.screen='offline-rules';const host=document.getElementById('pokerApp');host.innerHTML=pokerSectionHead('1人で','','renderPokerMenu()')+'<p class="ui-label poker-section-label">ルールを選ぶ</p>'+pokerRuleRows('startOfflinePoker');}
-  function startOfflinePoker(rule){pokerState.offline={gameId:'OFF-'+Date.now()+'-'+Math.random().toString(36).slice(2,9),ruleType:rule,hand:[],drawnIds:[],exchangeCount:0,finalized:false,saved:false,revealCount:0};pokerState.sortIndex=-1;pokerState.exchangeIndices=[];pokerState.interaction='sort';renderOfflinePoker();}
+  function startOfflinePoker(rule){if(!pokerState.ready)return whenPokerReady(function(){startOfflinePoker(rule);});pokerState.offline={gameId:'OFF-'+Date.now()+'-'+Math.random().toString(36).slice(2,9),ruleType:rule,hand:[],drawnIds:[],exchangeCount:0,finalized:false,saved:false,revealCount:0};pokerState.sortIndex=-1;pokerState.exchangeIndices=[];pokerState.interaction='sort';renderOfflinePoker();}
   function renderOfflinePoker(){pokerState.screen='offline';const game=pokerState.offline;if(!game)return renderPokerOfflineRules();const drawn=game.hand.length;const status=drawn<5?'カードを引く':(game.finalized?'手札確定':(pokerState.interaction==='exchange'?'交換するカードを選ぶ':'手札を並べ替える'));let actions='';if(drawn<5){actions='<div class="poker-actions"><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="drawOfflinePokerCard()">カードを引く</button></div>';}else if(game.finalized){actions='<div class="poker-actions is-stack"><button type="button" class="ui-btn ui-btn-solid poker-primary" '+(game.saved?'disabled':'onclick="saveOfflinePoker()"')+'>'+(game.saved?'保存済み':'保存する')+'</button><button type="button" class="ui-btn" onclick="startOfflinePoker(\''+game.ruleType+'\')">もう一度プレイ</button><button type="button" class="ui-btn" onclick="renderPokerMenu()">終了する</button></div>';}else if(pokerState.interaction==='exchange'){actions='<div class="poker-actions"><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="executeOfflineExchange()">交換する</button><button type="button" class="ui-btn" onclick="cancelPokerExchange()">キャンセル</button></div>';}else{const canExchange=game.ruleType==='A'||game.exchangeCount<1;actions='<div class="poker-actions"><button type="button" class="ui-btn" '+(canExchange?'onclick="enterPokerExchange()"':'disabled')+'>交換する</button><button type="button" class="ui-btn ui-btn-solid poker-primary" onclick="finalizeOfflinePoker()">確定する</button></div>';}const host=document.getElementById('pokerApp');host.innerHTML=pokerSectionHead('1人で','','confirmExitOfflinePoker()')+'<span class="ui-badge poker-mode-badge">'+pokerRuleLabel(game.ruleType)+'</span><div class="poker-status"><strong class="ui-heading">'+status+'</strong></div>'+renderPokerHand(game.hand,drawn,'offline')+actions;}
   function drawOfflinePokerCard(){const game=pokerState.offline;if(!game||game.hand.length>=5)return;const card=choosePokerClientCard(game.hand,game.drawnIds);if(!card)return pokerNotify('カードを引けませんでした。');game.hand.push(card);game.drawnIds.push(card.imageId);markPokerFlip(game.hand.length-1);renderOfflinePoker();}
   function choosePokerClientCard(kept,drawnIds){const used={};kept.forEach(function(card){used[card.memberId]=true;});const drawn={};drawnIds.forEach(function(id){drawn[id]=true;});let pool=pokerState.cards.filter(function(card){return !used[card.memberId]&&!drawn[card.imageId];});if(!pool.length)pool=pokerState.cards.filter(function(card){return !used[card.memberId];});if(!pool.length)return null;const weights={N:70,R:24,SR:5,SSR:1},by={N:[],R:[],SR:[],SSR:[]};pool.forEach(function(card){if(by[card.rarity])by[card.rarity].push(card);});const available=Object.keys(by).filter(function(r){return by[r].length;});let roll=Math.random()*available.reduce(function(sum,r){return sum+weights[r];},0),rarity=available[available.length-1];for(let i=0;i<available.length;i++){roll-=weights[available[i]];if(roll<0){rarity=available[i];break;}}const options=by[rarity];return options[Math.floor(Math.random()*options.length)];}
@@ -10700,17 +10704,34 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
 <!-- CoverScripts.html -->
 <script>
-  const coverState={ready:false,busy:false,screen:'home',bootstrap:null,coverGroup:null,artist:'',songs:[],editor:null,viewMode:'cover',dirty:false,memberSheetOrder:null,dialogAction:null,libraryProjects:[],returnScreen:'projects',allStarMemberIds:[],externalDraft:null,externalParts:[]};
+  const coverState={ready:false,loading:false,loadId:0,pending:null,busy:false,screen:'home',bootstrap:null,coverGroup:null,artist:'',songs:[],editor:null,viewMode:'cover',dirty:false,memberSheetOrder:null,dialogAction:null,libraryProjects:[],returnScreen:'projects',allStarMemberIds:[],externalDraft:null,externalParts:[]};
 
   function renderCover(){const tpl=document.getElementById('coverPageTemplate');return tpl?tpl.innerHTML:'<section class="view cover-page"><div id="coverApp"></div></section>';}
 
   function initCoverPage(){
-    coverState.ready=false;coverState.busy=false;coverState.screen='home';coverState.dirty=false;coverState.editor=null;coverState.libraryProjects=[];coverState.returnScreen='projects';coverState.allStarMemberIds=[];coverState.externalDraft=null;coverState.externalParts=[];
-    renderCoverLoading();
+    coverState.ready=false;coverState.pending=null;coverState.busy=false;coverState.screen='home';coverState.dirty=false;coverState.editor=null;coverState.libraryProjects=[];coverState.returnScreen='projects';coverState.allStarMemberIds=[];coverState.externalDraft=null;coverState.externalParts=[];
     const userId=getUniverseUserId();
     if(!userId){if(typeof openUserChooser==='function')openUserChooser(true);renderCoverMessage('利用ユーザーを選択してください。');return;}
-    google.script.run.withSuccessHandler(function(data){coverState.ready=true;coverState.bootstrap=data||{};renderCoverHome();})
-      .withFailureHandler(showCoverError).getCoverMakerBootstrap(userId);
+    // ホームの3択はすぐ出す。グループなどは裏で読み、「新しく作る」で使う
+    renderCoverHome();
+    loadCoverBootstrap();
+  }
+  function loadCoverBootstrap(){
+    const id=coverState.loadId=(coverState.loadId||0)+1;coverState.loading=true;
+    google.script.run.withSuccessHandler(function(data){
+      if(id!==coverState.loadId)return;
+      coverState.loading=false;coverState.ready=true;coverState.bootstrap=data||{};
+      const next=coverState.pending;coverState.pending=null;if(next)next();
+    }).withFailureHandler(function(error){
+      if(id!==coverState.loadId)return;
+      coverState.loading=false;const waiting=!!coverState.pending;coverState.pending=null;showCoverError(error);if(waiting)renderCoverHome();
+    }).getCoverMakerBootstrap(getUniverseUserId());
+  }
+  // 読み込みが終わっていれば fn をすぐ、まだなら読み込み中を出して、届いたら fn
+  function whenCoverReady(fn){
+    if(coverState.ready)return fn();
+    coverState.pending=fn;coverState.screen='wait';renderCoverLoading();
+    if(!coverState.loading)loadCoverBootstrap();
   }
 
   function renderCoverLoading(){
@@ -10907,6 +10928,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
 
   function openCoverGroupSelect(){
+    if(!coverState.ready)return whenCoverReady(openCoverGroupSelect);
     coverState.screen='group';const groups=coverState.bootstrap&&coverState.bootstrap.groups||[];const app=document.getElementById('coverApp');
     app.innerHTML='<h2 class="ui-label cover-section-title">歌うアーティスト</h2><div class="ui-group-tiles cover-group-tiles">'+groups.filter(function(g){return isUniverseAllstars(g.groupId,g.groupName)||!isUniverseUnitGroup(g.groupId,g.groupName);}).map(function(g){return renderUniverseGroupTile({name:g.groupName,color:g.color,sub:(isUniverseAllstars(g.groupId,g.groupName))?'メンバー全員から選ぶ':'',onclick:'selectCoverGroup(\''+escapeHtml(g.groupId)+'\')'});}).join('')+'</div>';
     setCanonicalCoverVisualMode('group');
@@ -11069,7 +11091,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function openCoverProjects(){
     coverState.screen='projects';coverState.returnScreen='projects';const app=document.getElementById('coverApp');if(!app)return;
     app.innerHTML=renderUniverseLoading();setCanonicalCoverVisualMode('projects');
-    google.script.run.withSuccessHandler(function(projects){if(coverState.screen!=='projects')return;coverState.bootstrap.projects=projects||[];app.innerHTML='<h2 class="ui-label cover-section-title">作ったカバー</h2>'+renderCoverProjectRows(ownCanonicalCoverProjects(projects||[]),false,false);}).withFailureHandler(showCoverError).getCoverProjects(getUniverseUserId());
+    google.script.run.withSuccessHandler(function(projects){if(coverState.screen!=='projects')return;(coverState.bootstrap||(coverState.bootstrap={})).projects=projects||[];app.innerHTML='<h2 class="ui-label cover-section-title">作ったカバー</h2>'+renderCoverProjectRows(ownCanonicalCoverProjects(projects||[]),false,false);}).withFailureHandler(showCoverError).getCoverProjects(getUniverseUserId());
   }
 
   function openCoverLibrary(){
