@@ -84,7 +84,7 @@
     if (!panel || profileCurrentView !== 'map') return;
     const memberChip = () => `<button class="ui-chip profile-map-member" type="button" disabled aria-hidden="true"><span class="ui-avatar profile-map-avatar ui-skeleton"></span><span class="profile-map-member-name ui-skeleton" style="width:72px;height:12px"></span></button>`;
     const group = () => `<section class="ui-panel profile-map-group" aria-hidden="true"><h3 class="ui-heading ui-divider"><span class="ui-skeleton" style="width:90px;height:16px"></span><b class="ui-skeleton" style="width:22px;height:10px"></b></h3><div class="profile-map-member-list">${memberChip()}${memberChip()}${memberChip()}</div></section>`;
-    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
   }
 
   function renderProfileMap() {
@@ -106,7 +106,7 @@
     const visibleMembers = getProfileMapVisibleMembers();
     const labels = sortProfileMapLabels(category.key, visibleMembers.flatMap(member => getProfileMapValues(member, category.key)));
 
-    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" onchange="selectProfileMapCategory(this.value)">${profileMapState.categories.map(item => `<option value="${escapeHtml(item.key)}"${item.key === category.key ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div><div class="profile-map-groups">${labels.map(label => renderProfileMapGroup(label, category.key, visibleMembers)).join('') || `<div class="ui-muted profile-map-empty">表示できるデータがありません。</div>`}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" onchange="selectProfileMapCategory(this.value)">${profileMapState.categories.map(item => `<option value="${escapeHtml(item.key)}"${item.key === category.key ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div><div class="profile-map-groups">${labels.map(label => renderProfileMapGroup(label, category.key, visibleMembers)).join('') || `<div class="ui-muted profile-map-empty">表示できるデータがありません。</div>`}</div>`;
   }
 
   function renderProfileMapGroup(label, key, mapMembers) {

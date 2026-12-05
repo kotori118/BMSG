@@ -1013,10 +1013,6 @@
      プロフィールの並べ方。見た目は部品 .ui-*（色・文字は UniverseTokens の変数）。
      ========================================================= */
   .profile-page { padding-top: 96px; }
-  /* 見出し・説明の補助（ラベルは表示しない方針） */
-  .profile-panel-eyebrow,
-  .profile-panel-copy,
-  .profile-discover-sub,
   .profile-panel { display: grid; gap: 24px; margin-top: 32px; }
   .profile-members-head,
   .profile-discover-head,
@@ -4695,11 +4691,11 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 <!-- ProfileScripts.html -->
 <script>
   const PROFILE_VIEWS = Object.freeze({
-    home: { eyebrow: 'PROFILE HOME', title: 'MEMBERS', copy: 'メンバー一覧をここへREAD ONLYで接続します。' },
-    map: { eyebrow: 'RELATION MAP', title: 'MAP', copy: '世代・出身地・家族構成などの相関図をここへ接続します。' },
-    search: { eyebrow: 'TAG SEARCH', title: 'SEARCH', copy: '複数条件のAND検索をここへ接続します。' },
-    chemistry: { eyebrow: 'TWO PEOPLE', title: 'CHEMISTRY', copy: '2人の共通点と動的な一致度計算をここへ接続します。' },
-    discover: { eyebrow: 'FIND SIMILAR', title: 'DISCOVER', copy: '選んだメンバーと似ている順のランキングをここへ接続します。' }
+    home: { title: 'MEMBERS' },
+    map: { title: 'MAP' },
+    search: { title: 'SEARCH' },
+    chemistry: { title: 'CHEMISTRY' },
+    discover: { title: 'DISCOVER' }
   });
 
   let profileCurrentView = 'home';
@@ -4835,10 +4831,10 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }
     const members = getVisibleProfileMembers();
     if (!members.length) {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><p class="profile-panel-eyebrow">PROFILE HOME</p><h2 class="ui-heading profile-members-state-title">NO DATA</h2><p class="profile-panel-copy">表示できるメンバーがいません。</p></article>`;
+      panel.innerHTML = `<article class="ui-panel profile-members-state"><h2 class="ui-heading profile-members-state-title">NO DATA</h2><p class="profile-panel-copy">表示できるメンバーがいません。</p></article>`;
       return;
     }
-    panel.innerHTML = `<div class="ui-divider profile-members-head"><div><p class="profile-panel-eyebrow">PROFILE HOME</p><h2 class="ui-title ui-title-sm profile-members-title">MEMBERS</h2></div><span class="ui-muted profile-members-count">${members.length}</span></div><div class="profile-member-grid">${members.map(renderProfileMemberCard).join('')}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-members-head"><div><h2 class="ui-title ui-title-sm profile-members-title">MEMBERS</h2></div><span class="ui-muted profile-members-count">${members.length}</span></div><div class="profile-member-grid">${members.map(renderProfileMemberCard).join('')}</div>`;
   }
 
   function renderProfileMemberCard(member) {
@@ -5031,7 +5027,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!panel || profileCurrentView !== 'map') return;
     const memberChip = () => `<button class="ui-chip profile-map-member" type="button" disabled aria-hidden="true"><span class="ui-avatar profile-map-avatar ui-skeleton"></span><span class="profile-map-member-name ui-skeleton" style="width:72px;height:12px"></span></button>`;
     const group = () => `<section class="ui-panel profile-map-group" aria-hidden="true"><h3 class="ui-heading ui-divider"><span class="ui-skeleton" style="width:90px;height:16px"></span><b class="ui-skeleton" style="width:22px;height:10px"></b></h3><div class="profile-map-member-list">${memberChip()}${memberChip()}${memberChip()}</div></section>`;
-    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" disabled aria-label="読み込み中"><option>—</option></select></label></div><div class="profile-map-groups">${group()}${group()}</div>`;
   }
 
   function renderProfileMap() {
@@ -5053,7 +5049,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const visibleMembers = getProfileMapVisibleMembers();
     const labels = sortProfileMapLabels(category.key, visibleMembers.flatMap(member => getProfileMapValues(member, category.key)));
 
-    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><p class="profile-panel-eyebrow">RELATION MAP</p><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" onchange="selectProfileMapCategory(this.value)">${profileMapState.categories.map(item => `<option value="${escapeHtml(item.key)}"${item.key === category.key ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div><div class="profile-map-groups">${labels.map(label => renderProfileMapGroup(label, category.key, visibleMembers)).join('') || `<div class="ui-muted profile-map-empty">表示できるデータがありません。</div>`}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-map-head"><div><h2 class="ui-title ui-title-sm profile-map-title">MAP</h2></div><label class="ui-label profile-map-select-label"><span>CATEGORY</span><select class="ui-input" onchange="selectProfileMapCategory(this.value)">${profileMapState.categories.map(item => `<option value="${escapeHtml(item.key)}"${item.key === category.key ? ' selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}</select></label></div><div class="profile-map-groups">${labels.map(label => renderProfileMapGroup(label, category.key, visibleMembers)).join('') || `<div class="ui-muted profile-map-empty">表示できるデータがありません。</div>`}</div>`;
   }
 
   function renderProfileMapGroup(label, key, mapMembers) {
@@ -5291,7 +5287,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     if (!panel || profileCurrentView !== 'chemistry') return;
     const slot = (number, active) => `<button class="ui-card profile-chemistry-slot${active ? ' active' : ''}" type="button" disabled aria-hidden="true"><span class="ui-label profile-chemistry-slot-number">${number}</span><span class="ui-label profile-chemistry-slot-empty">SELECT</span><span class="ui-heading profile-chemistry-slot-plus">+</span></button>`;
     const member = () => `<button class="ui-panel-sunken profile-chemistry-member" type="button" disabled aria-hidden="true"><i class="ui-skeleton"></i><span class="ui-skeleton" style="width:72%;height:12px"></span></button>`;
-    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><p class="profile-panel-eyebrow">TWO PEOPLE</p><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2></div><div class="profile-chemistry-slots">${slot('01',true)}<span class="ui-label profile-chemistry-cross" aria-hidden="true">×</span>${slot('02',false)}</div><section class="ui-panel profile-chemistry-picker"><div class="profile-chemistry-section-head"><h3 class="ui-heading">MEMBERS</h3><span class="ui-muted">—</span></div><div class="profile-chemistry-member-grid">${member()}${member()}${member()}${member()}${member()}${member()}</div></section>`;
+    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2></div><div class="profile-chemistry-slots">${slot('01',true)}<span class="ui-label profile-chemistry-cross" aria-hidden="true">×</span>${slot('02',false)}</div><section class="ui-panel profile-chemistry-picker"><div class="profile-chemistry-section-head"><h3 class="ui-heading">MEMBERS</h3><span class="ui-muted">—</span></div><div class="profile-chemistry-member-grid">${member()}${member()}${member()}${member()}${member()}${member()}</div></section>`;
   }
 
   function selectProfileChemistrySlot(slot) {
@@ -5464,7 +5460,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const members = getVisibleProfileMembers();
     const isResultMode = Boolean(memberA && memberB);
 
-    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><p class="profile-panel-eyebrow">TWO PEOPLE</p><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2>${isResultMode ? '<button class="ui-back profile-chemistry-back" type="button" aria-label="戻る" onclick="resetProfileChemistrySelection()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button>' : ''}</div>
+    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2>${isResultMode ? '<button class="ui-back profile-chemistry-back" type="button" aria-label="戻る" onclick="resetProfileChemistrySelection()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button>' : ''}</div>
       <div class="profile-chemistry-slots${isResultMode ? ' result' : ''}">
         ${renderProfileChemistrySlot('a', memberA, '01')}
         <span class="ui-label profile-chemistry-cross" aria-hidden="true">×</span>
@@ -5586,7 +5582,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const panel = document.getElementById('profilePanel');
     if (!panel || profileCurrentView !== 'discover') return;
     const cards = Array.from({ length: 6 }, () => `<article class="ui-card profile-member-card profile-member-card-loading" aria-hidden="true"><div class="ui-media profile-member-visual"><span class="ui-skeleton profile-member-skeleton profile-member-skeleton-image"></span></div><div class="profile-member-body"><span class="ui-skeleton profile-member-skeleton profile-member-skeleton-copy"></span><span class="ui-skeleton profile-member-skeleton profile-member-skeleton-name"></span></div></article>`).join('');
-    panel.innerHTML = `<div class="ui-divider profile-discover-head"><p class="profile-panel-eyebrow">FIND SIMILAR</p><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2><p class="profile-discover-sub">SELECT A MEMBER</p></div><div class="profile-member-grid">${cards}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-discover-head"><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2></div><div class="profile-member-grid">${cards}</div>`;
   }
 
   function renderProfileDiscover() {
@@ -5611,7 +5607,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   function renderProfileDiscoverPicker(panel) {
     const members = getVisibleProfileMembers();
-    panel.innerHTML = `<div class="ui-divider profile-discover-head"><p class="profile-panel-eyebrow">FIND SIMILAR</p><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2><p class="profile-discover-sub">SELECT A MEMBER</p></div><div class="profile-member-grid">${members.map(renderProfileDiscoverMemberCard).join('')}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-discover-head"><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2></div><div class="profile-member-grid">${members.map(renderProfileDiscoverMemberCard).join('')}</div>`;
   }
 
   function renderProfileDiscoverRanking(panel, baseMember) {
@@ -5628,7 +5624,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return { item, rank: currentRank };
     });
 
-    panel.innerHTML = `<div class="ui-divider profile-discover-head ui-label profile-discover-ranking-head"><div><p class="profile-panel-eyebrow">FIND SIMILAR</p><h2 class="ui-title ui-title-sm ui-as-is profile-members-title">${escapeHtml(baseMember.displayName)}</h2><p class="profile-discover-sub">MATCH RANKING</p></div><button class="ui-btn ui-btn-compact" type="button" onclick="changeProfileDiscoverMember()">変更</button></div><div class="profile-discover-ranking">${rankedItems.map(({ item, rank }) => renderProfileDiscoverRankingCard(item, rank, baseMember)).join('')}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-discover-head ui-label profile-discover-ranking-head"><div><h2 class="ui-title ui-title-sm ui-as-is profile-members-title">${escapeHtml(baseMember.displayName)}</h2></div><button class="ui-btn ui-btn-compact" type="button" onclick="changeProfileDiscoverMember()">変更</button></div><div class="profile-discover-ranking">${rankedItems.map(({ item, rank }) => renderProfileDiscoverRankingCard(item, rank, baseMember)).join('')}</div>`;
   }
 
   function renderProfileDiscoverMemberCard(member) {

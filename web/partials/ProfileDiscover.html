@@ -56,7 +56,7 @@
     const panel = document.getElementById('profilePanel');
     if (!panel || profileCurrentView !== 'discover') return;
     const cards = Array.from({ length: 6 }, () => `<article class="ui-card profile-member-card profile-member-card-loading" aria-hidden="true"><div class="ui-media profile-member-visual"><span class="ui-skeleton profile-member-skeleton profile-member-skeleton-image"></span></div><div class="profile-member-body"><span class="ui-skeleton profile-member-skeleton profile-member-skeleton-copy"></span><span class="ui-skeleton profile-member-skeleton profile-member-skeleton-name"></span></div></article>`).join('');
-    panel.innerHTML = `<div class="ui-divider profile-discover-head"><p class="profile-panel-eyebrow">FIND SIMILAR</p><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2><p class="profile-discover-sub">SELECT A MEMBER</p></div><div class="profile-member-grid">${cards}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-discover-head"><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2></div><div class="profile-member-grid">${cards}</div>`;
   }
 
   function renderProfileDiscover() {
@@ -81,7 +81,7 @@
 
   function renderProfileDiscoverPicker(panel) {
     const members = getVisibleProfileMembers();
-    panel.innerHTML = `<div class="ui-divider profile-discover-head"><p class="profile-panel-eyebrow">FIND SIMILAR</p><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2><p class="profile-discover-sub">SELECT A MEMBER</p></div><div class="profile-member-grid">${members.map(renderProfileDiscoverMemberCard).join('')}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-discover-head"><h2 class="ui-title ui-title-sm profile-members-title">DISCOVER</h2></div><div class="profile-member-grid">${members.map(renderProfileDiscoverMemberCard).join('')}</div>`;
   }
 
   function renderProfileDiscoverRanking(panel, baseMember) {
@@ -98,7 +98,7 @@
       return { item, rank: currentRank };
     });
 
-    panel.innerHTML = `<div class="ui-divider profile-discover-head ui-label profile-discover-ranking-head"><div><p class="profile-panel-eyebrow">FIND SIMILAR</p><h2 class="ui-title ui-title-sm ui-as-is profile-members-title">${escapeHtml(baseMember.displayName)}</h2><p class="profile-discover-sub">MATCH RANKING</p></div><button class="ui-btn ui-btn-compact" type="button" onclick="changeProfileDiscoverMember()">変更</button></div><div class="profile-discover-ranking">${rankedItems.map(({ item, rank }) => renderProfileDiscoverRankingCard(item, rank, baseMember)).join('')}</div>`;
+    panel.innerHTML = `<div class="ui-divider profile-discover-head ui-label profile-discover-ranking-head"><div><h2 class="ui-title ui-title-sm ui-as-is profile-members-title">${escapeHtml(baseMember.displayName)}</h2></div><button class="ui-btn ui-btn-compact" type="button" onclick="changeProfileDiscoverMember()">変更</button></div><div class="profile-discover-ranking">${rankedItems.map(({ item, rank }) => renderProfileDiscoverRankingCard(item, rank, baseMember)).join('')}</div>`;
   }
 
   function renderProfileDiscoverMemberCard(member) {

@@ -46,7 +46,7 @@
     if (!panel || profileCurrentView !== 'chemistry') return;
     const slot = (number, active) => `<button class="ui-card profile-chemistry-slot${active ? ' active' : ''}" type="button" disabled aria-hidden="true"><span class="ui-label profile-chemistry-slot-number">${number}</span><span class="ui-label profile-chemistry-slot-empty">SELECT</span><span class="ui-heading profile-chemistry-slot-plus">+</span></button>`;
     const member = () => `<button class="ui-panel-sunken profile-chemistry-member" type="button" disabled aria-hidden="true"><i class="ui-skeleton"></i><span class="ui-skeleton" style="width:72%;height:12px"></span></button>`;
-    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><p class="profile-panel-eyebrow">TWO PEOPLE</p><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2></div><div class="profile-chemistry-slots">${slot('01',true)}<span class="ui-label profile-chemistry-cross" aria-hidden="true">×</span>${slot('02',false)}</div><section class="ui-panel profile-chemistry-picker"><div class="profile-chemistry-section-head"><h3 class="ui-heading">MEMBERS</h3><span class="ui-muted">—</span></div><div class="profile-chemistry-member-grid">${member()}${member()}${member()}${member()}${member()}${member()}</div></section>`;
+    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2></div><div class="profile-chemistry-slots">${slot('01',true)}<span class="ui-label profile-chemistry-cross" aria-hidden="true">×</span>${slot('02',false)}</div><section class="ui-panel profile-chemistry-picker"><div class="profile-chemistry-section-head"><h3 class="ui-heading">MEMBERS</h3><span class="ui-muted">—</span></div><div class="profile-chemistry-member-grid">${member()}${member()}${member()}${member()}${member()}${member()}</div></section>`;
   }
 
   function selectProfileChemistrySlot(slot) {
@@ -219,7 +219,7 @@
     const members = getVisibleProfileMembers();
     const isResultMode = Boolean(memberA && memberB);
 
-    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><p class="profile-panel-eyebrow">TWO PEOPLE</p><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2>${isResultMode ? '<button class="ui-back profile-chemistry-back" type="button" aria-label="戻る" onclick="resetProfileChemistrySelection()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button>' : ''}</div>
+    panel.innerHTML = `<div class="ui-divider profile-chemistry-head"><h2 class="ui-title ui-title-sm profile-chemistry-title">CHEMISTRY</h2>${isResultMode ? '<button class="ui-back profile-chemistry-back" type="button" aria-label="戻る" onclick="resetProfileChemistrySelection()"><svg class="ui-back-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"></path></svg><span class="ui-back-label">BACK</span></button>' : ''}</div>
       <div class="profile-chemistry-slots${isResultMode ? ' result' : ''}">
         ${renderProfileChemistrySlot('a', memberA, '01')}
         <span class="ui-label profile-chemistry-cross" aria-hidden="true">×</span>
