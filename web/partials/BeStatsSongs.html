@@ -1,12 +1,12 @@
 <script>
   // BE:STATS 楽曲：一覧と詳細（対象は songs.json の曲）
-  const BS_SONG_MEDIA = [['tv', 'TV出演'], ['live', 'ライブ披露'], ['normal', '通常動画'], ['shorts', 'ショート']];
+  const BS_SONG_MEDIA = [['tv', 'TV'], ['solo', '単独'], ['fes', 'フェス'], ['normal', '動画'], ['shorts', 'ショート']];
   const BS_SONG_STEP = 30;
-  const BS_SONG_SORTS = [['count', '披露・露出の多い順'], ['date', '発売の新しい順'], ['even', '歌割りのバランスの良い順']];
+  const BS_SONG_SORTS = [['count', '多い順'], ['date', '新しい順'], ['even', '歌割りの均等順']];
   const BS_SONG_FORMS = [['all', 'すべて'], ['title', '表題曲'], ['single', 'シングル'], ['album', 'アルバム'], ['digital', 'デジタル']];
 
   function bsSongsState_() {
-    if (!beStatsState.songsView) beStatsState.songsView = {media: {tv: true, live: true, normal: true, shorts: true}, song: '', check: false, shown: BS_SONG_STEP, sort: 'count', form: 'all', q: '', creator: ''};
+    if (!beStatsState.songsView) beStatsState.songsView = {media: {tv: true, solo: true, fes: true, normal: true, shorts: true}, song: '', check: false, shown: BS_SONG_STEP, sort: 'count', form: 'all', q: '', creator: ''};
     return beStatsState.songsView;
   }
   function setBeStatsSongSort(v) { const s = bsSongsState_(); s.sort = v; s.shown = BS_SONG_STEP; renderBeStatsView(); }
@@ -44,15 +44,15 @@
     const chips = '<div class="bestats-tags" role="group" aria-label="数える媒体">' + BS_SONG_MEDIA.map(function (m) {
       return '<button type="button" class="ui-chip" aria-pressed="' + (s.media[m[0]] ? 'true' : 'false') + '" onclick="toggleBeStatsSongMedia(\'' + m[0] + '\')">' + m[1] + '</button>';
     }).join('') + '</div>';
-    const forms = '<div class="bestats-tags" role="group" aria-label="形態">' + BS_SONG_FORMS.map(function (f) {
-      return '<button type="button" class="ui-chip" aria-pressed="' + (s.form === f[0] ? 'true' : 'false') + '" onclick="setBeStatsSongForm(\'' + f[0] + '\')">' + f[1] + '</button>';
-    }).join('') + '</div>';
+    const forms = '<select class="ui-input" aria-label="形態" onchange="setBeStatsSongForm(this.value)">' + BS_SONG_FORMS.map(function (f) {
+      return '<option value="' + f[0] + '"' + (s.form === f[0] ? ' selected' : '') + '>' + f[1] + '</option>';
+    }).join('') + '</select>';
     const sort = '<select class="ui-input" aria-label="並べ替え" onchange="setBeStatsSongSort(this.value)">' + BS_SONG_SORTS.map(function (o) {
       return '<option value="' + o[0] + '"' + (s.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
     }).join('') + '</select>';
     const creator = s.creator ? '<div class="bestats-tags"><button type="button" class="ui-chip" aria-pressed="true" onclick="filterBeStatsCreator(\'\')">制作：' + escapeHtml(s.creator) + '　×</button></div>' : '';
     panel.innerHTML = '<div class="bestats-controls"><input type="search" class="ui-input" placeholder="曲名で探す" aria-label="曲名で探す" value="' + escapeHtml(s.q) + '" oninput="searchBeStatsSongs(this.value)">'
-      + sort + forms + (s.sort === 'count' ? chips : '') + creator + '</div>'
+      + '<div class="bestats-selects">' + sort + forms + '</div>' + (s.sort === 'count' ? chips : '') + creator + '</div>'
       + (bsPartInfo_() ? '' : '<p class="ui-muted bestats-hint">歌割りのデータはまだ届いていません。</p>')
       + '<div id="beStatsSongRows">' + bsSongRowsHtml_() + '</div>'
       + '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" onclick="toggleBeStatsLinkCheck()">曲とのつながりチェック</button></section>';
