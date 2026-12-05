@@ -631,23 +631,24 @@
 
   // 1つの期間の数（比べる用）
   function ovPeriodNumbers_(range) {
-    const b = ovBase_(), metric = ovMetric_();
+    const b = ovBase_();
     const cnt = bsRangeCounts(b.dates, range.from, range.to);
     const ps = bsPeriodSongs(b.songs, b.exposures, range.from, range.to, overviewState.filter);
     const out = {tv: cnt.tv, solo: cnt.solo, fes: cnt.fes, normal: cnt.normal, shorts: cnt.shorts, released: ps.released.length, title: ps.titleCount,
-      performed: ps.performed.length, newShare: ps.performed.length ? Math.round(ps.newCount / ps.performed.length * 100) : null, top: ps.performed[0] || null, parts: null, metric: null};
+      performed: ps.performed.length, newShare: ps.performed.length ? Math.round(ps.newCount / ps.performed.length * 100) : null, top: ps.performed[0] || null, parts: null};
     if (b.info) {
       const list = bsPartSongsIn(b.info.targets, b.songs, range.from, range.to, overviewState.filter);
       const pids = list.map(function (x) { return String(x.part.SongID); });
       out.parts = bsPartsAverage(b.info.targets, b.info.ids, pids, 'sing');
       out.types = bsTypeCounts(b.info.targets, b.info.ids, pids, 'sing');
     }
-    if (metric) out.metric = bsMetricChange(bsSeries(beStatsState.data.metrics.daily, metric.id), range.from, range.to);
+    // 数字はすべて（増えた数と割合）
+    out.metrics = beStatsState.data.metrics.metrics.map(function (m) { return bsMetricChange(bsSeries(beStatsState.data.metrics.daily, m.id), range.from, range.to); });
     return out;
   }
 
   function ovCompareHtml_() {
-    const b = ovBase_(), metric = ovMetric_();
+    const b = ovBase_();
     const side = function (key, label) {
       const c = ovCompareState_()[key], list = c.unit === 'all' ? [] : b.units[c.unit];
       const unit = '<select class="ui-input" aria-label="' + label + 'の単位" onchange="setOverviewCompareUnit(\'' + key + '\', this.value)">' + OVERVIEW_UNITS.map(function (u) {
@@ -685,8 +686,11 @@
       parts = ovSection_('歌割り', table([row('曲数', A.parts.songs, B.parts.songs, {unit: '曲'}), row('バランス型', A.parts.songs ? A.types['バランス型'] : null, B.parts.songs ? B.types['バランス型'] : null, {unit: '曲'}), row('特化型', A.parts.songs ? A.types['特化型'] : null, B.parts.songs ? B.types['特化型'] : null, {unit: '曲'}), row('超特化型', A.parts.songs ? A.types['超特化型'] : null, B.parts.songs ? B.types['超特化型'] : null, {unit: '曲'})]
         .concat(b.info.ids.map(function (id, i) { return row(bsMemberNameHtml_(b.info, id), A.parts.songs ? A.parts.members[i].share : null, B.parts.songs ? B.parts.members[i].share : null, {unit: '%'}); }))));
     }
-    const numbers = metric ? ovSection_('数字（' + escapeHtml(metric.name) + ' の増え方）', table([row('増えた数', A.metric ? A.metric.delta : null, B.metric ? B.metric.delta : null, {fmt: function (v) { return bsFormatSigned(v); }}),
-      row('増えた割合', A.metric && A.metric.rate !== null ? Math.round(A.metric.rate * 1000) / 10 : null, B.metric && B.metric.rate !== null ? Math.round(B.metric.rate * 1000) / 10 : null, {unit: '%'})])) : '';
+    // 数字：1つ1行。増えた数と、その下に割合
+    const change = function (c) { return c ? '<span class="overview-cmp-num">' + escapeHtml(bsFormatSigned(c.delta)) + '</span>' + (c.rate === null ? '' : '<br><span class="ui-muted overview-cmp-num">' + escapeHtml(bsFormatPercent(c.rate)) + '</span>') : '—'; };
+    const numbers = ovSection_('数字の増え方', table(beStatsState.data.metrics.metrics.map(function (m, i) {
+      return textRow('<span class="bestats-key" style="--accent:' + bsMetricAccent(m.id) + '"><span class="ui-dot"></span> ' + escapeHtml(m.name) + '</span>', change(A.metrics[i]), change(B.metrics[i]));
+    })));
     return controls + activity + songs + parts + numbers;
   }
 
