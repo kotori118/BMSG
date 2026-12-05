@@ -326,6 +326,18 @@ export function parseSingers(value, memberIds) {
   return out;
 }
 
+/** Singer 欄で、ハモリ（_up / _down）だけで入っている人の ID（同じ行で主に歌っていれば入れない） */
+export function parseHarmony(value, memberIds) {
+  const main = [], harm = [];
+  for (const part of String(value ?? '').split(',')) {
+    const m = part.trim().match(/^(.+?)(?:_(up|down|sub))?$/i);
+    if (!m || (m[2] || '').toLowerCase() === 'sub') continue;
+    const id = m[1] === ALL_SINGER_ID ? 'ALL' : memberIds.has(m[1]) ? m[1] : 'GUEST';
+    (m[2] ? harm : main).push(id);
+  }
+  return [...new Set(harm.filter((id) => !main.includes(id)))];
+}
+
 /** 10_PerformanceMetrics（1行目「歌唱秒数」「センター秒数」、2行目メンバー ID）→ Map<SongID, {sing, center}> */
 export function readPerformance(values, memberIds) {
   const [groups = [], ids = [], ...rows] = values || [];
@@ -369,6 +381,7 @@ export function phraseMatcher(word) {
  *   analysis … 歌割りの分析の区分（6人・ユニット・コラボ。06_Songs の PartAnalysis。空欄は 6人）。分析に入れるのは 6人 だけ
  *   sing / center … {メンバーID: 秒}（無ければ null）
  *   lines … 歌詞の行の順に、歌った人の ID の配列（'ALL' は全員、'GUEST' はゲスト）
+ *   harmony … {行の番号: [ハモリだけで入っている人の ID]}（パートの順番の表示で外す）
  *   phrases … {言葉: {メンバーID か ALL: その言葉が入った行を歌った回数}}（1回以上のものだけ。ゲストは数えない）
  * warnings … 区分が空欄・知らない値の曲
  * wordStats（配信しない。ログ用）… {言葉: {lines: 入った行の数, songs: 入った曲の数}}（試しの言葉 PHRASE_TRIAL も）
@@ -384,7 +397,7 @@ export function buildParts(songsJson, memberValues, creditValues, lyricValues, p
     const id = text(r.SongID);
     if (!id) continue;
     if (!lyricRows.has(id)) lyricRows.set(id, []);
-    lyricRows.get(id).push({order: toNumber(r.PartOrder) ?? 0, singers: parseSingers(r.Singer, memberIds), text: String(r.Lyrics ?? '')});
+    lyricRows.get(id).push({order: toNumber(r.PartOrder) ?? 0, singers: parseSingers(r.Singer, memberIds), harmony: parseHarmony(r.Singer, memberIds), text: String(r.Lyrics ?? '')});
   }
   const words = PHRASE_THEMES.flatMap((t) => t.words);
   const counted = [...words, ...PHRASE_TRIAL.filter((w) => !words.includes(w))];
@@ -413,7 +426,9 @@ export function buildParts(songsJson, memberValues, creditValues, lyricValues, p
     }
     let analysis = text(partAnalysis.get(id));
     if (!analysis) { blank.push(id); analysis = PART_ANALYSIS_DEFAULT; } else if (!PART_ANALYSIS_TYPES.includes(analysis)) unknown.push(`${id}（${analysis}）`);
-    return {SongID: id, analysis, sing: p.sing, center: p.center, lines: lines.map((l) => l.singers),
+    const harmony = {};
+    lines.forEach((l, i) => { if (l.harmony.length) harmony[i] = l.harmony; });
+    return {SongID: id, analysis, sing: p.sing, center: p.center, lines: lines.map((l) => l.singers), harmony,
       lyricists: splitCredit(c.Lyricists), composers: splitCredit(c.Composers), choreographers: splitCredit(c.Choreographers), phrases};
   });
   const rows = songs.filter((s) => s.sing || s.lines.length).length;

@@ -306,10 +306,14 @@
       html += '<p class="ui-muted bestats-hint">歌唱・センターの秒数はまだ計測していません。</p>';
     }
     if ((p.lines || []).length) {
+      // ハモリだけの人は外す（その行がハモリだけなら残す）。2人以上は1つの丸を等分して塗る
+      const harm = p.harmony || {};
       const seq = p.lines.map(function (line, i) {
-        const who = line.length ? line : ['GUEST'];
-        return '<span class="bestats-seq-cell" title="' + (i + 1) + '. ' + escapeHtml(who.map(function (x) { return bsSingerName_(info, x); }).join('・')) + '">'
-          + who.map(function (x) { return '<span class="ui-dot" style="--accent:' + escapeHtml(bsSingerColor_(info, x)) + '"></span>'; }).join('') + '</span>';
+        const main = line.filter(function (x) { return (harm[i] || []).indexOf(x) < 0; });
+        const who = main.length ? main : line.length ? line : ['GUEST'];
+        const colors = who.map(function (x) { return bsSingerColor_(info, x); });
+        const fill = colors.length > 1 ? 'background:conic-gradient(from 180deg,' + colors.map(function (c, k) { return c + ' ' + (k / colors.length * 360) + 'deg ' + ((k + 1) / colors.length * 360) + 'deg'; }).join(',') + ')' : '--accent:' + colors[0];
+        return '<span class="ui-dot" title="' + (i + 1) + '. ' + escapeHtml(who.map(function (x) { return bsSingerName_(info, x); }).join('・')) + '" style="' + escapeHtml(fill) + '"></span>';
       }).join('');
       const used = ['ALL', 'GUEST'].filter(function (x) { return p.lines.some(function (l) { return l.indexOf(x) >= 0; }); });
       html += '<h3 class="ui-label bestats-sub-title">パートの順番</h3><p class="bestats-acc-line">歌い出し ' + names(part.first) + '　／　歌い終わり ' + names(part.last) + '</p>'

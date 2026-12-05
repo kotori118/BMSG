@@ -639,7 +639,8 @@
       const evenness = bsEvenness(list.map(function (m) { return m.sec; }));
       return {total: Math.round(total * 10) / 10, evenness: evenness, type: bsEvenType(evenness), top: top.id, members: list};
     };
-    const sung = ((part && part.lines) || []).map(function (l) { return l.filter(function (id) { return id !== 'GUEST'; }); })
+    const harm = (part && part.harmony) || {};
+    const sung = ((part && part.lines) || []).map(function (l, i) { const main = l.filter(function (id) { return (harm[i] || []).indexOf(id) < 0; }); return (main.length ? main : l).filter(function (id) { return id !== 'GUEST'; }); })
       .filter(function (l) { return l.length; });
     return {sing: side(part && part.sing), center: side(part && part.center),
       first: sung.length ? sung[0].slice() : [], last: sung.length ? sung[sung.length - 1].slice() : []};

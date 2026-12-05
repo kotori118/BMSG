@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {titleMembers, stripHiddenName, phraseMatcher, buildMembers, buildMemberList, parseSingers, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {titleMembers, stripHiddenName, phraseMatcher, buildMembers, buildMemberList, parseSingers, parseHarmony, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -167,6 +167,9 @@ test('歌割り：歌った人の読み方（99 は ALL、6人以外は GUEST、
   assert.deepEqual(parseSingers('M201,M101', ids), ['GUEST', 'M101']);
   assert.deepEqual(parseSingers('M101,905_sub', ids), ['M101']);
   assert.deepEqual(parseSingers('', ids), []);
+  assert.deepEqual(parseHarmony('M102,M103_down', ids), ['M103']);
+  assert.deepEqual(parseHarmony('M102,M101', ids), []);
+  assert.deepEqual(parseHarmony('M101,M101_up,M104_sub', ids), []);
 });
 
 test('歌割り：歌唱秒数・センター秒数（見出し2行）。空の曲は null', () => {
@@ -197,17 +200,18 @@ test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回�
   const songs = buildSongs(songs06).json;
   const credits = [['SongID', 'Lyricists', 'Composers', 'Choreographers'], ['1001', 'SKY-HI', 'SKY-HI, ☆Taku Takahashi', 'NOPPO'], ['2036', 'X', 'X', 'X']];
   const lyrics = [['SongID', 'PartOrder', 'Singer', 'Lyrics'],
-    ['1001', '2', 'M102', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 LOVE'], ['1001', '4', 'M107', '秘密の歌詞 夢'], ['2036', '1', 'M201', 'ちがうグループ']];
+    ['1001', '2', 'M102,M101_up', '僕らの夢'], ['1001', '1', 'M101', '君と夢を見る'], ['1001', '3', '99', '夢 LOVE'], ['1001', '4', 'M107', '秘密の歌詞 夢'], ['2036', '1', 'M201', 'ちがうグループ']];
   const performance = [['SongID', '歌唱秒数', '', 'センター秒数', ''], ['', 'M101', 'M102', 'M101', 'M102'], ['1001', '10', '20', '5', '5']];
   const r = buildParts(songs, members02, credits, lyrics, performance, buildSongs(songs06).partAnalysis);
   assert.deepEqual(r.json.members.map((m) => m.id), ['M101', 'M102']);
   assert.deepEqual(r.json.songs.map((s) => s.SongID), ['1001', '1061', '1075']);
   const s = r.json.songs[0];
-  assert.deepEqual(s.lines, [['M101'], ['M102'], ['ALL'], ['GUEST']]);
+  assert.deepEqual(s.lines, [['M101'], ['M102', 'M101'], ['ALL'], ['GUEST']]);
+  assert.deepEqual(s.harmony, {1: ['M101']});
   assert.deepEqual(s.sing, {M101: 10, M102: 20});
   assert.deepEqual(s.center, {M101: 5, M102: 5});
   assert.deepEqual([s.lyricists, s.composers, s.choreographers], [['SKY-HI'], ['SKY-HI', '☆Taku Takahashi'], ['NOPPO']]);
-  assert.deepEqual(s.phrases['夢'], {M101: 1, M102: 1, ALL: 1});
+  assert.deepEqual(s.phrases['夢'], {M101: 2, M102: 1, ALL: 1});
   assert.deepEqual(s.phrases['君'], {M101: 1});
   assert.deepEqual(s.phrases.Love, {ALL: 1});
     assert.deepEqual(r.wordStats['夢'], {lines: 4, songs: 1});
@@ -218,7 +222,7 @@ test('歌割り：parts.json（BE:FIRST の曲だけ・行の順・言葉の回�
   assert.match(r.warnings[0], /1061/);
   const odd = buildParts(songs, members02, credits, lyrics, performance, new Map([['1001', 'ソロ'], ['1061', '6人'], ['1075', 'ユニット']]));
   assert.match(odd.warnings[0], /1001（ソロ）/);
-  assert.deepEqual(r.json.songs[1], {SongID: '1061', analysis: '6人', sing: null, center: null, lines: [], lyricists: [], composers: [], choreographers: [], phrases: {}});
+  assert.deepEqual(r.json.songs[1], {SongID: '1061', analysis: '6人', sing: null, center: null, lines: [], harmony: {}, lyricists: [], composers: [], choreographers: [], phrases: {}});
   assert.equal(r.rows, 1);
   const out = JSON.stringify(r.json);
   for (const word of ['君と夢を見る', '秘密の歌詞', 'ちがうグループ', 'RYOKI', 'M107', 'M201']) assert.equal(out.includes(word), false, word);
