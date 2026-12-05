@@ -263,7 +263,7 @@
 
   function bsSongExposures(songs, data) {
     const map = {};
-    songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], solo: [], fes: [], normal: [], shorts: []}; });
+    songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], solo: [], fes: [], normal: [], shorts: []}; });
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       (a.songs || []).forEach(function (sg) { const e = map[String(sg.songId)]; if (e) e.tv.push(a.date); });
     });
@@ -271,7 +271,7 @@
       const seen = {};
       (sh.setlist || []).forEach(function (sg) {
         const id = String(sg.songId), e = map[id];
-        if (e && sg.counted && !seen[id]) { seen[id] = true; e.live.push(sh.date); (sh.fes ? e.fes : e.solo).push(sh.date); }
+        if (e && sg.counted && !seen[id]) { seen[id] = true; (sh.fes ? e.fes : e.solo).push(sh.date); }
       });
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
@@ -282,7 +282,8 @@
 
   function bsExposureCount(exp, from, to) {
     const n = function (list) { return list.filter(function (d) { return d >= from && d <= to; }).length; };
-    const out = {tv: n(exp.tv), live: n(exp.live), solo: n(exp.solo || []), fes: n(exp.fes || []), normal: n(exp.normal), shorts: n(exp.shorts)};
+    const out = {tv: n(exp.tv), solo: n(exp.solo), fes: n(exp.fes), normal: n(exp.normal), shorts: n(exp.shorts)};
+    out.live = out.solo + out.fes;
     out.total = out.tv + out.live + out.normal + out.shorts;
     return out;
   }
@@ -378,7 +379,7 @@
     const n = function (list) { return list.filter(function (d) { return d <= dataEnd; }).length; };
     const rows = songs.map(function (s) {
       const e = exp[String(s.SongID)];
-      return {id: String(s.SongID), tv: n(e.tv), live: n(e.live), video: n(e.normal) + n(e.shorts), shorts: n(e.shorts)};
+      return {id: String(s.SongID), tv: n(e.tv), live: n(e.solo) + n(e.fes), video: n(e.normal) + n(e.shorts), shorts: n(e.shorts)};
     });
     const out = {};
     rows.forEach(function (r) { out[r.id] = {tv: {value: r.tv}, live: {value: r.live}, video: {value: r.video, shorts: r.shorts}, mvDance: null}; });
@@ -974,7 +975,7 @@
       const e = exposures[String(s.SongID)];
       if (!e) return;
       const n = function (l) { return l.filter(function (d) { return d >= from && d <= to; }).length; };
-      const tv = n(e.tv), live = n(e.live);
+      const tv = n(e.tv), live = n(e.solo) + n(e.fes);
       if (tv + live) performed.push({song: s, tv: tv, live: live, solo: n(e.solo || []), fes: n(e.fes || []), count: tv + live, isNew: !!s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to});
     });
     performed.sort(function (a, b) { return b.count - a.count || (a.song.Title < b.song.Title ? -1 : 1); });
@@ -995,8 +996,8 @@
   // 最後に披露した日（TV・ライブ）。発売前の曲は入れない。[{song, release, last, days}]（last が無ければ null）
   function bsLastPerformed(songs, exposures, dataEnd) {
     return (songs || []).filter(function (s) { return s.ReleaseDate && s.ReleaseDate <= dataEnd; }).map(function (s) {
-      const e = exposures[String(s.SongID)] || {tv: [], live: []};
-      const last = e.tv.concat(e.live).filter(function (d) { return d <= dataEnd; }).sort().pop() || null;
+      const e = exposures[String(s.SongID)] || {tv: [], solo: [], fes: []};
+      const last = e.tv.concat(e.solo, e.fes).filter(function (d) { return d <= dataEnd; }).sort().pop() || null;
       return {song: s, release: s.ReleaseDate, last: last, days: last ? bsDaysBetween(last, dataEnd) : bsDaysBetween(s.ReleaseDate, dataEnd)};
     });
   }
@@ -1094,7 +1095,7 @@
     const targets = bsPartTargets(inRange);
     const mineIds = mine.map(function (p) { return p.SongID; });
     const stageOf = function (list) {
-      const v = list.map(function (p) { const e = exposures[String(p.SongID)]; return e ? e.tv.concat(e.live).filter(function (d) { return d >= from && d <= to; }).length : null; }).filter(function (n) { return n !== null; });
+      const v = list.map(function (p) { const e = exposures[String(p.SongID)]; return e ? e.tv.concat(e.solo, e.fes).filter(function (d) { return d >= from && d <= to; }).length : null; }).filter(function (n) { return n !== null; });
       return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length * 10) / 10 : null;
     };
     return {songs: mineSongs, roles: roles, years: years, kinds: kinds,

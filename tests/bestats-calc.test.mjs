@@ -386,7 +386,7 @@ test('楽曲の一覧：形態・曲名・制作者で絞り、回数・発売�
     {SongID: '2', Title: 'Beta', ReleaseDate: '2025-01-01', Form: 'アルバム', IsTitleTrack: false},
     {SongID: '3', Title: 'Gamma', ReleaseDate: '', Form: 'デジタルリリース', IsTitleTrack: false},
   ];
-  const ex = (tv) => ({tv: Array(tv).fill('2024-05-01'), live: [], normal: [], shorts: []});
+  const ex = (tv) => ({tv: Array(tv).fill('2024-05-01'), solo: [], fes: [], normal: [], shorts: []});
   const exposures = {1: ex(1), 2: ex(3), 3: ex(2)};
   const parts = {songs: [{SongID: '1', analysis: '6人', sing: {M101: 10, M102: 10, M103: 10}, lines: [['M101']], lyricists: ['A']}, {SongID: '2', analysis: 'ユニット', sing: {M101: 30, M102: 0, M103: 0}, lines: [], composers: ['A']}]};
   const media = {tv: true, live: true, normal: true, shorts: true};
@@ -489,8 +489,8 @@ test('総合分析：数字の月末・変化・発売の前後', () => {
 test('総合分析：範囲の曲（発売・披露・新旧・表題曲で絞る）', () => {
   const songs = [{SongID: '1', Title: 'A', ReleaseDate: '2023-05-01', IsTitleTrack: true}, {SongID: '2', Title: 'B', ReleaseDate: '2024-03-01', IsTitleTrack: true},
     {SongID: '3', Title: 'C', ReleaseDate: '2024-04-01', IsTitleTrack: false}];
-  const exposures = {'1': {tv: ['2024-02-01', '2024-05-01'], live: ['2024-06-01'], normal: [], shorts: []}, '2': {tv: ['2024-03-05'], live: [], normal: [], shorts: []},
-    '3': {tv: [], live: [], normal: [], shorts: []}};
+  const exposures = {'1': {tv: ['2024-02-01', '2024-05-01'], solo: ['2024-06-01'], fes: [], normal: [], shorts: []}, '2': {tv: ['2024-03-05'], solo: [], fes: [], normal: [], shorts: []},
+    '3': {tv: [], solo: [], fes: [], normal: [], shorts: []}};
   const r = plain(api.bsPeriodSongs(songs, exposures, '2024-01-01', '2024-12-31', 'all'));
   assert.deepEqual(r.released.map((x) => x.SongID), ['2', '3']);
   assert.equal(r.titleCount, 1);
@@ -507,7 +507,7 @@ test('総合分析：歌割りの平均・最後の披露', () => {
   assert.deepEqual(a.members.map((m) => m.share), [41.7, 25, 33.3]);
   assert.equal(plain(api.bsPartsAverage(targets, M, ['2'], 'sing')).evenness, 100);
   assert.equal(plain(api.bsPartsAverage(targets, M, ['3'], 'sing')).evenness, null);
-  const exposures = {'1': {tv: ['2024-01-01', '2024-03-01'], live: ['2024-02-01'], normal: [], shorts: []}, '2': {tv: [], live: [], normal: [], shorts: []}};
+  const exposures = {'1': {tv: ['2024-01-01', '2024-03-01'], solo: ['2024-02-01'], fes: [], normal: [], shorts: []}, '2': {tv: [], solo: [], fes: [], normal: [], shorts: []}};
   const songs = [{SongID: '1', ReleaseDate: '2023-01-01'}, {SongID: '2', ReleaseDate: '2024-01-01'}, {SongID: '9', ReleaseDate: '2025-01-01'}];
   assert.deepEqual(plain(api.bsLastPerformed(songs, exposures, '2024-03-11')).map((x) => [x.song.SongID, x.last, x.days]), [['1', '2024-03-01', 10], ['2', null, 70]]);
 });
@@ -554,8 +554,8 @@ test('総合分析：制作（曲の形・期間の制作者・1人のまとめ�
   assert.deepEqual(all.slice(0, 2).map((c) => [c.name, c.songIds.length]), [['M1', 3], ['X', 3]]);
   assert.deepEqual(plain(api.bsCreatorsIn(parts, songs, '2024-01-01', '2024-12-31', 'all', 'composers')).map((c) => [c.name, c.songIds.length]), [['Z', 2]]);
   assert.deepEqual(plain(api.bsCreatorsIn(parts, songs, '2023-01-01', '2024-12-31', 'title')).map((c) => c.name), ['M1', 'X', 'Y']);
-  const exposures = {'1': {tv: ['2024-02-01'], live: ['2024-03-01'], normal: [], shorts: []}, '2': {tv: [], live: [], normal: [], shorts: []},
-    '3': {tv: ['2024-08-01'], live: [], normal: [], shorts: []}, '4': {tv: [], live: [], normal: [], shorts: []}};
+  const exposures = {'1': {tv: ['2024-02-01'], solo: ['2024-03-01'], fes: [], normal: [], shorts: []}, '2': {tv: [], solo: [], fes: [], normal: [], shorts: []},
+    '3': {tv: ['2024-08-01'], solo: [], fes: [], normal: [], shorts: []}, '4': {tv: [], solo: [], fes: [], normal: [], shorts: []}};
   const r = plain(api.bsCreatorSummary(parts, songs, exposures, M, 'X', '2023-01-01', '2024-12-31'));
   assert.deepEqual(r.songs.map((x) => x.SongID), ['1', '2', '4']);
   assert.deepEqual(r.roles, {lyricists: 3, composers: 0, choreographers: 0});

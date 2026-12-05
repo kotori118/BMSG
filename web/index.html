@@ -4831,7 +4831,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     }
     const members = getVisibleProfileMembers();
     if (!members.length) {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><h2 class="ui-heading profile-members-state-title">NO DATA</h2><p class="profile-panel-copy">表示できるメンバーがいません。</p></article>`;
+      panel.innerHTML = `<article class="ui-panel profile-members-state"><h2 class="ui-heading profile-members-state-title">NO DATA</h2><p class="ui-muted">表示できるメンバーがいません。</p></article>`;
       return;
     }
     panel.innerHTML = `<div class="ui-divider profile-members-head"><div><h2 class="ui-title ui-title-sm profile-members-title">MEMBERS</h2></div><span class="ui-muted profile-members-count">${members.length}</span></div><div class="profile-member-grid">${members.map(renderProfileMemberCard).join('')}</div>`;
@@ -7130,7 +7130,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   function bsSongExposures(songs, data) {
     const map = {};
-    songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], solo: [], fes: [], normal: [], shorts: []}; });
+    songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], solo: [], fes: [], normal: [], shorts: []}; });
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       (a.songs || []).forEach(function (sg) { const e = map[String(sg.songId)]; if (e) e.tv.push(a.date); });
     });
@@ -7138,7 +7138,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const seen = {};
       (sh.setlist || []).forEach(function (sg) {
         const id = String(sg.songId), e = map[id];
-        if (e && sg.counted && !seen[id]) { seen[id] = true; e.live.push(sh.date); (sh.fes ? e.fes : e.solo).push(sh.date); }
+        if (e && sg.counted && !seen[id]) { seen[id] = true; (sh.fes ? e.fes : e.solo).push(sh.date); }
       });
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
@@ -7149,7 +7149,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
 
   function bsExposureCount(exp, from, to) {
     const n = function (list) { return list.filter(function (d) { return d >= from && d <= to; }).length; };
-    const out = {tv: n(exp.tv), live: n(exp.live), solo: n(exp.solo || []), fes: n(exp.fes || []), normal: n(exp.normal), shorts: n(exp.shorts)};
+    const out = {tv: n(exp.tv), solo: n(exp.solo), fes: n(exp.fes), normal: n(exp.normal), shorts: n(exp.shorts)};
+    out.live = out.solo + out.fes;
     out.total = out.tv + out.live + out.normal + out.shorts;
     return out;
   }
@@ -7245,7 +7246,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const n = function (list) { return list.filter(function (d) { return d <= dataEnd; }).length; };
     const rows = songs.map(function (s) {
       const e = exp[String(s.SongID)];
-      return {id: String(s.SongID), tv: n(e.tv), live: n(e.live), video: n(e.normal) + n(e.shorts), shorts: n(e.shorts)};
+      return {id: String(s.SongID), tv: n(e.tv), live: n(e.solo) + n(e.fes), video: n(e.normal) + n(e.shorts), shorts: n(e.shorts)};
     });
     const out = {};
     rows.forEach(function (r) { out[r.id] = {tv: {value: r.tv}, live: {value: r.live}, video: {value: r.video, shorts: r.shorts}, mvDance: null}; });
@@ -7841,7 +7842,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       const e = exposures[String(s.SongID)];
       if (!e) return;
       const n = function (l) { return l.filter(function (d) { return d >= from && d <= to; }).length; };
-      const tv = n(e.tv), live = n(e.live);
+      const tv = n(e.tv), live = n(e.solo) + n(e.fes);
       if (tv + live) performed.push({song: s, tv: tv, live: live, solo: n(e.solo || []), fes: n(e.fes || []), count: tv + live, isNew: !!s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to});
     });
     performed.sort(function (a, b) { return b.count - a.count || (a.song.Title < b.song.Title ? -1 : 1); });
@@ -7862,8 +7863,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   // 最後に披露した日（TV・ライブ）。発売前の曲は入れない。[{song, release, last, days}]（last が無ければ null）
   function bsLastPerformed(songs, exposures, dataEnd) {
     return (songs || []).filter(function (s) { return s.ReleaseDate && s.ReleaseDate <= dataEnd; }).map(function (s) {
-      const e = exposures[String(s.SongID)] || {tv: [], live: []};
-      const last = e.tv.concat(e.live).filter(function (d) { return d <= dataEnd; }).sort().pop() || null;
+      const e = exposures[String(s.SongID)] || {tv: [], solo: [], fes: []};
+      const last = e.tv.concat(e.solo, e.fes).filter(function (d) { return d <= dataEnd; }).sort().pop() || null;
       return {song: s, release: s.ReleaseDate, last: last, days: last ? bsDaysBetween(last, dataEnd) : bsDaysBetween(s.ReleaseDate, dataEnd)};
     });
   }
@@ -7961,7 +7962,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const targets = bsPartTargets(inRange);
     const mineIds = mine.map(function (p) { return p.SongID; });
     const stageOf = function (list) {
-      const v = list.map(function (p) { const e = exposures[String(p.SongID)]; return e ? e.tv.concat(e.live).filter(function (d) { return d >= from && d <= to; }).length : null; }).filter(function (n) { return n !== null; });
+      const v = list.map(function (p) { const e = exposures[String(p.SongID)]; return e ? e.tv.concat(e.solo, e.fes).filter(function (d) { return d >= from && d <= to; }).length : null; }).filter(function (n) { return n !== null; });
       return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length * 10) / 10 : null;
     };
     return {songs: mineSongs, roles: roles, years: years, kinds: kinds,
@@ -8256,7 +8257,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const md = rk.mvDance;
     const cards = '<section class="bestats-section"><div class="bestats-cards">'
       + card('TV出演', records.tv.length, '', rk.tv)
-      + card('ライブ披露', records.live.length, '', rk.live)
+      + card('ライブ披露', records.live.length, records.live.length ? '単独 ' + records.live.filter(function (r) { return !r.fes; }).length + '・フェス ' + records.live.filter(function (r) { return r.fes; }).length : '', rk.live)
       + card('動画', records.normal.length + records.shorts.length, records.shorts.length ? 'うち Short ' + records.shorts.length : '', rk.video)
       + card('MV→ダンス', md ? bsDaysText(md.value) : '—', md ? '' : 'MV かダンスがまだありません', md ? md : null)
       + '</div></section>';
@@ -8949,7 +8950,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const creator = s.creator ? '<div class="bestats-tags"><button type="button" class="ui-chip" aria-pressed="true" onclick="filterBeStatsCreator(\'\')">制作：' + escapeHtml(s.creator) + '　×</button></div>' : '';
     panel.innerHTML = '<div class="bestats-controls"><input type="search" class="ui-input" placeholder="曲名で探す" aria-label="曲名で探す" value="' + escapeHtml(s.q) + '" oninput="searchBeStatsSongs(this.value)">'
       + '<div class="bestats-selects">' + sort + forms + '</div>' + (s.sort === 'count' ? chips : '') + creator + '</div>'
-      + (bsPartInfo_() ? '' : '<p class="ui-muted bestats-hint">歌割りのデータはまだ届いていません。</p>')
       + '<div id="beStatsSongRows">' + bsSongRowsHtml_() + '</div>'
       + '<section class="bestats-section"><button type="button" class="ui-btn ui-btn-wide" onclick="toggleBeStatsLinkCheck()">曲とのつながりチェック</button></section>';
   }
@@ -8972,8 +8972,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       return '<button type="button" class="ui-row bestats-song-row" onclick="openBeStatsSong(\'' + escapeHtml(x.song.SongID) + '\')"><span class="bestats-row-main"><span><span class="ui-muted">' + (i + 1) + '</span>　<strong class="ui-strong">' + escapeHtml(x.song.Title) + '</strong>' + note + '</span>'
         + bar + '</span><span class="ui-strong bestats-rank-count">' + value(x) + '</span></button>';
     }).join('');
-    const unit = s.sort === 'count' ? '（右の数字は選んだ媒体の合計）' : '';
-    return '<p class="ui-muted bestats-source">' + list.length + '曲' + (s.sort === 'count' ? ' ／ 合計 ' + total + '件' : '') + unit + '</p>'
+    return '<p class="ui-muted bestats-source">' + list.length + '曲' + (s.sort === 'count' ? ' ／ 合計 ' + total + '件' : '') + '</p>'
       + '<div class="ui-list">' + rows + '</div>'
       + (list.length > s.shown ? '<button type="button" class="ui-btn ui-btn-wide bestats-more" onclick="showMoreBeStatsSongs()">もっと見る</button>' : '');
   }

@@ -52,7 +52,7 @@
     }
     const members = getVisibleProfileMembers();
     if (!members.length) {
-      panel.innerHTML = `<article class="ui-panel profile-members-state"><h2 class="ui-heading profile-members-state-title">NO DATA</h2><p class="profile-panel-copy">表示できるメンバーがいません。</p></article>`;
+      panel.innerHTML = `<article class="ui-panel profile-members-state"><h2 class="ui-heading profile-members-state-title">NO DATA</h2><p class="ui-muted">表示できるメンバーがいません。</p></article>`;
       return;
     }
     panel.innerHTML = `<div class="ui-divider profile-members-head"><div><h2 class="ui-title ui-title-sm profile-members-title">MEMBERS</h2></div><span class="ui-muted profile-members-count">${members.length}</span></div><div class="profile-member-grid">${members.map(renderProfileMemberCard).join('')}</div>`;

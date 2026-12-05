@@ -252,7 +252,7 @@
     const md = rk.mvDance;
     const cards = '<section class="bestats-section"><div class="bestats-cards">'
       + card('TV出演', records.tv.length, '', rk.tv)
-      + card('ライブ披露', records.live.length, '', rk.live)
+      + card('ライブ披露', records.live.length, records.live.length ? '単独 ' + records.live.filter(function (r) { return !r.fes; }).length + '・フェス ' + records.live.filter(function (r) { return r.fes; }).length : '', rk.live)
       + card('動画', records.normal.length + records.shorts.length, records.shorts.length ? 'うち Short ' + records.shorts.length : '', rk.video)
       + card('MV→ダンス', md ? bsDaysText(md.value) : '—', md ? '' : 'MV かダンスがまだありません', md ? md : null)
       + '</div></section>';
