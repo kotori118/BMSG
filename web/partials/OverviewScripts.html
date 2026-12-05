@@ -5,9 +5,10 @@
   const OVERVIEW_TABS = ['summary', 'activity', 'parts', 'credits', 'compare'];
   const OVERVIEW_UNITS = [['all', '全期間'], ['year', '年'], ['release', 'リリース期']];
   const OVERVIEW_FILTERS = [['all', '全曲'], ['title', '表題曲'], ['other', '表題曲以外']];
-  const OVERVIEW_ACTIVITY = [['tv', 'TV', '--ui-series-1'], ['live', 'ライブ', '--ui-series-3'], ['video', '動画', '--ui-series-2']];
+  const OVERVIEW_ACTIVITY = [['tv', 'TV', '--ui-series-1'], ['solo', '単独', '--ui-series-3'], ['fes', 'フェス', '--ui-series-5'], ['video', '動画', '--ui-series-2']];
+  const OVERVIEW_LIVE = [['solo', '単独'], ['fes', 'フェス']];
   const OVERVIEW_STEP = 10;
-  let overviewState = {tab: 'summary', unit: 'all', from: '', to: '', metric: 'youtube_subscribers', metrics: ['youtube_subscribers'], filter: 'all', rank: 'mvDance', shown: {}, sub: {activity: 'trend', parts: 'share', credits: 'creators'}, creator: '', creatorRole: '', compare: null, partKind: 'sing', grid: 'first', web: 'parts', webFocus: '', base: null};
+  let overviewState = {tab: 'summary', unit: 'all', from: '', to: '', metric: 'youtube_subscribers', mapLive: 'solo', metrics: ['youtube_subscribers'], filter: 'all', rank: 'mvDance', shown: {}, sub: {activity: 'trend', parts: 'share', credits: 'creators'}, creator: '', creatorRole: '', compare: null, partKind: 'sing', grid: 'first', web: 'parts', webFocus: '', base: null};
   let overviewCharts = [];
   let overviewPending = [];
 
@@ -69,6 +70,7 @@
     bsModalBody_(ovMetricPickerBody_('multi'));
   }
   function setOverviewFilter(f) { overviewState.filter = f; overviewState.shown = {}; renderOverviewView(); }
+  function setOverviewMapLive(key) { overviewState.mapLive = key; renderOverviewView(); }
   function setOverviewRank(key) { overviewState.rank = key; overviewState.shown.rank = 0; renderOverviewView(); }
   function setOverviewSub(group, value) { overviewState.sub[group] = value; renderOverviewView(); }
   function setOverviewPartKind(kind) { overviewState.partKind = kind; renderOverviewView(); }
@@ -250,10 +252,10 @@
     const cur = bsRangeCounts(b.dates, range.from, range.to), old = prev ? bsRangeCounts(b.dates, prev.from, prev.to) : null;
     const i1 = ovMonthIndex_(b.months, range.from), i2 = ovMonthIndex_(b.months, range.to);
     const slice = function (k) { return b.monthly[k].slice(i1, i2 + 1); };
-    const activity = ovCard_('活動の量', (cur.tv + cur.live + cur.video).toLocaleString('en-US'),
-      'TV ' + cur.tv + '・ライブ ' + cur.live + '<br>動画 ' + cur.video.toLocaleString('en-US'),
+    const activity = ovCard_('活動の量', (cur.tv + cur.solo + cur.fes + cur.video).toLocaleString('en-US'),
+      'TV ' + cur.tv + '・動画 ' + cur.video.toLocaleString('en-US') + '<br>単独 ' + cur.solo + '・フェス ' + cur.fes,
       ovMiniBars_(OVERVIEW_ACTIVITY.map(function (a) { return {values: slice(a[0]), colorVar: a[2]}; })),
-      old ? ovDelta_(cur.tv + cur.live + cur.video, old.tv + old.live + old.video) : '');
+      old ? ovDelta_(cur.tv + cur.solo + cur.fes + cur.video, old.tv + old.solo + old.fes + old.video) : '');
 
     const ps = bsPeriodSongs(b.songs, b.exposures, range.from, range.to, 'all');
     const pp = prev ? bsPeriodSongs(b.songs, b.exposures, prev.from, prev.to, 'all') : null;
@@ -290,7 +292,7 @@
     }
 
     const top = ps.performed.slice(0, 1);
-    const topCard = top.length ? ovCard_('最多披露', ovSongButton_(top[0].song), top[0].count + '回<br>TV ' + top[0].tv + '・ライブ ' + top[0].live)
+    const topCard = top.length ? ovCard_('最多披露', ovSongButton_(top[0].song), top[0].count + '回<br>TV ' + top[0].tv + '<br>単独 ' + top[0].solo + '・フェス ' + top[0].fes)
       : ovCard_('最多披露', '—', 'この期間の披露はありません');
 
     return ovSection_('この期間のまとめ（' + escapeHtml(range.label) + '）', '<div class="bestats-cards">' + activity + release + performed + parts + numbers + topCard + '</div>') + '<div class="bestats-controls"><button type="button" class="ui-btn" aria-haspopup="dialog" onclick="openOverviewMetricPicker(\'single\')">数字のカードを変える</button></div>';
@@ -341,17 +343,19 @@
 
   function ovFilteredSongs_() { return ovBase_().songs.filter(function (x) { return bsSongFilter(x, overviewState.filter); }); }
 
-  // 全曲マップ：横＝ライブ、縦＝TV（選んだ期間の回数）
+  // 全曲マップ：横＝単独かフェス（切り替え）、縦＝TV（選んだ期間の回数）
   function ovMapHtml_(range) {
-    const b = ovBase_();
+    const b = ovBase_(), live = overviewState.mapLive === 'fes' ? 'fes' : 'solo';
+    const toggle = ovToggle_(OVERVIEW_LIVE, live, 'setOverviewMapLive', '横の軸');
     const rows = ovFilteredSongs_().filter(function (x) { return !x.ReleaseDate || x.ReleaseDate <= range.to; }).map(function (x) {
       const c = bsExposureCount(b.exposures[String(x.SongID)], range.from, range.to);
-      return {x: c.live, y: c.tv, id: String(x.SongID), title: x.Title};
+      return {x: c[live], y: c.tv, id: String(x.SongID), title: x.Title};
     });
     const shown = rows.filter(function (p) { return p.x + p.y > 0; });
-    if (!shown.length) return ovSection_('全曲マップ', '<div class="ui-empty">この期間の披露はありません</div>');
-    overviewPending.push(function () { ovDrawMap_(shown); });
-    return ovSection_('全曲マップ', '<div class="ui-panel bestats-chart"><canvas id="overviewMapChart" aria-label="全曲マップ"></canvas></div><div id="overviewMapPick" class="bestats-tags"></div>');
+    if (!shown.length) return ovSection_('全曲マップ', toggle + '<div class="ui-empty">この期間の披露はありません</div>');
+    const xName = live === 'fes' ? 'フェス' : '単独';
+    overviewPending.push(function () { ovDrawMap_(shown, xName); });
+    return ovSection_('全曲マップ', toggle + '<div class="ui-panel bestats-chart"><canvas id="overviewMapChart" aria-label="全曲マップ"></canvas></div><div id="overviewMapPick" class="bestats-tags"></div>');
   }
 
   // 最後に披露した日：発売から最後の披露までを線で（選んだ期間の終わりの時点）
@@ -379,7 +383,7 @@
     const songs = ovFilteredSongs_().filter(function (x) { return x.ReleaseDate && x.ReleaseDate >= range.from && x.ReleaseDate <= range.to; });
     const r = bsAfterRelease(songs, b.exposures, 30, b.dataEnd);
     if (!r.ranked.length) return ovSection_('発売後30日の露出', '<div class="ui-empty">この期間に発売して30日たった曲はありません</div>');
-    const keys = [['tv', 'TV', '--ui-series-1'], ['live', 'ライブ', '--ui-series-3'], ['normal', '動画', '--ui-series-2'], ['shorts', 'ショート', '--ui-series-4']];
+    const keys = [['tv', 'TV', '--ui-series-1'], ['solo', '単独', '--ui-series-3'], ['fes', 'フェス', '--ui-series-5'], ['normal', '動画', '--ui-series-2'], ['shorts', 'ショート', '--ui-series-4']];
     const top = r.ranked[0].counts.total || 1;
     const shown = overviewState.shown.after || OVERVIEW_STEP;
     return ovSection_('発売後30日の露出', '<div class="bestats-tags">' + keys.map(function (k) { return '<span class="bestats-key" style="--accent:var(' + k[2] + ')"><span class="ui-dot"></span> ' + k[1] + '</span>'; }).join('') + '</div>'
@@ -585,7 +589,7 @@
     };
     const typeLegend = '<div class="bestats-tags">' + typeKeys.map(function (k) { return '<span class="bestats-key" style="--accent:var(' + k[1] + ')"><span class="ui-dot"></span> ' + k[0] + '</span>'; }).join('') + '</div>';
     const compare = ovSection_('曲の型', typeLegend + '<div class="ui-list">' + typeRow('この人', r.types.mine) + typeRow('全曲', r.types.all) + '</div>')
-      + ovSection_('1曲あたりの披露', '<div class="ui-list">' + pair('TV・ライブ', r.stage.mine, r.stage.all, '回') + '</div>');
+      + ovSection_('1曲あたりの披露', '<div class="ui-list">' + pair('TV・単独・フェス', r.stage.mine, r.stage.all, '回') + '</div>');
     return head + gap + years + kinds + compare;
   }
 
@@ -630,7 +634,7 @@
     const b = ovBase_(), metric = ovMetric_();
     const cnt = bsRangeCounts(b.dates, range.from, range.to);
     const ps = bsPeriodSongs(b.songs, b.exposures, range.from, range.to, overviewState.filter);
-    const out = {tv: cnt.tv, live: cnt.live, normal: cnt.normal, shorts: cnt.shorts, released: ps.released.length, title: ps.titleCount,
+    const out = {tv: cnt.tv, solo: cnt.solo, fes: cnt.fes, normal: cnt.normal, shorts: cnt.shorts, released: ps.released.length, title: ps.titleCount,
       performed: ps.performed.length, newShare: ps.performed.length ? Math.round(ps.newCount / ps.performed.length * 100) : null, top: ps.performed[0] || null, parts: null, metric: null};
     if (b.info) {
       const list = bsPartSongsIn(b.info.targets, b.songs, range.from, range.to, overviewState.filter);
@@ -672,7 +676,7 @@
     };
     const textRow = function (label, a, bv) { return '<tr><td>' + label + '</td><td class="num">' + a + '</td><td class="num">' + bv + '</td></tr>'; };
     const controls = ovSection_('比べる期間', '<div class="overview-compare">' + side('a', '左の列') + side('b', '右の列') + '</div>');
-    const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('ライブ', A.live, B.live, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('ショート', A.shorts, B.shorts, {unit: '本'})]));
+    const activity = ovSection_('活動', table([row('TV', A.tv, B.tv, {unit: '回'}), row('単独', A.solo, B.solo, {unit: '公演'}), row('フェス', A.fes, B.fes, {unit: '公演'}), row('動画', A.normal, B.normal, {unit: '本'}), row('ショート', A.shorts, B.shorts, {unit: '本'})]));
     const topCell = function (x) { return x ? ovSongButton_(x.song) + '<br><span class="ui-muted">' + x.count + '回</span>' : '—'; };
     const songs = ovSection_('曲', ovFilterChips_() + table([row('発売', A.released, B.released, {unit: '曲'}), row('うち表題曲', A.title, B.title, {unit: '曲'}),
       row('披露した曲', A.performed, B.performed, {unit: '曲'}), row('うち新曲', A.newShare, B.newShare, {unit: '%'}), textRow('最多披露', topCell(A.top), topCell(B.top))]));
@@ -751,14 +755,14 @@
     }));
   }
 
-  function ovDrawMap_(points) {
+  function ovDrawMap_(points, xName) {
     const canvas = document.getElementById('overviewMapChart');
     if (!canvas || typeof Chart === 'undefined') return;
     const grid = uiCssVar('--ui-line'), sub = uiCssVar('--ui-text-sub'), dot = uiCssVar('--ui-text');
     const pick = function (p) {
       const here = points.filter(function (q) { return q.x === p.x && q.y === p.y; });
       const el = document.getElementById('overviewMapPick');
-      if (el) el.innerHTML = '<span class="ui-muted">TV ' + p.y + '・ライブ ' + p.x + '：</span>' + here.map(function (q) {
+      if (el) el.innerHTML = '<span class="ui-muted">TV ' + p.y + '・' + xName + ' ' + p.x + '：</span>' + here.map(function (q) {
         return '<button type="button" class="ui-chip" onclick="openOverviewSong(\'' + escapeHtml(q.id).replace(/'/g, '&#39;') + '\')">' + escapeHtml(q.title) + '</button>';
       }).join('');
     };
@@ -768,8 +772,8 @@
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         onClick: function (e, items) { if (items && items.length) pick(points[items[0].index]); },
-        plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (c) { const p = points[c.dataIndex]; return p.title + '（TV ' + p.y + '・ライブ ' + p.x + '）'; }}}},
-        scales: {x: {beginAtZero: true, title: {display: true, text: 'ライブ', color: sub}, grid: {color: grid}, ticks: {color: sub, precision: 0}},
+        plugins: {legend: {display: false}, tooltip: {callbacks: {label: function (c) { const p = points[c.dataIndex]; return p.title + '（TV ' + p.y + '・' + xName + ' ' + p.x + '）'; }}}},
+        scales: {x: {beginAtZero: true, title: {display: true, text: xName, color: sub}, grid: {color: grid}, ticks: {color: sub, precision: 0}},
           y: {beginAtZero: true, title: {display: true, text: 'TV', color: sub}, grid: {color: grid}, ticks: {color: sub, precision: 0}}}
       }
     }));

@@ -128,7 +128,7 @@ const exposureData = {
 
 test('つながり：曲ごとの露出（ライブは同じ公演で1回、対象の曲だけ）', () => {
   const ex = api.bsSongExposures(songsList, exposureData);
-  assert.deepEqual({...api.bsExposureCount(ex['1'], '2025-01-01', '2025-12-31')}, {tv: 1, live: 1, normal: 1, shorts: 1, total: 4});
+  assert.deepEqual({...api.bsExposureCount(ex['1'], '2025-01-01', '2025-12-31')}, {tv: 1, live: 1, solo: 1, fes: 0, normal: 1, shorts: 1, total: 4});
   assert.equal(ex['9'], undefined);
   assert.equal(api.bsExposureCount(ex['3'], '2025-06-01', '2025-12-31').live, 0);
 });
@@ -461,12 +461,12 @@ test('総合分析：期間の単位と範囲（前の同じ長さ）', () => {
 
 test('総合分析：月の一覧・月ごとの回数・範囲の回数', () => {
   assert.deepEqual(plain(api.bsMonthList('2023-11-20', '2024-02-01')), ['2023-11', '2023-12', '2024-01', '2024-02']);
-  const data = {tv: {appearances: [{date: '2024-01-02'}, {date: '2024-01-20'}]}, live: {shows: [{date: '2024-02-01'}]},
+  const data = {tv: {appearances: [{date: '2024-01-02'}, {date: '2024-01-20'}]}, live: {shows: [{date: '2024-02-01'}], fes: [{date: '2024-01-15'}]},
     youtube: {videos: [{date: '2023-12-01', type: 'normal'}, {date: '2024-01-05', type: 'shorts'}]}};
   const dates = plain(api.bsActivityDates(data));
-  assert.deepEqual(dates, {tv: ['2024-01-02', '2024-01-20'], live: ['2024-02-01'], normal: ['2023-12-01'], shorts: ['2024-01-05']});
-  assert.deepEqual(plain(api.bsMonthlyCounts(dates, ['2023-12', '2024-01', '2024-02'])), {tv: [0, 2, 0], live: [0, 0, 1], normal: [1, 0, 0], shorts: [0, 1, 0]});
-  assert.deepEqual(plain(api.bsRangeCounts(dates, '2024-01-01', '2024-01-31')), {tv: 2, live: 0, normal: 0, shorts: 1, video: 1});
+  assert.deepEqual(dates, {tv: ['2024-01-02', '2024-01-20'], solo: ['2024-02-01'], fes: ['2024-01-15'], normal: ['2023-12-01'], shorts: ['2024-01-05']});
+  assert.deepEqual(plain(api.bsMonthlyCounts(dates, ['2023-12', '2024-01', '2024-02'])), {tv: [0, 2, 0], solo: [0, 0, 1], fes: [0, 1, 0], normal: [1, 0, 0], shorts: [0, 1, 0]});
+  assert.deepEqual(plain(api.bsRangeCounts(dates, '2024-01-01', '2024-01-31')), {tv: 2, solo: 0, fes: 1, normal: 0, shorts: 1, video: 1});
 });
 
 test('総合分析：数字の月末・変化・発売の前後', () => {

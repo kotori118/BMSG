@@ -263,7 +263,7 @@
 
   function bsSongExposures(songs, data) {
     const map = {};
-    songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], normal: [], shorts: []}; });
+    songs.forEach(function (s) { map[String(s.SongID)] = {tv: [], live: [], solo: [], fes: [], normal: [], shorts: []}; });
     ((data.tv && data.tv.appearances) || []).forEach(function (a) {
       (a.songs || []).forEach(function (sg) { const e = map[String(sg.songId)]; if (e) e.tv.push(a.date); });
     });
@@ -271,7 +271,7 @@
       const seen = {};
       (sh.setlist || []).forEach(function (sg) {
         const id = String(sg.songId), e = map[id];
-        if (e && sg.counted && !seen[id]) { seen[id] = true; e.live.push(sh.date); }
+        if (e && sg.counted && !seen[id]) { seen[id] = true; e.live.push(sh.date); (sh.fes ? e.fes : e.solo).push(sh.date); }
       });
     });
     ((data.youtube && data.youtube.videos) || []).forEach(function (v) {
@@ -282,7 +282,7 @@
 
   function bsExposureCount(exp, from, to) {
     const n = function (list) { return list.filter(function (d) { return d >= from && d <= to; }).length; };
-    const out = {tv: n(exp.tv), live: n(exp.live), normal: n(exp.normal), shorts: n(exp.shorts)};
+    const out = {tv: n(exp.tv), live: n(exp.live), solo: n(exp.solo || []), fes: n(exp.fes || []), normal: n(exp.normal), shorts: n(exp.shorts)};
     out.total = out.tv + out.live + out.normal + out.shorts;
     return out;
   }
@@ -896,11 +896,13 @@
     return out;
   }
 
-  // 活動の日付：TV出演・ライブ公演・動画（通常）・Shorts。{tv: [date], live: [], normal: [], shorts: []}
+  // 活動の日付：TV出演・単独公演・フェス・動画（通常）・Shorts。{tv: [date], solo: [], fes: [], normal: [], shorts: []}
   function bsActivityDates(data) {
+    const live = data.live || {};
     return {
       tv: ((data.tv && data.tv.appearances) || []).map(function (a) { return a.date; }),
-      live: bsLiveAll(data).map(function (x) { return x.date; }),
+      solo: (live.shows || []).map(function (x) { return x.date; }),
+      fes: (live.fes || []).map(function (x) { return x.date; }),
       normal: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type !== 'shorts'; }).map(function (v) { return v.date; }),
       shorts: ((data.youtube && data.youtube.videos) || []).filter(function (v) { return v.type === 'shorts'; }).map(function (v) { return v.date; })
     };
@@ -917,7 +919,7 @@
     return out;
   }
 
-  // 範囲の中の回数。{tv, live, normal, shorts, video（通常＋Shorts）}
+  // 範囲の中の回数。{tv, solo, fes, normal, shorts, video（通常＋Shorts）}
   function bsRangeCounts(dates, from, to) {
     const out = {};
     Object.keys(dates).forEach(function (k) { out[k] = dates[k].filter(function (d) { return d >= from && d <= to; }).length; });
@@ -972,7 +974,7 @@
       if (!e) return;
       const n = function (l) { return l.filter(function (d) { return d >= from && d <= to; }).length; };
       const tv = n(e.tv), live = n(e.live);
-      if (tv + live) performed.push({song: s, tv: tv, live: live, count: tv + live, isNew: !!s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to});
+      if (tv + live) performed.push({song: s, tv: tv, live: live, solo: n(e.solo || []), fes: n(e.fes || []), count: tv + live, isNew: !!s.ReleaseDate && s.ReleaseDate >= from && s.ReleaseDate <= to});
     });
     performed.sort(function (a, b) { return b.count - a.count || (a.song.Title < b.song.Title ? -1 : 1); });
     return {released: released, titleCount: released.filter(function (s) { return s.IsTitleTrack; }).length, performed: performed,
