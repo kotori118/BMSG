@@ -9454,15 +9454,6 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const release = ovCard_('発売', ps.released.length + '曲', 'うち表題曲 ' + ps.titleCount + (gap === null ? '' : '<br>平均 ' + gap + '日ごとに発売'),
       '', pp ? ovDelta_(ps.released.length, pp.released.length, '曲') : '');
 
-    const total = ps.performed.length;
-    const band = total ? '<span class="ui-progress bestats-stack" role="img" aria-label="新曲 ' + ps.newCount + '・前からの曲 ' + ps.oldCount + '">'
-      + '<span class="ui-progress-fill" style="width:' + (ps.newCount / total * 100).toFixed(1) + '%;--accent:var(--ui-series-3)"></span>'
-      + '<span class="ui-progress-fill" style="width:' + (ps.oldCount / total * 100).toFixed(1) + '%;--accent:var(--ui-series-2)"></span></span>' : '';
-    // 全期間はすべてが新曲になるので、新曲と前からの曲の内訳は出さない
-    const split = overviewState.unit !== 'all' && total;
-    const performed = ovCard_('披露した曲', total + '曲', split ? '<span class="bestats-key" style="--accent:var(--ui-series-3)"><span class="ui-dot"></span> 新曲 ' + ps.newCount + '</span><br><span class="bestats-key" style="--accent:var(--ui-series-2)"><span class="ui-dot"></span> 前から ' + ps.oldCount + '</span>' : '',
-      split ? band : '', pp ? ovDelta_(total, pp.performed.length, '曲') : '');
-
     let parts = '';
     if (b.info) {
       const ids = ps.released.map(function (x) { return String(x.SongID); });
@@ -9472,21 +9463,23 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
         avg.songs ? bsPartStackHtml_(b.info, avg) : '', '');
     }
 
-    const metric = ovMetric_();
-    let numbers = '';
-    if (metric) {
+    // 数字のカード：選んだ指標と、SNS の総フォロワー（ビルドで作る sns_followers_total）
+    const metricCard = function (metric) {
+      if (!metric) return '';
       const series = bsSeries(beStatsState.data.metrics.daily, metric.id);
       const ch = bsMetricChange(series, range.from, range.to), pch = prev ? bsMetricChange(series, prev.from, prev.to) : null;
-      numbers = ovCard_(escapeHtml(metric.name), ch ? bsFormatSigned(ch.delta) : '—',
+      return ovCard_(escapeHtml(metric.name), ch ? bsFormatSigned(ch.delta) : '—',
         ch ? (ch.rate === null ? '' : bsFormatPercent(ch.rate)) : 'この期間の記録がありません',
         ovMiniLine_(series, range.from, range.to, bsMetricAccent(metric.id)), ch && pch ? ovDelta_(ch.delta, pch.delta) : '');
-    }
+    };
+    const sns = metricCard(beStatsState.data.metrics.metrics.find(function (m) { return m.id === 'sns_followers_total'; }));
+    const numbers = metricCard(ovMetric_());
 
     const top = ps.performed.slice(0, 1);
     const topCard = top.length ? ovCard_('最多披露', ovSongButton_(top[0].song), top[0].count + '回<br>TV ' + top[0].tv + '<br>単独 ' + top[0].solo + '・フェス ' + top[0].fes)
       : ovCard_('最多披露', '—', 'この期間の披露はありません');
 
-    return ovSection_('この期間のまとめ（' + escapeHtml(range.label) + '）', '<div class="bestats-cards">' + activity + release + performed + parts + numbers + topCard + '</div>') + '<div class="bestats-controls"><button type="button" class="ui-btn" aria-haspopup="dialog" onclick="openOverviewMetricPicker(\'single\')">数字のカードを変える</button></div>';
+    return ovSection_('この期間のまとめ（' + escapeHtml(range.label) + '）', '<div class="bestats-cards">' + activity + release + sns + parts + numbers + topCard + '</div>') + '<div class="bestats-controls"><button type="button" class="ui-btn" aria-haspopup="dialog" onclick="openOverviewMetricPicker(\'single\')">数字のカードを変える</button></div>';
   }
 
   // ---- 活動 ----

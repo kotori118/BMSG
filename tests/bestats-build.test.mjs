@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {titleMembers, stripHiddenName, phraseMatcher, buildMembers, buildMemberList, parseSingers, parseHarmony, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
+import {titleMembers, stripHiddenName, phraseMatcher, buildMembers, buildMemberList, parseSingers, parseHarmony, addSnsTotal, readPerformance, splitCredit, buildParts, isHiddenTitle, splitSongIds, buildAnniversaries, normDate, toNumber, rowsToObjects, buildMetrics, buildYoutube, buildSongs, buildTv, buildLive, buildEvents, buildAll, checkBuild, readReleaseDates} from '../scripts/bestats/lib/transform.mjs';
 import {signingKey, signRequest, putObject} from '../scripts/bestats/lib/sigv4.mjs';
 import {getAccessToken, readSheets} from '../scripts/bestats/lib/sheets.mjs';
 
@@ -77,9 +77,17 @@ test('指標：日ごとに横に並べる。カンマを取る。欠測は null
   assert.equal(r.json.daily[0].youtube_total_views, null);
   assert.equal(r.json.daily[1].youtube_total_views, 1805124481);
   assert.equal(r.json.daily[2].youtube_subscribers, null);
-  assert.equal(r.json.metrics.length, 7);
+  assert.equal(r.json.metrics.length, 8);
+  assert.equal(r.json.metrics.at(-1).id, 'sns_followers_total');
   assert.deepEqual(r.unknownMetrics, ['unknown_metric']);
   assert.equal(r.dataEnd, '2021-08-19');
+});
+
+test('SNS の総フォロワー：4つの合計。無い日は前の日の値、4つそろうまでは null', () => {
+  const ids = ['youtube_subscribers', 'instagram_followers_official', 'x_followers_official', 'tiktok_followers_official'];
+  const row = (date, vals) => Object.fromEntries([['date', date], ...ids.map((id, i) => [id, vals[i]])]);
+  const daily = addSnsTotal([row('d1', [10, 20, 30, null]), row('d2', [11, 20, 30, 5]), row('d3', [12, null, 31, 6])]);
+  assert.deepEqual(daily.map((d) => d.sns_followers_total), [null, 66, 69]);
 });
 
 test('YouTube：分類が空欄の行は入れない。通常動画と Shorts を区別。末尾が空で短い行も読める', () => {

@@ -1,6 +1,6 @@
 // シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
 // ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
-import {METRICS, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, PHRASE_TRIAL, ALL_SINGER_ID, PART_ANALYSIS_TYPES, PART_ANALYSIS_DEFAULT} from '../config.mjs';
+import {METRICS, SNS_TOTAL, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, PHRASE_TRIAL, ALL_SINGER_ID, PART_ANALYSIS_TYPES, PART_ANALYSIS_DEFAULT} from '../config.mjs';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -35,6 +35,16 @@ export function rowsToObjects(values) {
 }
 
 // ---- 指標 ----
+/** daily の各日に SNS の総フォロワー（SNS_TOTAL.parts の合計）を足す。無い日は前の日の値で、4つそろうまでは null */
+export function addSnsTotal(daily) {
+  const last = {};
+  for (const row of daily) {
+    for (const id of SNS_TOTAL.parts) if (row[id] !== null && row[id] !== undefined) last[id] = row[id];
+    row[SNS_TOTAL.id] = SNS_TOTAL.parts.every((id) => last[id] !== undefined) ? SNS_TOTAL.parts.reduce((a, id) => a + last[id], 0) : null;
+  }
+  return daily;
+}
+
 export function buildMetrics(values) {
   const known = new Map(METRICS.map((m) => [m.id, m]));
   const byDate = new Map();
@@ -54,8 +64,9 @@ export function buildMetrics(values) {
     for (const m of METRICS) row[m.id] = byDate.get(date)[m.id] ?? null;
     return row;
   });
+  addSnsTotal(daily);
   return {
-    json: {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
+    json: {metrics: [...METRICS, SNS_TOTAL].map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
     rows: daily.length, dataEnd: dates.length ? dates[dates.length - 1] : null, firstDate: dates[0] ?? null, unknownMetrics: [...unknown],
   };
 }

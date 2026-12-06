@@ -6,7 +6,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {buildEvents, buildAnniversaries, buildParts, titleMembers} from './bestats/lib/transform.mjs';
+import {buildEvents, buildAnniversaries, buildParts, titleMembers, addSnsTotal} from './bestats/lib/transform.mjs';
+import {SNS_TOTAL} from './bestats/config.mjs';
 
 const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'bestats-sample');
 const DATA_END = '2026-11-29';
@@ -211,7 +212,7 @@ songs.slice(0, 11).forEach((sg, n) => {
 const parts = buildParts({songs}, memberSheet, creditSheet, lyricSheet, perfSheet, new Map(songs.map((sg, i) => [sg.SongID, i === 4 ? 'ユニット' : i === 9 ? 'コラボ' : '6人'])));
 
 const files = {
-  'metrics.json': {metrics: METRICS.map(({id, name, media, unit}) => ({id, name, media, unit})), daily},
+  'metrics.json': {metrics: [...METRICS, SNS_TOTAL].map(({id, name, media, unit}) => ({id, name, media, unit})), daily: addSnsTotal(daily)},
   'youtube.json': {videos, members},
   'tv.json': {programs, appearances, matrix},
   'live.json': {tours, shows, fes},

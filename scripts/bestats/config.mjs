@@ -49,6 +49,10 @@ export const METRICS = [
   {id: 'tiktok_followers_official', name: 'TikTok フォロワー', media: 'tiktok', unit: '人'},
 ];
 
+// SNS の総フォロワー（作る数字）：この4つの合計。どれかがその日に無いときは、その前の日の値を使う。4つそろうまでは null
+export const SNS_TOTAL = {id: 'sns_followers_total', name: 'SNS 総フォロワー', media: 'sns', unit: '人',
+  parts: ['youtube_subscribers', 'instagram_followers_official', 'x_followers_official', 'tiktok_followers_official']};
+
 // 出来事（年末・夏）の期間（固定）
 export const SEASONS = {
   year_end: {start: '11-10', end: '01-05', label: '年末'},

@@ -26,7 +26,7 @@ test('BE:STATS サンプル：最後の日が dataEnd、指標は7つ、出来�
   const manifest = read('manifest.json');
   const metrics = read('metrics.json');
   assert.equal(metrics.daily[metrics.daily.length - 1].date, manifest.dataEnd);
-  assert.equal(metrics.metrics.length, 7);
+  assert.equal(metrics.metrics.length, 8);
   const kinds = new Set(read('events.json').events.map((e) => e.kind));
   for (const kind of kinds) assert.ok(['release', 'tv', 'year_end', 'summer'].includes(kind), kind);
 });
