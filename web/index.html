@@ -10724,15 +10724,20 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
       coverState.loading=false;const waiting=!!coverState.pending;coverState.pending=null;showCoverError(error);if(waiting)renderCoverHome();
     }).getCoverMakerBootstrap(getUniverseUserId());
   }
-  // 読み込みが終わっていれば fn をすぐ、まだなら読み込み中を出して、届いたら fn
-  function whenCoverReady(fn){
+  // 読み込みが終わっていれば fn をすぐ、まだなら shape の形のスケルトンを出して、届いたら fn
+  function whenCoverReady(fn,shape){
     if(coverState.ready)return fn();
-    coverState.pending=fn;coverState.screen='wait';renderCoverLoading();
+    coverState.pending=fn;coverState.screen='wait';renderCoverLoading(shape);
     if(!coverState.loading)loadCoverBootstrap();
   }
 
-  function renderCoverLoading(){
+  function renderCoverLoading(shape){
     const app=document.getElementById('coverApp');if(!app)return;
+    if(shape==='group'){
+      const tile='<span class="ui-skeleton ui-group-tile" style="min-height:132px" aria-hidden="true"></span>';
+      app.innerHTML='<h2 class="ui-label cover-section-title">歌うアーティスト</h2><div class="ui-group-tiles cover-group-tiles">'+tile+tile+tile+tile+tile+tile+'</div>';
+      setCanonicalCoverVisualMode('group');return;
+    }
     if(coverState.screen==='home'){
       app.innerHTML=renderUniverseIndexSkeleton(3,'cover-home-actions');
       setCanonicalCoverVisualMode('home');return;
@@ -10925,7 +10930,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   }
 
   function openCoverGroupSelect(){
-    if(!coverState.ready)return whenCoverReady(openCoverGroupSelect);
+    if(!coverState.ready)return whenCoverReady(openCoverGroupSelect,'group');
     coverState.screen='group';const groups=coverState.bootstrap&&coverState.bootstrap.groups||[];const app=document.getElementById('coverApp');
     app.innerHTML='<h2 class="ui-label cover-section-title">歌うアーティスト</h2><div class="ui-group-tiles cover-group-tiles">'+groups.filter(function(g){return isUniverseAllstars(g.groupId,g.groupName)||!isUniverseUnitGroup(g.groupId,g.groupName);}).map(function(g){return renderUniverseGroupTile({name:g.groupName,color:g.color,sub:(isUniverseAllstars(g.groupId,g.groupName))?'メンバー全員から選ぶ':'',onclick:'selectCoverGroup(\''+escapeHtml(g.groupId)+'\')'});}).join('')+'</div>';
     setCanonicalCoverVisualMode('group');
