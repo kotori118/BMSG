@@ -17,6 +17,8 @@ function getSongLyricsManagementBootstrap(userId) {
   songs.sort(slmSongSort_);
   return {
     artists:artists,
+    releases:slmReleases_(songs),
+    releaseForms:['シングル','アルバム','デジタルリリース'],
     existingArtists:Array.from(new Set(songs.map(function(song){return song.artist;}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,'ja');}),
     songs:songs,
     singerOptions:slmSingerOptions_(members,guests),
@@ -83,6 +85,29 @@ function saveSongLyricsManagementCredits(payload) {
 function saveSongLyricsManagementLyrics(payload) {
   payload=payload||{};slmRequireUser_(payload.userId);
   try{return saveSongPartsForUniverse(payload);}finally{clearUniverseSongMutationCaches_();}
+}
+
+// CDの一覧（12_Releases）。曲の数は 06_Songs の CDTitle が同じ名前の曲を数える
+function slmReleases_(songs){
+  const counts=Object.create(null);
+  songs.forEach(function(song){const key=song.cdTitle;if(key)counts[key]=(counts[key]||0)+1;});
+  return readCoreSheetObjects_(UNIVERSE_CONFIG.SHEETS.RELEASES).map(function(row){
+    const date=slmDateText_(row.ReleaseDate),title=String(row.CDTitle||'').trim();
+    return {cdTitle:title,form:String(row.Form||'').trim(),releaseDate:date.text,timeValue:date.time,songCount:counts[title]||0};
+  }).filter(function(item){return item.cdTitle;}).sort(function(a,b){return (a.timeValue||0)-(b.timeValue||0)||a.cdTitle.localeCompare(b.cdTitle,'ja');});
+}
+function slmDateText_(raw){
+  if(raw instanceof Date&&!isNaN(raw.getTime()))return {text:Utilities.formatDate(raw,'Asia/Tokyo','yyyy-MM-dd'),time:raw.getTime()};
+  if(String(raw||'').trim()){const d=new Date(raw);if(!isNaN(d.getTime()))return {text:Utilities.formatDate(d,'Asia/Tokyo','yyyy-MM-dd'),time:d.getTime()};return {text:String(raw).trim(),time:0};}
+  return {text:'',time:0};
+}
+function saveSongLyricsManagementRelease(payload) {
+  payload=payload||{};slmRequireUser_(payload.userId);
+  try{return saveReleaseForUniverse(payload);}finally{clearUniverseSongMutationCaches_();}
+}
+function deleteSongLyricsManagementRelease(payload) {
+  payload=payload||{};slmRequireUser_(payload.userId);
+  try{return deleteReleaseForUniverse(payload);}finally{clearUniverseSongMutationCaches_();}
 }
 
 function slmRequireUser_(userId){if(UNIVERSE_CONFIG.USER_IDS.indexOf(String(userId||'').trim())<0)throw new Error('利用ユーザーを選択してください。');}

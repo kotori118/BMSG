@@ -17,7 +17,7 @@ const UNIVERSE_CONFIG = Object.freeze({
   }),
   SHEETS: Object.freeze({
     GROUPS: '01_Groups', MEMBERS: '02_Members', GUESTS: '03_Guests',
-    GROUP_MEMBERS: '04_GroupMembers', PROFILES: '05_Profiles', SONGS: '06_Songs', SONG_CREDITS: '07_SongCredits',
+    GROUP_MEMBERS: '04_GroupMembers', PROFILES: '05_Profiles', SONGS: '06_Songs', SONG_CREDITS: '07_SongCredits', RELEASES: '12_Releases',
     LYRICS_PARTS: '08_LyricsParts', IMAGES: '09_Images', PERFORMANCE_METRICS: '10_PerformanceMetrics',
     PROFILE_SETTINGS: 'ProfileSettings', USERS: 'Users', ID_REGISTRY: 'IDRegistry',
     KARAOKE_ROOMS: 'KARAOKE_Rooms', KARAOKE_RESULTS: 'KARAOKE_ShuffleResults', KARAOKE_FAVORITES: 'KARAOKE_FavoriteSets',

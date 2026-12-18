@@ -90,7 +90,9 @@ function saveNewSongLyricsForUniverse(payload) {
   if (!parsed.canRegister) throw new Error((parsed.errors || ['歌詞を解析できませんでした。']).join('\n'));
 
   return withSharedWriterLock_('新規楽曲登録', function() {
-    return createSongWithPartsCore_(openCoreSpreadsheet_(), song, credits, parsed.parts, {
+    const ss = openCoreSpreadsheet_();
+    universeServiceRequireRelease_(ss, song.cdTitle);
+    return createSongWithPartsCore_(ss, song, credits, parsed.parts, {
       source:'BMSG-DB_UNIVERSE',
       notePrefix:'Universe 新規曲'
     });
@@ -105,6 +107,7 @@ function saveSongInfoForUniverse(payload) {
   if (!songId) throw new Error('SongIDがありません。');
   return withSharedWriterLock_('楽曲情報保存', function() {
     const ss = openCoreSpreadsheet_();
+    universeServiceRequireRelease_(ss, song.cdTitle);
     const sheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONGS);
     const table = readTable_(sheet);
     const target = table.rows.filter(r => id_(r.values[table.map.SongID]) === songId);

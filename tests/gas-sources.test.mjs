@@ -88,10 +88,12 @@ test('every API action resolves to a defined function', () => {
   const names = Object.keys(actions);
   // Favorites and recent history were removed on 2026-11-22. PART ANALYSIS was replaced by 記録・総合分析 on 2026-12-03.
   const removed = ['getUniverseFavorites', 'setUniverseFavorite', 'recordUniverseActivity', 'getAnalysisBootstrap'];
-  // Added after the import snapshot: group photos (2026-11-23), lyrics bodies split from the catalog (2026-11-26).
-  const added = ['getGroupPhotos', 'saveGroupPhotoManagement', 'getLyricsParts', 'runMonthlyBackup'];
+  // Added after the import snapshot: group photos (2026-11-23), lyrics bodies split from the catalog (2026-11-26),
+  // the CD list (12_Releases, 2026-12-19).
+  const added = ['getGroupPhotos', 'saveGroupPhotoManagement', 'getLyricsParts', 'runMonthlyBackup',
+    'saveSongLyricsManagementRelease', 'deleteSongLyricsManagementRelease'];
   assert.deepEqual(names.slice().sort(), [...report.apiActions.filter((n) => !removed.includes(n)), ...added].sort());
-  assert.equal(names.length, 99);
+  assert.equal(names.length, 101);
   for (const n of names) assert.equal(typeof actions[n].fn, 'function', n);
   for (const n of [...report.apiExcluded, ...removed]) assert.ok(!(n in actions), `${n} must not be exposed`);
   assert.equal(names.filter((n) => actions[n].read).length, 45);
