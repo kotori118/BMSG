@@ -22,7 +22,7 @@ const PREFIX = process.env.SCHEMA_CHECK_PREFIX || '新_';
 const LOG_ID = '10vDKc_Q431iMDTTqB2A16i-Yp28oXSInoKiJXZtonRQ';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 新しいタブには入れていない人（数えない・比べない）
-const LEFT_OUT = new Set(['M107', '107']);
+const LEFT_OUT = new Set(['M107']);
 
 function layer() {
   const ctx = {Session: {getScriptTimeZone: () => 'Asia/Tokyo'}, Utilities: {formatDate: () => ''}, console};
