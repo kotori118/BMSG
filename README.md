@@ -22,6 +22,14 @@ BMSG Universe の移行先リポジトリ。フロントを Cloudflare Pages、�
 | `scripts/css-rules.mjs` | CSS の持ち方の検査（`npm test` で実行） |
 | `tests/` | GAS・画面・CSS の検査（`npm test`）。`tests/fixtures/` は移行時の API 一覧（検査の基準）。ブラウザの確認は `npm run test:browser`、全画面を開いてエラーが無いかは `npm run test:screens`（デプロイ前に実行） |
 
+## データの置き場所
+
+| 場所 | 置くもの | Universe から |
+| :- | :- | :- |
+| Universe DB（Core） | サイトから書き込むデータ（メンバー・曲・歌詞・画像・プロフィール・BE:FIRSTのリリースなど）。点検・復元・変更履歴の対象 | 読む・書く |
+| Log DB | サイトを運営する記録（変更履歴、ゲームの結果）と、遊びのデータ（カバー企画、推しセット、トレカ、ゲームの部屋） | 読む・書く |
+| BF_記録 | 毎日手で入れる活動の記録（指標・YouTube・TV・ライブ）。曲は 06_Songs の SongID で書く | 読むだけ（記録のデータ作成） |
+
 ## API
 
 - 読み取り：`GET <exec URL>?action=<名前>&args=<JSON配列>`（`ApiActions.gs` で `read: true` のものだけ）
