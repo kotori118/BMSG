@@ -80,6 +80,8 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 
 ## デプロイ
 
+- 書き込み停止：`gas/pj/Config.gs` の `WRITE_FREEZE` を `true` にしてデプロイすると、サイトからの保存（DB・Log）を全部断る（読むのは今まで通り。月次バックアップは動く）。シートの形を整理するあいだだけ使い、終わったら `false` に戻してデプロイする。
+
 `main` への push で `.github/workflows/deploy.yml` がテストを実行し、`gas/` を clasp で push・deploy する。Secrets `CLASPRC_JSON_KEY`、`SCRIPT_ID`、`DEPLOYMENT_ID` には新しい GAS プロジェクトの値を設定する。
 
 初回デプロイ前に、旧 BMSG-DB プロジェクトの Script Properties（`UNIVERSE_CATALOG_BACKUP_ID`、`UNIVERSE_CATALOG_LOG_BACKUP_ID`、`UNIVERSE_CATALOG_BACKUP_HISTORY`）を新プロジェクトへ写す。

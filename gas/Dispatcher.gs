@@ -26,6 +26,9 @@ const UNIVERSE_LOG_ONLY_ACTIONS_ = Object.freeze({
   submitQuizResult: 1, votePokerWinner: 1, parseSongLyricsManagement: 1, runMonthlyBackup: 1
 });
 
+// 書き込み停止（UNIVERSE_CONFIG.WRITE_FREEZE）の間も動かす操作。DB・Log を変えないもの
+const UNIVERSE_FREEZE_ALLOWED_ACTIONS_ = Object.freeze({ runMonthlyBackup: 1, parseSongLyricsManagement: 1 });
+
 function doGet(e) {
   return universeApiRespond_(universeApiHandle_('GET', e));
 }
@@ -46,6 +49,9 @@ function universeApiHandle_(method, e) {
     const entry = actions[request.action];
     if (method === 'GET' && !entry.read) {
       throw universeApiError_('METHOD_NOT_ALLOWED', 'この操作はPOSTで呼び出してください: ' + request.action);
+    }
+    if (!entry.read && UNIVERSE_CONFIG.WRITE_FREEZE && !UNIVERSE_FREEZE_ALLOWED_ACTIONS_[request.action]) {
+      throw universeApiError_('WRITE_FROZEN', 'データを整理しているため、いまは保存できません。');
     }
     universeRequestContext_.read = !!entry.read;
     wroteLog = !entry.read;
