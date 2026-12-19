@@ -19,6 +19,8 @@ function getSongLyricsManagementBootstrap(userId) {
     artists:artists,
     existingArtists:Array.from(new Set(songs.map(function(song){return song.artist;}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,'ja');}),
     songs:songs,
+    releases:listBeFirstReleasesForUniverse_(),
+    releaseForms:BU_RELEASE_FORMS_.slice(),
     singerOptions:slmSingerOptions_(members,guests),
     forms:SLM_FORMS_.slice(),
     partAnalysisTypes:['6人','ユニット','コラボ'],
@@ -83,6 +85,11 @@ function saveSongLyricsManagementCredits(payload) {
 function saveSongLyricsManagementLyrics(payload) {
   payload=payload||{};slmRequireUser_(payload.userId);
   try{return saveSongPartsForUniverse(payload);}finally{clearUniverseSongMutationCaches_();}
+}
+
+function saveSongLyricsManagementRelease(payload) {
+  payload=payload||{};slmRequireUser_(payload.userId);
+  try{return maintainBeFirstReleaseForUniverse(payload);}finally{clearUniverseSongMutationCaches_();}
 }
 
 function slmRequireUser_(userId){if(UNIVERSE_CONFIG.USER_IDS.indexOf(String(userId||'').trim())<0)throw new Error('利用ユーザーを選択してください。');}

@@ -289,7 +289,7 @@ test('出来事：TV出演（同じ日はまとめる。年末特番・夏特番
   assert.deepEqual(dates, [...dates].sort());
 });
 
-test('出来事：リリースは CD ごとに1つ。発売日はリリース一覧。CD より前に出た曲は「先行」。CDタイトルが空の曲は1曲で1つ', () => {
+test('出来事：リリースは CD ごとに1つ。発売日は 12_Releases。CD より前に出た曲は「先行」。CDタイトルが空の曲は1曲で1つ', () => {
   const songs = {songs: [
     {SongID: '1', Title: 'A', ReleaseDate: '2025-01-10', Form: 'シングル', CDTitle: 'CD1', IsTitleTrack: true},
     {SongID: '2', Title: 'B', ReleaseDate: '2025-02-01', Form: 'シングル', CDTitle: 'CD1', IsTitleTrack: false},
@@ -298,7 +298,7 @@ test('出来事：リリースは CD ごとに1つ。発売日はリリース一
     {SongID: '5', Title: 'E', ReleaseDate: '2025-04-01', Form: 'デジタルリリース', CDTitle: '', IsTitleTrack: false},
     {SongID: '6', Title: 'F', ReleaseDate: '2025-05-01', Form: 'シングル', CDTitle: 'NEW', IsTitleTrack: true},
   ]};
-  const releaseDates = readReleaseDates([['CDタイトル', '形態', '発売日'], ['CD1', 'シングル', '2025/02/01'], ['AL', 'アルバム', '2025-03-20'], ['GHOST', '', '2025-01-01']]);
+  const releaseDates = readReleaseDates([['CDTitle', 'Form', 'ReleaseDate'], ['CD1', 'シングル', '2025/02/01'], ['AL', 'アルバム', '2025-03-20'], ['GHOST', '', '2025-01-01']]);
   const tv = {programs: [], appearances: []};
   const r = buildEvents(songs, tv, '2025-01-01', '2025-06-01', releaseDates);
   const rel = r.json.events.filter((e) => e.kind === 'release').map((e) => [e.date, e.name, !!e.pre]);
@@ -313,7 +313,7 @@ test('出来事：リリースは CD ごとに1つ。発売日はリリース一
 function fakeSheets() {
   const many = [['date', 'metric', 'value']];
   for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
-  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, liveReleases: [['CDタイトル', '形態', '発売日'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, releases: [['CDTitle', 'Form', 'ReleaseDate'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
     members: members02, credits: [['SongID', 'Lyricists']], lyrics: [['SongID', 'PartOrder', 'Singer', 'Lyrics'], ['1001', '1', 'M101', 'a']], performance: []};
 }
 

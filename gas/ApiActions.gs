@@ -99,6 +99,7 @@ function universeApiActions_() {
     saveSongLyricsManagementCredits: { fn: saveSongLyricsManagementCredits, read: false },
     saveSongLyricsManagementInfo: { fn: saveSongLyricsManagementInfo, read: false },
     saveSongLyricsManagementLyrics: { fn: saveSongLyricsManagementLyrics, read: false },
+    saveSongLyricsManagementRelease: { fn: saveSongLyricsManagementRelease, read: false },
     saveUniverseUserPreferences: { fn: saveUniverseUserPreferences, read: false },
     setCoverProjectShared: { fn: setCoverProjectShared, read: false },
     startPokerRoom: { fn: startPokerRoom, read: false },

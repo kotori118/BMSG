@@ -248,19 +248,19 @@ export function buildLive(tourValues, showValues, fesValues, setlistValues, titl
 // 年末特番・夏特番の番組は、個別の出来事にしない（「年末 ○○」「夏 ○○」の期間の中に含める）
 const SEASON_PROGRAM_CATEGORIES = ['年末特番', '夏特番'];
 
-/** 「リリース一覧」（CDタイトル・発売日）を読む。返り値 Map<CDタイトル, 発売日> */
+/** BE:FIRST のリリース（Universe DB の 12_Releases：CDTitle・ReleaseDate）を読む。返り値 Map<CDタイトル, 発売日> */
 export function readReleaseDates(values) {
   const map = new Map();
   for (const r of rowsToObjects(values)) {
-    const cd = text(r['CDタイトル']);
-    const date = normDate(r['発売日']);
+    const cd = text(r.CDTitle);
+    const date = normDate(r.ReleaseDate);
     if (cd && date) map.set(cd, date);
   }
   return map;
 }
 
 /**
- * リリースの出来事：CD（CDタイトル）ごとに1つ。発売日は「リリース一覧」から。
+ * リリースの出来事：CD（CDタイトル）ごとに1つ。発売日は 12_Releases（BE:FIRSTのリリース）から。
  * CD の発売日より前に公開された曲は「曲名（先行）」として別に出す。CDタイトルが空の曲は、その曲1つで1リリース。
  */
 function buildReleaseEvents(songs, releaseDates) {
@@ -281,7 +281,7 @@ function buildReleaseEvents(songs, releaseDates) {
     if (!date) {
       const title = list.find((s) => s.IsTitleTrack && s.ReleaseDate);
       date = title ? title.ReleaseDate : list.map((s) => s.ReleaseDate).filter(Boolean).sort()[0];
-      warnings.push(`リリース一覧に無い CD「${cd}」は、仮に ${date || '日付なし'} にしています（リリース一覧に1行足してください）`);
+      warnings.push(`BE:FIRSTのリリースに無い CD「${cd}」は、仮に ${date || '日付なし'} にしています（管理画面の BE:FIRSTのリリースに足してください）`);
     }
     if (!date) continue;
     events.push({date, kind: 'release', name: form ? `${cd}（${form}）` : cd, songIds: list.map((s) => String(s.SongID))});
@@ -289,7 +289,7 @@ function buildReleaseEvents(songs, releaseDates) {
       if (s.ReleaseDate && s.ReleaseDate < date) events.push({date: s.ReleaseDate, kind: 'release', name: `${s.Title}（先行）`, pre: true, songIds: [String(s.SongID)]});
     }
   }
-  for (const cd of releaseDates.keys()) if (!groups.has(cd)) warnings.push(`リリース一覧の「${cd}」に当たる曲がありません（CDタイトルの書き方を確認してください）`);
+  for (const cd of releaseDates.keys()) if (!groups.has(cd)) warnings.push(`BE:FIRSTのリリースの「${cd}」に当たる曲がありません（CDタイトルの書き方を確認してください）`);
   return {events, warnings};
 }
 
@@ -479,9 +479,9 @@ export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eve
   return {json: {items}, rows: items.length};
 }
 
-/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, liveReleases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
+/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, releases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
 export function buildAll(sheets, now = new Date()) {
-  const releaseDates = readReleaseDates(sheets.liveReleases || []);
+  const releaseDates = readReleaseDates(sheets.releases || []);
   const songs = buildSongs(sheets.songs);
   const metrics = buildMetrics(sheets.metrics);
   const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts, sheets.members || [], sheets.youtubeTiktok || []);

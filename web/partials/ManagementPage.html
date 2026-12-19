@@ -1,7 +1,7 @@
 <script>
   // Navigation and lifecycle only. Editors and their APIs retain ownership of data and saves.
   const MANAGEMENT_SECTIONS=Object.freeze({
-    songs:{title:'楽曲・歌詞',description:'曲の登録、クレジット、歌詞・歌割りを編集',actions:{add:['楽曲を追加','slm'],edit:['楽曲を編集','slm'],guests:['歌詞のゲストを管理','operations']}},
+    songs:{title:'楽曲・歌詞',description:'曲の登録、クレジット、歌詞・歌割りを編集',actions:{add:['楽曲を追加','slm'],edit:['楽曲を編集','slm'],releases:['BE:FIRSTのリリース','slm'],guests:['歌詞のゲストを管理','operations']}},
     members:{title:'メンバー・プロフィール',description:'メンバーの登録とプロフィールを管理',actions:{add:['メンバーを追加','catalog'],edit:['メンバー情報を編集','catalog'],profile:['プロフィールを編集','profile'],fields:['プロフィール項目を管理','operations']}},
     groups:{title:'グループ・ユニット',description:'グループの基本情報とユニットの所属を管理',actions:{add:['グループ・ユニットを追加','catalog'],edit:['グループ・ユニットを編集','operations'],units:['ユニットのメンバーを管理','catalog']}},
     images:{title:'画像',description:'メンバー画像とグループ写真を登録・変更',actions:{member:['メンバー画像を登録・変更','image'],group:['グループ写真を登録・変更','imagegroup'],settings:['画像の表示設定','operations']}},
@@ -64,7 +64,7 @@
     const editor=document.getElementById(id);document.getElementById('managementEditorHost').appendChild(editor);editor.hidden=false;
     if(type==='slm'){
       resetSlmNewState_();songLyricsManagementState.dirty={info:false,credits:false,lyrics:false};songLyricsManagementState.bootstrap=null;
-      songLyricsManagementState.view=p.action==='add'?'new':'existingSelect';songLyricsManagementState.existing=null;openSongLyricsManagement();
+      songLyricsManagementState.view=p.action==='add'?'new':p.action==='releases'?'releases':'existingSelect';songLyricsManagementState.releaseEdit=null;songLyricsManagementState.existing=null;openSongLyricsManagement();
     }else if(type==='profile'){profileManagementState.bootstrap=null;profileManagementState.dirty=false;profileManagementState.memberId='';openProfileManagement();}
     else if(type==='image'||type==='imagegroup'){resetImageManagementForm();imageManagementState.bootstrap=null;imageManagementState.mode=type==='imagegroup'?'group':'member';openImageManagement();}
     else{cmState.form={};cmState.bootstrap=null;cmState.profileFields=null;cmState.audit=null;cmState.message='';cmState.tab=p.section==='members'?(p.action==='fields'?'fields':'members'):p.section==='groups'?(p.action==='units'?'units':'groups'):'audit';cmReload_();}

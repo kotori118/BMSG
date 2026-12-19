@@ -89,11 +89,18 @@ function saveNewSongLyricsForUniverse(payload) {
   if (parsed.unknownGuests.length) throw new Error('未登録のSingerがあります: ' + parsed.unknownGuests.join('、'));
   if (!parsed.canRegister) throw new Error((parsed.errors || ['歌詞を解析できませんでした。']).join('\n'));
 
+  const release = releaseForNewSong_(payload, song);
   return withSharedWriterLock_('新規楽曲登録', function() {
-    return createSongWithPartsCore_(openCoreSpreadsheet_(), song, credits, parsed.parts, {
-      source:'BMSG-DB_UNIVERSE',
-      notePrefix:'Universe 新規曲'
-    });
+    const ss = openCoreSpreadsheet_(), added = release ? releaseAppendInLock_(ss, release) : null;
+    let result;
+    try {
+      result = createSongWithPartsCore_(ss, song, credits, parsed.parts, {
+        source:'BMSG-DB_UNIVERSE',
+        notePrefix:'Universe 新規曲'
+      });
+    } catch (error) { releaseUndoAppend_(added); throw error; }
+    if (release) universeServiceAuditRelease_(release, payload.userId);
+    return result;
   });
 }
 
@@ -103,8 +110,20 @@ function saveSongInfoForUniverse(payload) {
   const songId = id_(payload.songId);
   const song = normalizeUniverseServiceSong_(payload.song || {}, true);
   if (!songId) throw new Error('SongIDがありません。');
+  const release = releaseForNewSong_(payload, song);
   return withSharedWriterLock_('楽曲情報保存', function() {
-    const ss = openCoreSpreadsheet_();
+    const ss = openCoreSpreadsheet_(), added = release ? releaseAppendInLock_(ss, release) : null;
+    try { return saveSongInfoInLock_(ss, songId, song, release, payload.userId); }
+    catch (error) { releaseUndoAppend_(added); throw error; }
+  });
+}
+
+function universeServiceAuditRelease_(release, userId) {
+  try { catalogAudit_('RELEASE', release.cdTitle, 'CREATE', null, releaseRecord_(release), String(userId || '')); } catch (e) {}
+}
+
+function saveSongInfoInLock_(ss, songId, song, release, userId) {
+  {
     const sheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONGS);
     const table = readTable_(sheet);
     const target = table.rows.filter(r => id_(r.values[table.map.SongID]) === songId);
@@ -155,6 +174,7 @@ function saveSongInfoForUniverse(payload) {
       SpreadsheetApp.flush();
       assertUniverseServiceRow_(sheet, row, afterSong, [table.map.SongID,table.map.Title,table.map.ArtistID == null ? table.map.Artist : table.map.ArtistID,table.map.ReleaseDate,table.map.Form,table.map.CDTitle,table.map.IsTitleTrack], '楽曲情報');
       if (afterCredit) assertUniverseServiceRow_(creditsSheet, creditRowNumber, afterCredit, [creditsTable.map.SongID,creditsTable.map.Title], '楽曲クレジット');
+      if (release) universeServiceAuditRelease_(release, userId);
       return { ok:true, songId:songId };
     } catch (error) {
       const rollbackErrors = [];
@@ -166,7 +186,7 @@ function saveSongInfoForUniverse(payload) {
       SpreadsheetApp.flush();
       throw universeServiceRollbackError_(error, rollbackErrors);
     }
-  });
+  }
 }
 
 function saveSongCreditsForUniverse(payload) {
@@ -240,7 +260,7 @@ function normalizeUniverseServiceSong_(input, allowUnassigned) {
   if (form && BU_SERVICE_FORMS_.indexOf(form) < 0) throw new Error('FORMを確認してください。');
   const partAnalysis = clean_(input.partAnalysis);
   if (partAnalysis && BU_SERVICE_PART_ANALYSIS_.indexOf(partAnalysis) < 0) throw new Error('歌割りの区分を確認してください。');
-  if ((form === 'デジタルリリース' || form === 'その他') && cdTitle) throw new Error('デジタルリリース／その他ではCD TITLEを空欄にしてください。');
+  if (form === 'その他' && cdTitle) throw new Error('その他ではCD TITLEを空欄にしてください。');
   let releaseDateValue = '';
   if (releaseDate) releaseDateValue = normalizeDateForSheet_(releaseDate);
   return { title:title, artist:artist, releaseDate:releaseDate, releaseDateValue:releaseDateValue, form:form, cdTitle:cdTitle, partAnalysis:partAnalysis,
