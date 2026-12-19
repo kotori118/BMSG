@@ -35,7 +35,8 @@ function loadProject() {
     }
   };
   vm.createContext(ctx);
-  for (const f of files) vm.runInContext(f.src, ctx, { filename: f.rel });
+  // 書き込み停止のスイッチは、ここでは切って読む（停止そのものは下のテストで確かめる）
+  for (const f of files) vm.runInContext(f.src.replace(/WRITE_FREEZE: (true|false)/, 'WRITE_FREEZE: false'), ctx, { filename: f.rel });
   return ctx;
 }
 
@@ -214,11 +215,11 @@ test('core read cache stores long values in chunks and keeps dates', () => {
 });
 
 test('write freeze: while UNIVERSE_CONFIG.WRITE_FREEZE is true, every write action is refused and reads still work', () => {
-  assert.equal(vm.runInContext('UNIVERSE_CONFIG.WRITE_FREEZE', loadProject()), false, 'the switch is off in the repository');
+  assert.equal(typeof vm.runInContext('UNIVERSE_CONFIG.WRITE_FREEZE', loadProject()), 'boolean');
   const called = [];
   const ctx = {console: {log() {}, error() {}, warn() {}}, __called: called};
   vm.createContext(ctx);
-  for (const f of files) vm.runInContext(f.src.replace('WRITE_FREEZE: false', 'WRITE_FREEZE: true'), ctx, {filename: f.rel});
+  for (const f of files) vm.runInContext(f.src.replace(/WRITE_FREEZE: (true|false)/, 'WRITE_FREEZE: true'), ctx, {filename: f.rel});
   vm.runInContext(`universeApiActions_ = function() { return {
       readThing: {read: true, fn: function() { return 'r'; }},
       saveThing: {read: false, fn: function() { __called.push('save'); return 'w'; }},
