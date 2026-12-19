@@ -46,26 +46,45 @@ const trimRows = (rows) => {
 };
 const leftOut = (r) => r.some((v) => LEFT_OUT.has(v));
 
-/** 2つの表を比べて、違う所の数と場所（行の最初の値＝ID と列の名前。値は出さない） */
+// 値の形だけ（数字→9、英字→a、そのほかの字→*。記号はそのまま）。値そのものはログに出さない
+const shape = (v) => (v === '' ? '（空）' : v.replace(/[0-9]/g, '9').replace(/[A-Za-z]/g, 'a').replace(/[^9a\s\-/:.,_+()#&'!?]/gu, '*').slice(0, 40));
+// 値そのものを出してよい列（ID・印だけ）
+const SHOW_VALUE = new Set(['GroupID', 'MemberID', 'GuestID', 'SongID', 'ImageID', 'IssuedID', 'Singer', 'IsTitleTrack', 'Rarity', 'IsProfileMain', 'Form', 'EntityType', 'Status', 'RecordStatus']);
+// ゲストの ID は新しい形で M がつく（901 → M901）。同じ人としてそろえる
+const keyNorm = (v) => String(v).replace(/^M(9\d\d)$/, '$1');
+
+/** 2つの表を、ID（最初の列。重なるときは2つ目・3つ目の列も）でそろえて比べる。違う所の数と場所（ID と列の名前、値の形）を返す */
 function compareTable(oldRows, newRows, headerRows = 1) {
   const a = trimRows(oldRows).filter((r, i) => i < headerRows || (r.length && !leftOut(r)));
   const b = trimRows(newRows).filter((r, i) => i < headerRows || r.length);
   const head = a[0] || [];
-  const byCol = {};
-  const where = [];
-  const n = Math.max(a.length, b.length);
+  const byCol = {}, where = [];
   let cells = 0;
-  for (let i = 0; i < n; i++) {
+  const note = (id, col, x, y) => {
+    cells++; byCol[col] = (byCol[col] || 0) + 1;
+    if (where.length < 10) where.push(`${id} ${col}: ${SHOW_VALUE.has(col) ? `${JSON.stringify(x)} → ${JSON.stringify(y)}` : `${shape(x)} → ${shape(y)}`}`);
+  };
+  for (let i = 0; i < headerRows; i++) {
     const x = a[i] || [], y = b[i] || [];
-    for (let j = 0; j < Math.max(x.length, y.length); j++) {
-      if ((x[j] ?? '') === (y[j] ?? '')) continue;
-      cells++;
-      const col = head[j] || `列${j + 1}`;
-      byCol[col] = (byCol[col] || 0) + 1;
-      if (where.length < 8) where.push(`${i + 1}行目(${i < headerRows ? '見出し' : (x[0] || y[0] || '?')}) ${col}`);
-    }
+    for (let j = 0; j < Math.max(x.length, y.length); j++) if ((x[j] ?? '') !== (y[j] ?? '')) note('見出し', `列${j + 1}`, x[j] ?? '', y[j] ?? '');
   }
-  return {rowsOld: a.length - headerRows, rowsNew: b.length - headerRows, cells, byCol, where};
+  const ra = a.slice(headerRows), rb = b.slice(headerRows);
+  let k = 1;
+  const keyOf = (r) => r.slice(0, k).map(keyNorm).join('|');
+  while (k < 3 && new Set(ra.map(keyOf)).size < ra.length) k++;
+  const unique = new Set(ra.map(keyOf)).size === ra.length && new Set(rb.map(keyOf)).size === rb.length;
+  const mb = new Map(rb.map((r, i) => [unique ? keyOf(r) : String(i), r]));
+  let onlyOld = 0, onlyOldBlank = 0, moved = 0;
+  ra.forEach((x, i) => {
+    const key = unique ? keyOf(x) : String(i);
+    const y = mb.get(key);
+    if (!y) { onlyOld++; if (x.slice(k).every((v) => v === '')) onlyOldBlank++; return; }
+    if (unique && rb.indexOf(y) !== i) moved++;
+    mb.delete(key);
+    for (let j = 0; j < Math.max(x.length, y.length); j++) if ((x[j] ?? '') !== (y[j] ?? '')) note(x[0], head[j] || `列${j + 1}`, x[j] ?? '', y[j] ?? '');
+  });
+  const onlyNew = mb.size;
+  return {rowsOld: ra.length, rowsNew: rb.length, cells, byCol, where, onlyOld, onlyOldBlank, onlyNew, moved: unique ? moved : null, keyCols: unique ? k : 0};
 }
 
 function report(title, results) {
@@ -73,9 +92,11 @@ function report(title, results) {
   let bad = 0;
   for (const [name, r] of Object.entries(results)) {
     if (r.error) { console.log(`  ${name}: 読めない（${r.error}）`); continue; }
-    if (!r.cells && r.rowsOld === r.rowsNew) { console.log(`  ${name}: 同じ（${r.rowsOld} 行）`); continue; }
+    const order = r.moved ? `、並びの違い ${r.moved} 行` : '';
+    const rows = r.onlyOld || r.onlyNew ? `、旧だけの行 ${r.onlyOld}（うち中身が空 ${r.onlyOldBlank}）・新だけの行 ${r.onlyNew}` : '';
+    if (!r.cells && !r.onlyOld && !r.onlyNew) { console.log(`  ${name}: 同じ（${r.rowsOld} 行${order}）`); continue; }
     bad++;
-    console.log(`  ${name}: 違う所 ${r.cells} か所（旧 ${r.rowsOld} 行 / 新 ${r.rowsNew} 行） 列ごと ${JSON.stringify(r.byCol)}`);
+    console.log(`  ${name}: 値の違い ${r.cells} か所（旧 ${r.rowsOld} 行 / 新 ${r.rowsNew} 行${rows}${order}）${r.keyCols ? '' : '［行の順で比較］'} 列ごと ${Object.entries(r.byCol).map(([c, n]) => `${c}=${n}`).join(' ')}`);
     for (const w of r.where) console.log(`      ${w}`);
   }
   return bad;
@@ -129,7 +150,7 @@ function diffJson(a, b, p = '', out = []) {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) diffJson(a[k], b[k], `${p}.${k}`, out);
     return out;
   }
-  out.push(p || '(全体)');
+  out.push(`${p || '(全体)'}（${shape(String(a ?? ''))} → ${shape(String(b ?? ''))}）`);
   return out;
 }
 
