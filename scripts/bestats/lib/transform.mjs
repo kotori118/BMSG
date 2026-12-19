@@ -213,34 +213,41 @@ export function buildTv(appearanceValues, songValues, programValues, matrixValue
 }
 
 // ---- ライブ ----
-// 単独（単独一覧・EventID）とフェス（フェス一覧・FesID）。セトリは公演別セトリに両方（EventID の列に EVT… / FES…）
-export function buildLive(tourValues, showValues, fesValues, setlistValues, titleMap) {
+// BF_記録の「公演一覧」（公演ID・単独／フェス…）に単独（EVT…）とフェス（FES…）がまとまっている。セトリは公演別セトリ（公演ID）。
+// 列名・値は日本語（セクションは 本編・アンコール）。配信の JSON は今までと同じ形（section は MAIN・ENCORE）。
+// ツアーの公演数・セトリ済公演数は、シートに持たず、ここで公演一覧と公演別セトリから数える。
+const LIVE_SECTIONS = {'本編': 'MAIN', 'アンコール': 'ENCORE'};
+export function buildLive(tourValues, showValues, setlistValues, titleMap) {
   const warnings = new Set();
   const setlistByEvent = new Map();
   for (const r of rowsToObjects(setlistValues)) {
-    const eventId = text(r.EventID);
+    const eventId = text(r['公演ID']);
     if (!eventId) continue;
     if (!setlistByEvent.has(eventId)) setlistByEvent.set(eventId, []);
-    const songId = text(r.SongID);
-    // 曲マスターにないカバー曲は SongID を空にして、曲名を注記に書く
+    const songId = text(r['楽曲ID']);
+    // 曲マスターにないカバー曲は 楽曲ID を空にして、曲名を注記に書く
     const title = songId ? (titleMap?.get(songId) ?? '') : text(r['注記']);
     if (songId && !title) warnings.add(songId);
-    setlistByEvent.get(eventId).push({order: toNumber(r['曲順']) ?? 0, songId, title, section: text(r['セクション']) || 'MAIN', counted: isTrue(r['披露集計対象'])});
+    const section = LIVE_SECTIONS[text(r['セクション'])] || 'MAIN';
+    setlistByEvent.get(eventId).push({order: toNumber(r['曲順']) ?? 0, songId, title, section, counted: isTrue(r['披露集計対象'])});
   }
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   const setlistOf = (id) => (setlistByEvent.get(id) || []).slice().sort((a, b) => a.order - b.order);
-  const shows = rowsToObjects(showValues).map((r) => ({
-    eventId: text(r.EventID), date: normDate(r['公演日']), tourId: text(r.TourID), title: text(r['公演名']),
-    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r.EventID)),
+  const rows = rowsToObjects(showValues).map((r) => ({kind: text(r['単独／フェス']), r}));
+  const shows = rows.filter((x) => x.kind !== 'フェス').map(({r}) => ({
+    eventId: text(r['公演ID']), date: normDate(r['公演日']), tourId: text(r['ツアーID']), title: text(r['公演名']),
+    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r['公演ID'])),
   })).filter((s) => s.eventId && s.date).sort(byDate);
-  const fes = rowsToObjects(fesValues || []).map((r) => ({
-    eventId: text(r.FesID), date: normDate(r['公演日']), title: text(r['公演名']),
-    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r.FesID)),
+  const fes = rows.filter((x) => x.kind === 'フェス').map(({r}) => ({
+    eventId: text(r['公演ID']), date: normDate(r['公演日']), title: text(r['公演名']),
+    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r['公演ID'])),
   })).filter((s) => s.eventId && s.date).sort(byDate);
-  const tours = rowsToObjects(tourValues).map((r) => ({
-    tourId: text(r.TourID), name: text(r['ツアー・公演名']), start: normDate(r['開始日']), end: normDate(r['終了日']),
-    shows: toNumber(r['公演数']) ?? 0, showsWithSetlist: toNumber(r['セトリ済公演数']) ?? 0,
-  })).filter((t) => t.tourId);
+  const tours = rowsToObjects(tourValues).map((r) => {
+    const tourId = text(r['ツアーID']);
+    const own = shows.filter((s) => s.tourId === tourId);
+    return {tourId, name: text(r['ツアー・公演名']), start: normDate(r['開始日']), end: normDate(r['終了日']),
+      shows: own.length, showsWithSetlist: own.filter((s) => s.setlist.length).length};
+  }).filter((t) => t.tourId);
   return {json: {tours, shows, fes}, rows: shows.length + fes.length, songsWithoutTitle: [...warnings]};
 }
 
@@ -479,14 +486,14 @@ export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eve
   return {json: {items}, rows: items.length};
 }
 
-/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, releases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
+/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, releases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
 export function buildAll(sheets, now = new Date()) {
   const releaseDates = readReleaseDates(sheets.releases || []);
   const songs = buildSongs(sheets.songs);
   const metrics = buildMetrics(sheets.metrics);
   const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts, sheets.members || [], sheets.youtubeTiktok || []);
   const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
-  const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveFes || [], sheets.liveSetlist, songs.titleMap);
+  const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
   const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);
   const anniversaries = buildAnniversaries(songs.json, youtube.json, tv.json, live.json, events.json);
   const parts = buildParts(songs.json, sheets.members || [], sheets.credits || [], sheets.lyrics || [], sheets.performance || [], songs.partAnalysis);

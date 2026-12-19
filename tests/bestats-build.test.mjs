@@ -38,24 +38,21 @@ const tvAppearances = [['ID', '番組ID', '放送日'], ['AP0005', 'PG001', '202
 const tvSongs = [['出演ID', '披露順', '楽曲ID'], ['AP0005', '2', '1061'], ['AP0005', '1', '1001'], ['AP0006', '1', '1001']];
 const tvPrograms = [['番組ID', '番組名', '放送局', '区分'], ['PG001', 'ベストヒット歌謡祭', '読売テレビ・日本テレビ系', '年末特番'], ['PG002', 'ベストアーティスト', '日本テレビ系', '年末特番']];
 const tvMatrix = [['番組ID', '2021', '2022', '2026'], ['PG001', '○', '×', '予'], ['PG002', '○', '？', '？']];
-const liveTours = [['TourID', 'ツアー・公演名', 'タイプ', '開始日', '終了日', '既定時刻', 'ReleaseIDs(JSON)', 'Revision', '公演数', 'セトリ済公演数'], ['TR001', '"FIRST" One Man Show', 'SPECIAL', '2021-11-05', '2021-11-05', '', '[]', '0', '2', '2']];
+const liveTours = [['ツアーID', 'ツアー・公演名', '開始日', '終了日'], ['TR001', '"FIRST" One Man Show', '2021-11-05', '2021-11-05']];
 const liveShows = [
-  ['EventID', '公演日', '開演日時', 'TourID', '公演名', 'タイプ', '会場形式', '会場', '地域', '区分'],
-  ['EVT001', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', 'SPECIAL', 'OTHER', 'TACHIKAWA STAGE GARDEN', '東京都', '昼公演'],
-  ['EVT002', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', 'SPECIAL', 'OTHER', 'TACHIKAWA STAGE GARDEN', '東京都', '夜公演'],
+  ['公演ID', '単独／フェス', '公演日', '開演日時', 'ツアーID', '公演名', 'タイプ', '会場形式', '会場', '地域', '区分'],
+  ['EVT001', '単独', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', '特別公演', 'その他', 'TACHIKAWA STAGE GARDEN', '東京都', '昼公演'],
+  ['EVT002', '単独', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', '特別公演', 'その他', 'TACHIKAWA STAGE GARDEN', '東京都', '夜公演'],
+  ['FES001', 'フェス', '2021-09-18', '', '', 'SUPERSONIC 2021', '', '', 'ZOZOマリンスタジアム', '千葉県', '通常'],
 ];
 const liveSetlist = [
-  ['EventID', '曲順', 'SongID', 'セクション', 'バージョン', 'アレンジ', '披露集計対象', '披露種類', 'メドレーGroup', '注記'],
-  ['EVT001', '3', '5032', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'COVER'],
-  ['EVT001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
-  ['EVT001', '9', '1075', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'ORIGINAL'],
-  ['EVT001', '10', '7777', 'ENCORE', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
-  ['EVT001', '11', '', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'COVER', '', '在るべき形'],
-  ['FES001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
-];
-const liveFes = [
-  ['FesID', '公演日', '開演日時', '公演名', '会場', '地域', '区分'],
-  ['FES001', '2021-09-18', '', 'SUPERSONIC 2021', 'ZOZOマリンスタジアム', '千葉県', '通常'],
+  ['公演ID', '曲順', '楽曲ID', 'セクション', 'バージョン', 'アレンジ', '披露集計対象', '披露種類', 'メドレー組', '注記'],
+  ['EVT001', '3', '5032', '本編', 'フル', '通常', true, 'カバー'],
+  ['EVT001', '1', '1001', '本編', 'フル', '通常', true, 'オリジナル'],
+  ['EVT001', '9', '1075', 'アンコール', 'フル', '通常', false, 'オリジナル'],
+  ['EVT001', '10', '7777', 'アンコール', 'フル', '通常', true, 'オリジナル'],
+  ['EVT001', '11', '', 'アンコール', 'フル', '通常', false, 'カバー', '', '在るべき形'],
+  ['FES001', '1', '1001', '本編', 'フル', '通常', true, 'オリジナル'],
 ];
 
 test('日付と数の読み取り：スラッシュ区切り・カンマ・空', () => {
@@ -259,16 +256,17 @@ test('TV：披露順に並べ、曲名を付ける。マトリクスの記号は
 
 test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名はカバー曲も（曲マスターにない曲は注記の曲名）。公演種別・会場形式は入れない', () => {
   const titleMap = buildSongs(songs06).titleMap;
-  const r = buildLive(liveTours, liveShows, liveFes, liveSetlist, titleMap);
+  const r = buildLive(liveTours, liveShows, liveSetlist, titleMap);
   const show = r.json.shows[0];
   assert.deepEqual(show.setlist.map((s) => [s.order, s.songId, s.title, s.section, s.counted]), [
     [1, '1001', 'Shining One', 'MAIN', true], [3, '5032', 'To The First', 'MAIN', true], [9, '1075', 'Royal', 'ENCORE', false], [10, '7777', '', 'ENCORE', true], [11, '', '在るべき形', 'ENCORE', false],
   ]);
   assert.deepEqual(r.songsWithoutTitle, ['7777']);
   assert.equal(r.json.shows[1].setlist.length, 0);
+  // ツアーの公演数・セトリ済公演数は公演一覧と公演別セトリから数える（EVT002 はセトリなし）
   assert.equal(r.json.tours[0].shows, 2);
-  assert.equal(r.json.tours[0].showsWithSetlist, 2);
-  // フェスは別（単独の数には入らない）。セトリは公演別セトリの FesID の行
+  assert.equal(r.json.tours[0].showsWithSetlist, 1);
+  // フェスは別（単独の数には入らない）。公演一覧の「単独／フェス」で分ける。セトリは公演別セトリの FES の行
   assert.equal(r.json.shows.length, 2);
   assert.deepEqual(r.json.fes.map((x) => [x.eventId, x.date, x.title, x.setlist.map((s) => s.songId)]), [['FES001', '2021-09-18', 'SUPERSONIC 2021', ['1001']]]);
   assert.equal(r.rows, 3);
@@ -313,7 +311,7 @@ test('出来事：リリースは CD ごとに1つ。発売日は 12_Releases。
 function fakeSheets() {
   const many = [['date', 'metric', 'value']];
   for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
-  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, releases: [['CDTitle', 'Form', 'ReleaseDate'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, releases: [['CDTitle', 'Form', 'ReleaseDate'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
     members: members02, credits: [['SongID', 'Lyricists']], lyrics: [['SongID', 'PartOrder', 'Singer', 'Lyrics'], ['1001', '1', 'M101', 'a']], performance: []};
 }
 

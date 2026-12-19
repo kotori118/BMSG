@@ -49,7 +49,7 @@ BE:STATS の数字は、毎日 22 時台（日本時間）に、GitHub が「正
 | BE:FIRST｜指標データDB | https://docs.google.com/spreadsheets/d/1a-ueC2ucNf_kUBd8flv0gVc__oIo4KuKDDgXSg5x4mw/edit |
 | BE:FIRST｜YouTube | https://docs.google.com/spreadsheets/d/1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU/edit |
 | BE:FIRST｜TV番組 | https://docs.google.com/spreadsheets/d/1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY/edit |
-| BE:FIRST｜ライブ | https://docs.google.com/spreadsheets/d/1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM/edit |
+| BF_記録（ライブ。2026-12-19 に BE:FIRST｜ライブ から移した） | https://docs.google.com/spreadsheets/d/1COEhyVsl34l8y1i5xf-DqoOk7i10FldKNGnOizvLckI/edit |
 | BMSG _Universe_DB（Universe Core） | https://docs.google.com/spreadsheets/d/1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY/edit |
 
 それぞれ、次のようにします。
