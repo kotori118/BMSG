@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+/**
+ * シートの切り替えの前の点検（読むだけ。何も書かない・何も送らない）。
+ * 本物のシートで、旧のタブと「新_」つきの新しいタブを読み、次を比べて結果の数だけを出す（値そのものはログに出さない）。
+ *   1. Universe Core：新しいタブから作った旧の名前の表（サイトと同じ読みかえ）と、旧のタブ
+ *   2. Log：旧のタブと、名前と言葉を読みかえた新しいタブ（サービスアカウントが読めるときだけ）
+ *   3. BE:STATS：旧のタブから作った配信データと、新しいタブから作った配信データ
+ *
+ *   GOOGLE_SERVICE_ACCOUNT_JSON=... node scripts/schema-check.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+import {SOURCES} from './bestats/config.mjs';
+import {getAccessToken, readSheets, listSheetTitles} from './bestats/lib/sheets.mjs';
+import {corePhysicalTabs, legacyTablesFromNew} from './bestats/lib/core-tables.mjs';
+import {kirokuTabs, coreTabs, tabsToRead, sheetsFrom} from './bestats/lib/sources.mjs';
+import {buildAll} from './bestats/lib/transform.mjs';
+
+const PREFIX = process.env.SCHEMA_CHECK_PREFIX || '新_';
+const LOG_ID = '10vDKc_Q431iMDTTqB2A16i-Yp28oXSInoKiJXZtonRQ';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// 新しいタブには入れていない人（数えない・比べない）
+const LEFT_OUT = new Set(['M107', '107']);
+
+function layer() {
+  const ctx = {Session: {getScriptTimeZone: () => 'Asia/Tokyo'}, Utilities: {formatDate: () => ''}, console};
+  vm.createContext(ctx);
+  for (const f of ['gas/pj/Config.gs', 'gas/pj/SchemaLayer.gs']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+  return ctx;
+}
+
+// 比べる前にそろえる：前後の空白、日付の書き方（2021/8/16 → 2021-08-16）、TRUE/FALSE、改行
+const cell = (v) => {
+  const s = String(v ?? '').replace(/\r\n/g, '\n').trim();
+  const d = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  if (d) return `${d[1]}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}`;
+  if (/^(true|false)$/i.test(s)) return s.toUpperCase();
+  return s;
+};
+const trimRows = (rows) => {
+  const out = (rows || []).map((r) => { const x = r.map(cell); while (x.length && x[x.length - 1] === '') x.pop(); return x; });
+  while (out.length && !out[out.length - 1].length) out.pop();
+  return out;
+};
+const leftOut = (r) => r.some((v) => LEFT_OUT.has(v));
+
+/** 2つの表を比べて、違う所の数と場所（行の最初の値＝ID と列の名前。値は出さない） */
+function compareTable(oldRows, newRows, headerRows = 1) {
+  const a = trimRows(oldRows).filter((r, i) => i < headerRows || (r.length && !leftOut(r)));
+  const b = trimRows(newRows).filter((r, i) => i < headerRows || r.length);
+  const head = a[0] || [];
+  const byCol = {};
+  const where = [];
+  const n = Math.max(a.length, b.length);
+  let cells = 0;
+  for (let i = 0; i < n; i++) {
+    const x = a[i] || [], y = b[i] || [];
+    for (let j = 0; j < Math.max(x.length, y.length); j++) {
+      if ((x[j] ?? '') === (y[j] ?? '')) continue;
+      cells++;
+      const col = head[j] || `列${j + 1}`;
+      byCol[col] = (byCol[col] || 0) + 1;
+      if (where.length < 8) where.push(`${i + 1}行目(${i < headerRows ? '見出し' : (x[0] || y[0] || '?')}) ${col}`);
+    }
+  }
+  return {rowsOld: a.length - headerRows, rowsNew: b.length - headerRows, cells, byCol, where};
+}
+
+function report(title, results) {
+  console.log(`\n== ${title}`);
+  let bad = 0;
+  for (const [name, r] of Object.entries(results)) {
+    if (r.error) { console.log(`  ${name}: 読めない（${r.error}）`); continue; }
+    if (!r.cells && r.rowsOld === r.rowsNew) { console.log(`  ${name}: 同じ（${r.rowsOld} 行）`); continue; }
+    bad++;
+    console.log(`  ${name}: 違う所 ${r.cells} か所（旧 ${r.rowsOld} 行 / 新 ${r.rowsNew} 行） 列ごと ${JSON.stringify(r.byCol)}`);
+    for (const w of r.where) console.log(`      ${w}`);
+  }
+  return bad;
+}
+
+async function checkCore(token) {
+  const ctx = layer();
+  const logical = vm.runInContext('Object.keys(schemaVirtualByName_())', ctx);
+  const headerRows = Object.fromEntries(logical.map((n) => [n, vm.runInContext(`(UNIVERSE_VIRTUAL_TABLES_[schemaVirtualByName_()[${JSON.stringify(n)}]].headerRows||1)`, ctx)]));
+  const titles = await listSheetTitles(token, SOURCES.songs.id);
+  const newTabs = corePhysicalTabs(PREFIX);
+  const missing = newTabs.filter((t) => !titles.includes(t));
+  if (missing.length) throw new Error(`Core に新しいタブがありません: ${missing.join('、')}`);
+  const [oldValues, newValues] = await Promise.all([
+    readSheets(token, SOURCES.songs.id, logical.filter((n) => titles.includes(n))),
+    readSheets(token, SOURCES.songs.id, newTabs),
+  ]);
+  const converted = legacyTablesFromNew(newValues, logical, PREFIX);
+  const out = {};
+  for (const n of logical) out[n] = oldValues[n] ? compareTable(oldValues[n], converted[n], headerRows[n]) : {error: '旧のタブが無い'};
+  return report('Universe Core（旧のタブ ↔ 新しいタブを読みかえたもの）', out);
+}
+
+async function checkLog(token) {
+  const ctx = layer();
+  const tabs = vm.runInContext('JSON.parse(JSON.stringify(UNIVERSE_LOG_TABS_))', ctx);
+  const maps = vm.runInContext('JSON.parse(JSON.stringify(UNIVERSE_LOG_VALUE_MAPS_))', ctx);
+  let titles;
+  try { titles = await listSheetTitles(token, LOG_ID); } catch (e) { console.log(`\n== Log\n  読めない（サービスアカウントに共有されていない？）: ${e.message.slice(0, 80)}`); return 0; }
+  const pairs = Object.entries(tabs).filter(([o, [n]]) => titles.includes(o) && titles.includes(PREFIX + n));
+  const oldValues = await readSheets(token, LOG_ID, pairs.map(([o]) => o));
+  const newValues = await readSheets(token, LOG_ID, pairs.map(([, [n]]) => PREFIX + n));
+  const out = {};
+  for (const [o, [n, cols]] of pairs) {
+    const rename = Object.fromEntries(Object.entries(cols).map(([a, b]) => [b, a]));
+    const back = Object.fromEntries(Object.entries(maps[o] || {}).map(([col, m]) => [col, Object.fromEntries(Object.entries(m).map(([a, b]) => [b, a]))]));
+    const rows = newValues[PREFIX + n] || [];
+    const head = (rows[0] || []).map((h) => rename[String(h).trim()] || String(h).trim());
+    const body = rows.slice(1).map((r) => r.map((v, j) => (back[head[j]] && back[head[j]][v] !== undefined ? back[head[j]][v] : v)));
+    out[`${o} ↔ ${n}`] = compareTable(oldValues[o], [head, ...body]);
+  }
+  const absent = Object.entries(tabs).filter(([o, [n]]) => !(titles.includes(o) && titles.includes(PREFIX + n))).map(([o]) => o);
+  if (absent.length) console.log(`\n(Log で片方しかないタブ: ${absent.join('、')})`);
+  return report('Log（旧のタブ ↔ 名前と言葉を読みかえた新しいタブ）', out);
+}
+
+function diffJson(a, b, p = '', out = []) {
+  if (out.length >= 8) return out;
+  if (JSON.stringify(a) === JSON.stringify(b)) return out;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) diffJson(a[k], b[k], `${p}.${k}`, out);
+    return out;
+  }
+  out.push(p || '(全体)');
+  return out;
+}
+
+async function checkBestats(token) {
+  const [kTitles, cTitles] = await Promise.all([listSheetTitles(token, SOURCES.kiroku.id), listSheetTitles(token, SOURCES.songs.id)]);
+  const build = async (prefix, onlyOld) => {
+    const titles = onlyOld ? kTitles.filter((t) => !t.startsWith(PREFIX)) : kTitles;
+    const kp = kirokuTabs(titles, prefix);
+    const cp = onlyOld ? coreTabs(cTitles.filter((t) => !t.startsWith(PREFIX))) : coreTabs(cTitles, prefix);
+    const want = tabsToRead(kp, cp, titles);
+    const [kiroku, core] = await Promise.all([readSheets(token, SOURCES.kiroku.id, want.kiroku), readSheets(token, SOURCES.songs.id, want.core)]);
+    const s = sheetsFrom({kiroku, core, kirokuPlan: kp, corePlan: cp, prefix});
+    return {plan: `動画=${kp.video} 番組=${kp.matrix} 公演=${kp.shows} Core=${cp.format}`, warnings: s.warnings, result: buildAll(s.sheets, new Date('2026-01-01T00:00:00Z'))};
+  };
+  const a = await build('', true), b = await build(PREFIX, false);
+  console.log(`\n== BE:STATS の配信データ（旧: ${a.plan} ↔ 新: ${b.plan}）`);
+  let bad = 0;
+  for (const name of Object.keys(a.result.files)) {
+    const d = diffJson(a.result.files[name], b.result.files[name]);
+    const rows = `${a.result.manifest.files[name].rows} / ${b.result.manifest.files[name].rows} 件`;
+    if (!d.length) console.log(`  ${name}: 同じ（${rows}）`);
+    else { bad++; console.log(`  ${name}: 違う（${rows}） 場所 ${d.join(' , ')}`); }
+  }
+  const wa = new Set(a.result.warnings), wb = new Set(b.result.warnings);
+  const onlyNew = [...b.warnings, ...[...wb].filter((w) => !wa.has(w))];
+  if (onlyNew.length) console.log(`  新しい形だけの注意 ${onlyNew.length} 件`);
+  return bad;
+}
+
+async function main() {
+  if (!process.env.GOOGLE_SERVICE_ACCOUNT_JSON) throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON がありません');
+  const token = await getAccessToken(JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON));
+  const bad = (await checkCore(token)) + (await checkLog(token)) + (await checkBestats(token));
+  console.log(`\n点検おわり：違いのある表 ${bad} 個（読むだけで、何も書いていません）`);
+}
+
+main().catch((e) => { console.error(`失敗: ${e.message}`); process.exit(1); });

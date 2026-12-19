@@ -13,7 +13,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {SOURCES, BUCKET, PUBLIC_URL, FILES, PHRASE_TRIAL} from './config.mjs';
-import {getAccessToken, readSheets} from './lib/sheets.mjs';
+import {getAccessToken, readSheets, listSheetTitles} from './lib/sheets.mjs';
+import {kirokuTabs, coreTabs, tabsToRead, sheetsFrom} from './lib/sources.mjs';
 import {putObject} from './lib/sigv4.mjs';
 import {buildAll, checkBuild} from './lib/transform.mjs';
 
@@ -27,15 +28,16 @@ function need(name) {
   return v;
 }
 
+// シートの形（旧・新しい形）を見てから読む。BESTATS_NEW_PREFIX=新_ のときは、切り替え前の新しいタブ（「新_」つき）で作る
 async function readAll(token) {
-  const get = async (source) => readSheets(token, SOURCES[source].id, SOURCES[source].sheets);
-  const [rec, songs] = await Promise.all(['kiroku', 'songs'].map(get));
-  return {
-    metrics: rec['指標_日次'], youtubeNormal: rec['動画'], youtubeShorts: rec['short'], youtubeTiktok: rec['TikTok'],
-    tvAppearances: rec['出演明細'], tvSongs: rec['披露曲明細'], tvPrograms: rec['番組マスター'], tvMatrix: rec['マトリクス'],
-    liveTours: rec['ツアー一覧'], liveShows: rec['公演一覧'], liveSetlist: rec['公演別セトリ'], releases: songs['12_Releases'], songs: songs['06_Songs'], members: songs['02_Members'],
-    credits: songs['07_SongCredits'], lyrics: songs['08_LyricsParts'], performance: songs['10_PerformanceMetrics'],
-  };
+  const prefix = process.env.BESTATS_NEW_PREFIX || '';
+  const [kTitles, cTitles] = await Promise.all([listSheetTitles(token, SOURCES.kiroku.id), listSheetTitles(token, SOURCES.songs.id)]);
+  const kirokuPlan = kirokuTabs(kTitles, prefix);
+  const corePlan = coreTabs(cTitles, prefix);
+  const want = tabsToRead(kirokuPlan, corePlan, kTitles);
+  const [kiroku, core] = await Promise.all([readSheets(token, SOURCES.kiroku.id, want.kiroku), readSheets(token, SOURCES.songs.id, want.core)]);
+  console.log(`読んだ形: BF_記録 動画=${kirokuPlan.video} 番組=${kirokuPlan.matrix} 公演=${kirokuPlan.shows} / Core=${corePlan.format}${prefix ? `（${prefix}）` : ''}`);
+  return sheetsFrom({kiroku, core, kirokuPlan, corePlan, prefix});
 }
 
 // 今 R2 にある manifest と比べて、件数が極端に減っていたら止める（空のシートで上書きしてしまう事故を防ぐ）
@@ -58,9 +60,9 @@ async function checkAgainstCurrent(manifest) {
 async function main() {
   const serviceAccount = JSON.parse(need('GOOGLE_SERVICE_ACCOUNT_JSON'));
   const token = await getAccessToken(serviceAccount);
-  const sheets = await readAll(token);
+  const {sheets, warnings} = await readAll(token);
   const result = buildAll(sheets);
-  for (const w of result.warnings) console.warn(`注意: ${w}`);
+  for (const w of [...warnings, ...result.warnings]) console.warn(`注意: ${w}`);
 
   const problems = checkBuild(result);
   if (problems.length) throw new Error(`配信しません: ${problems.join(' / ')}`);

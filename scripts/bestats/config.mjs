@@ -1,9 +1,10 @@
 // BE:STATS の配信：読む正本のシートと、置き先（R2）の設定。
-// 活動の記録は BF_記録、曲とメンバーは Universe DB（Core）。シート名・列名を変えたときは、ここと transform.mjs を直す。
+// 活動の記録は BF_記録、曲とメンバーは Universe DB（Core）。シート名・列名を変えたときは、lib/sources.mjs と transform.mjs を直す。
+// 読むタブは lib/sources.mjs が、ブックにあるタブを見て決める（旧の形・新しい形のどちらでも読む）
 export const SOURCES = {
-  // 毎日手で入れる活動の記録（指標・YouTube・TV・ライブ）。2026-12 に4つの DB から1つにまとめた
-  kiroku: {id: '1COEhyVsl34l8y1i5xf-DqoOk7i10FldKNGnOizvLckI', label: 'BF_記録', sheets: ['指標_日次', '動画', 'short', 'TikTok', '出演明細', '披露曲明細', '番組マスター', 'マトリクス', 'ツアー一覧', '公演一覧', '公演別セトリ']},
-  songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）', sheets: ['06_Songs', '02_Members', '07_SongCredits', '08_LyricsParts', '10_PerformanceMetrics', '12_Releases']},
+  // 毎日手で入れる活動の記録（指標・動画・TV・ライブ）。2026-12 に4つの DB から1つにまとめた
+  kiroku: {id: '1COEhyVsl34l8y1i5xf-DqoOk7i10FldKNGnOizvLckI', label: 'BF_記録'},
+  songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）'},
 };
 
 export const BUCKET = 'bmsg-bestats-json';

@@ -34,3 +34,12 @@ export async function readSheets(token, spreadsheetId, sheetNames, fetchImpl = f
   (json.valueRanges || []).forEach((vr, i) => { out[sheetNames[i]] = vr.values || []; });
   return out;
 }
+
+/** スプレッドシートにあるタブの名前 */
+export async function listSheetTitles(token, spreadsheetId, fetchImpl = fetch) {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties.title`;
+  const res = await fetchImpl(url, {headers: {authorization: `Bearer ${token}`}});
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`シートの一覧を読めませんでした: ${spreadsheetId} ${res.status} ${json.error?.message || ''}`);
+  return (json.sheets || []).map((s) => s.properties.title);
+}
