@@ -187,7 +187,12 @@
         out.push({key:key,name:item.name||key,color:item.color||''});
       });
     });
-    return out;
+    // 番号順（番号のない歌い手は出てきた順で後ろ）
+    const num=function(singer){const m=String(singer.key).match(/\d+/);return m?Number(m[0]):Infinity;};
+    return out.map(function(singer,index){return{singer:singer,index:index};}).sort(function(a,b){
+      const d=num(a.singer)-num(b.singer);
+      return d||a.index-b.index;
+    }).map(function(row){return row.singer;});
   }
 
   function karaokeLyricsParams_(){
