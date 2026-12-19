@@ -99,12 +99,11 @@
   function ensureKaraokeFavoriteSettingsEntry(){
     const settings=document.getElementById('settingsOverlay');
     if(!settings||settings.querySelector('#karaokeFavoriteSettingsSection'))return;
-    const tools=settings.querySelector('.settings-group:last-of-type');
     const section=document.createElement('section');
     section.id='karaokeFavoriteSettingsSection';
     section.className='settings-group';
     section.innerHTML='<p class="settings-section-title">カラオケ</p><button class="settings-row settings-row-button" type="button" onclick="openKaraokeFavoriteSettings()"><span class="settings-row-copy"><strong>推しセット</strong><small>正式グループごとの担当を設定</small></span><span class="settings-arrow">›</span></button>';
-    if(tools&&tools.parentNode)tools.parentNode.insertBefore(section,tools);else settings.querySelector('.settings-panel').appendChild(section);
+    settings.querySelector('.settings-panel').appendChild(section);
   }
 
   function ensureKaraokeFavoriteSettingsModal(){

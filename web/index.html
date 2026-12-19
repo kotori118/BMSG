@@ -2047,6 +2047,13 @@
           <button class="overlay-close" onclick="closeSettings()" aria-label="設定を閉じる">×</button>
         </header>
 
+        <section id="managementSettingsGroup" class="settings-group" hidden>
+          <p class="settings-section-title">管理</p>
+          <button class="settings-row settings-row-button" type="button" onclick="openManagementPage()">
+            <span class="settings-row-copy"><strong>管理ページを開く</strong><small>楽曲・メンバー・画像を管理</small></span><span class="settings-arrow">›</span>
+          </button>
+        </section>
+
         <section class="settings-group">
           <p class="settings-section-title">アカウント</p>
           <div class="settings-row">
@@ -2076,12 +2083,6 @@
           <button class="settings-row settings-row-button" onclick="openPerformanceTool()">
             <span class="settings-row-copy"><strong>歌唱・ダンス秒数計測</strong><small>PERFORMANCE TIMER</small></span>
             <span class="settings-arrow">›</span>
-          </button>
-        </section>
-        <section id="managementSettingsGroup" class="settings-group" hidden>
-          <p class="settings-section-title">管理</p>
-          <button class="settings-row settings-row-button" type="button" onclick="openManagementPage()">
-            <span class="settings-row-copy"><strong>管理ページを開く</strong><small>楽曲・メンバー・画像を管理</small></span><span class="settings-arrow">›</span>
           </button>
         </section>
       </section>
@@ -6823,12 +6824,11 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function ensureKaraokeFavoriteSettingsEntry(){
     const settings=document.getElementById('settingsOverlay');
     if(!settings||settings.querySelector('#karaokeFavoriteSettingsSection'))return;
-    const tools=settings.querySelector('.settings-group:last-of-type');
     const section=document.createElement('section');
     section.id='karaokeFavoriteSettingsSection';
     section.className='settings-group';
     section.innerHTML='<p class="settings-section-title">カラオケ</p><button class="settings-row settings-row-button" type="button" onclick="openKaraokeFavoriteSettings()"><span class="settings-row-copy"><strong>推しセット</strong><small>正式グループごとの担当を設定</small></span><span class="settings-arrow">›</span></button>';
-    if(tools&&tools.parentNode)tools.parentNode.insertBefore(section,tools);else settings.querySelector('.settings-panel').appendChild(section);
+    settings.querySelector('.settings-panel').appendChild(section);
   }
 
   function ensureKaraokeFavoriteSettingsModal(){
