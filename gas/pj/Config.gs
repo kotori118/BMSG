@@ -14,7 +14,7 @@ const UNIVERSE_CONFIG = Object.freeze({
   GROUP_IDS: Object.freeze({ BE_FIRST: 'G1', ALLSTARS: 'U8' }),
   // 書き込み停止：true にしてデプロイすると、サイトからの保存（DB・Log）を全部断る。読むのは今まで通り。
   // シートの形を整理するあいだだけ使う。戻すのは切り替えのデプロイで false にする
-  WRITE_FREEZE: true,
+  WRITE_FREEZE: false,
   PROFILE_CACHE_SECONDS: 300,
   USER_IDS: Object.freeze(['U001', 'U002', 'U003']),
   USER_DISPLAY_NAMES: Object.freeze({
