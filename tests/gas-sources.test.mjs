@@ -35,7 +35,8 @@ function loadProject() {
     }
   };
   vm.createContext(ctx);
-  for (const f of files) vm.runInContext(f.src, ctx, { filename: f.rel });
+  // 書き込み停止のスイッチは、ここでは切って読む（停止そのものは下のテストで確かめる）
+  for (const f of files) vm.runInContext(f.src.replace(/WRITE_FREEZE: (true|false)/, 'WRITE_FREEZE: false'), ctx, { filename: f.rel });
   return ctx;
 }
 
