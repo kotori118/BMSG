@@ -66,10 +66,12 @@ function registerSongLyricsGuestForUniverse(payload) {
   const name = clean_(payload.name);
   if (!name) throw new Error('Guest名を入力してください。');
   return withSharedWriterLock_('Guest登録', function() {
-    return registerGuestCore_(openCoreSpreadsheet_(), name, {
+    const result = registerGuestCore_(openCoreSpreadsheet_(), name, {
       source:'BMSG-DB_UNIVERSE',
       notePrefix:'Universe Guest登録'
     });
+    if (result.guestId && !result.alreadyExists) universeServiceAudit_('GUEST', result.guestId, 'CREATE', null, {name:name}, payload.userId);
+    return result;
   });
 }
 
@@ -100,6 +102,8 @@ function saveNewSongLyricsForUniverse(payload) {
       });
     } catch (error) { releaseUndoAppend_(added); throw error; }
     if (release) universeServiceAuditRelease_(release, payload.userId);
+    if (result && result.ok) universeServiceAudit_('SONG', result.songId, 'CREATE_WITH_LYRICS', null,
+      {title:song.title, artist:song.artist, parts:parsed.parts.length}, payload.userId);
     return result;
   });
 }
@@ -119,7 +123,19 @@ function saveSongInfoForUniverse(payload) {
 }
 
 function universeServiceAuditRelease_(release, userId) {
-  try { catalogAudit_('RELEASE', release.cdTitle, 'CREATE', null, releaseRecord_(release), String(userId || '')); } catch (e) {}
+  universeServiceAudit_('RELEASE', release.cdTitle, 'CREATE', null, releaseRecord_(release), userId);
+}
+
+function universeServiceAudit_(kind, id, action, before, after, userId) {
+  try { catalogAudit_(kind, id, action, before, after, String(userId || '')); }
+  catch (e) { console.warn('変更履歴を書けませんでした: ' + kind + ' ' + id + ' ' + (e && e.message)); }
+}
+
+function universeServiceRowRecord_(header, values) {
+  if (!values) return null;
+  const record = {};
+  header.forEach(function(name, index) { if (name) record[name] = values[index]; });
+  return record;
 }
 
 function saveSongInfoInLock_(ss, songId, song, release, userId) {
@@ -174,6 +190,7 @@ function saveSongInfoInLock_(ss, songId, song, release, userId) {
     assertUniverseServiceRow_(sheet, row, afterSong, [table.map.SongID,table.map.Title,table.map.ArtistID == null ? table.map.Artist : table.map.ArtistID,table.map.ReleaseDate,table.map.Form,table.map.CDTitle,table.map.IsTitleTrack], '楽曲情報');
     if (afterCredit) assertUniverseServiceRow_(creditsSheet, creditRowNumber, afterCredit, [creditsTable.map.SongID,creditsTable.map.Title], '楽曲クレジット');
     if (release) universeServiceAuditRelease_(release, userId);
+    universeServiceAudit_('SONG', songId, 'EDIT_INFO', universeServiceRowRecord_(table.header, beforeSong), universeServiceRowRecord_(table.header, afterSong), userId);
     return { ok:true, songId:songId };
   } catch (error) {
     const rollbackErrors = [];
@@ -219,6 +236,7 @@ function saveSongCreditsForUniverse(payload) {
       else rowNumber = appendStyledRow_(sheet, after);
       SpreadsheetApp.flush();
       assertUniverseServiceRow_(sheet, rowNumber, after, [table.map.SongID,table.map.Title,table.map.Lyricists,table.map.Composers,table.map.Choreographers].filter(index => index != null), '楽曲クレジット');
+      universeServiceAudit_('SONG', songId, 'EDIT_CREDITS', universeServiceRowRecord_(table.header, before), universeServiceRowRecord_(table.header, after), payload.userId);
       return { ok:true, songId:songId };
     } catch (error) {
       const rollbackErrors = [];
@@ -240,7 +258,9 @@ function saveSongPartsForUniverse(payload) {
   const incoming = Array.isArray(payload.parts) ? payload.parts : [];
   if (!incoming.length) throw new Error('歌詞パートがありません。');
   return withSharedWriterLock_('歌詞保存', function() {
-    return replaceSongPartsCore_(openCoreSpreadsheet_(), songId, incoming);
+    const result = replaceSongPartsCore_(openCoreSpreadsheet_(), songId, incoming);
+    universeServiceAudit_('SONG', songId, 'EDIT_LYRICS', {parts:result.previousParts}, {parts:result.parts.length}, payload.userId);
+    return result;
   });
 }
 
@@ -542,7 +562,7 @@ function replaceSongPartsCore_(ss, songId, incoming) {
     const verify = readTable_(sheet);
     const rows = verify.rows.filter(function(r){ return id_(r.values[verify.map.SongID]) === songId; });
     if (rows.length !== normalized.length) throw new Error('歌詞保存後の照合に失敗しました。');
-    return {ok:true, songId:songId, parts:normalized};
+    return {ok:true, songId:songId, parts:normalized, previousParts:oldRows.length};
   } catch (e) {
     const current = readTable_(sheet);
     current.rows.filter(function(r){ return id_(r.values[current.map.SongID]) === songId; }).sort(function(a,b){return b.rowNumber-a.rowNumber;}).forEach(function(r){try{sheet.deleteRow(r.rowNumber);}catch(ignore){}});

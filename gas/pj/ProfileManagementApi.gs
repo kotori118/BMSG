@@ -96,6 +96,7 @@ function saveProfileManagementMember(payload) {
       const profileId = asId_(setting.ProfileID);
       if (table.map[profileId] == null) throw new Error('05_Profiles に必要な列「' + profileId + '」がありません。');
       updates.push({
+        profileId: profileId,
         column: table.map[profileId] + 1,
         value: profileMgmtNormalizeForSheet_(input[profileId], setting),
         previousValue: sheet.getRange(row.rowNumber, table.map[profileId] + 1).getValue()
@@ -110,6 +111,12 @@ function saveProfileManagementMember(payload) {
       });
       if (mismatched) throw new Error('プロフィールの保存後照合に失敗しました。');
       clearUniverseProfileMutationCaches_(memberId);
+      const changed = updates.filter(function(update){ return !profileMgmtValuesEqual_(update.previousValue, update.value); });
+      if (changed.length) {
+        const before = {}, after = {};
+        changed.forEach(function(update){ before[update.profileId] = update.previousValue; after[update.profileId] = update.value; });
+        universeServiceAudit_('PROFILE', memberId, 'EDIT', before, after, payload.userId);
+      }
       return { ok:true, memberId:memberId, message:'プロフィールを保存しました。' };
     } catch (error) {
       const rollbackErrors = [];

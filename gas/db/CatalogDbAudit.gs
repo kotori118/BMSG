@@ -108,6 +108,34 @@ function auditCatalogDatabaseForUniverse(payload) {
     else warn('MISSING_RELEASE','06_Songs '+id_(r.values[songs.map.SongID])+' のCD「'+clean_(r.values[songs.map.CDTitle])+'」が12_Releasesにない');
   });
   releaseRows_(releases).forEach(function(r){if(!releaseKeys.get(releaseKey_(r.values[releases.map.CDTitle])))warn('EMPTY_RELEASE','12_Releases '+clean_(r.values[releases.map.CDTitle])+' に曲がない');});
+  // 画像（09_Images）：メンバー・グループの参照、Drive のファイル
+  const images=catalogTable_(ss,UNIVERSE_CONFIG.SHEETS.IMAGES,['ImageID','MemberID','Rarity','DriveFileID']);
+  const folderFiles=new Set(),folderIt=DriveApp.getFolderById(UNIVERSE_CONFIG.CARD_IMAGE_FOLDER_ID).searchFiles('trashed = false');
+  while(folderIt.hasNext())folderFiles.add(folderIt.next().getId());
+  let emptyImages=0;
+  images.rows.forEach(function(r){
+    const iid=id_(r.values[images.map.ImageID]),ref=clean_(r.values[images.map.MemberID]),fid=clean_(r.values[images.map.DriveFileID]);
+    if(!iid&&!ref)return;
+    const isGroup=clean_(r.values[images.map.Rarity]).toUpperCase()==='GROUP';
+    if(isGroup?!groupNames.has(ref.replace(/^GROUP:/,'')):!has(memberIds,id_(ref)))warn('ORPHAN_IMAGE','09_Images '+iid+' の参照先 '+ref+' がない');
+    if(!fid)emptyImages++;
+    else if(!folderFiles.has(fid))warn('MISSING_IMAGE_FILE','09_Images '+iid+'（'+ref+'）のファイルが画像フォルダにない');
+  });
+  if(emptyImages)warn('EMPTY_IMAGE','09_Images 画像が未登録の行 '+emptyImages+'件');
+  // 歌詞の Singer：メンバー・ゲスト・特別ID（99 / 109）以外を指していないか
+  const guests=catalogTable_(ss,UNIVERSE_CONFIG.SHEETS.GUESTS,['GuestID','DisplayName']);
+  const singerIds=new Set(['99','109']);
+  memberIds.forEach(function(n,id){singerIds.add(id);});
+  idSet(guests,'GuestID').forEach(function(n,id){singerIds.add(id);});
+  if(lyrics.map.Singer!=null)lyrics.rows.forEach(function(r){
+    const sid=id_(r.values[lyrics.map.SongID]);if(!sid)return;
+    String(r.values[lyrics.map.Singer]||'').split(',').map(function(t){return t.trim().replace(/_(up|down|sub)$/i,'');}).filter(Boolean).forEach(function(t){
+      if(!singerIds.has(t))warn('UNKNOWN_SINGER','08_LyricsParts '+sid+' Part '+clean_(r.values[lyrics.map.PartOrder])+' のSinger '+t+' がメンバー・ゲストにない');
+    });
+  });
+  // プロフィール項目（ProfileSettings）と 05_Profiles の列
+  const settings=catalogTable_(ss,UNIVERSE_CONFIG.SHEETS.PROFILE_SETTINGS,['ProfileID']);
+  settings.rows.forEach(function(r){const pid=id_(r.values[settings.map.ProfileID]);if(pid&&profiles.map[pid]==null)warn('MISSING_PROFILE_COLUMN','ProfileSettings '+pid+' の列が05_Profilesにない');});
   const tabs=ss.getSheets().map(function(sh) {
     const name=sh.getName();
     let category='CANONICAL';
@@ -121,6 +149,18 @@ function auditCatalogDatabaseForUniverse(payload) {
   const legacy=tabs.filter(function(t){return t.category==='LEGACY_INPUT';}).map(function(t){return t.name;});
   const review=tabs.filter(function(t){return t.category==='REVIEW_ARCHIVE';}).map(function(t){return t.name;});
   const log=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+  // カバー企画・推しセット（ログ DB）が消えた曲・グループ・メンバーを指していないか
+  const coverSheet=log.getSheetByName(UNIVERSE_CONFIG.SHEETS.COVER_PROJECTS);
+  if(coverSheet){const cover=readTable_(coverSheet);cover.rows.forEach(function(r){
+    const pid=id_(r.values[cover.map.CoverProjectID]),sid=cover.map.SourceSongID==null?'':id_(r.values[cover.map.SourceSongID]),gid=cover.map.CoverGroupID==null?'':id_(r.values[cover.map.CoverGroupID]);
+    if(sid&&!has(songIds,sid))warn('ORPHAN_COVER','COVER_Projects '+pid+' の曲 '+sid+' がない');
+    if(gid&&!has(groupIds,gid))warn('ORPHAN_COVER','COVER_Projects '+pid+' のグループ '+gid+' がない');
+  });}
+  const favSheet=log.getSheetByName(UNIVERSE_CONFIG.SHEETS.KARAOKE_FAVORITES);
+  if(favSheet){const fav=readTable_(favSheet);fav.rows.forEach(function(r){
+    const gid=fav.map.GroupID==null?'':id_(r.values[fav.map.GroupID]),mid=fav.map.MemberID==null?'':id_(r.values[fav.map.MemberID]);
+    if((gid&&!has(groupIds,gid))||(mid&&!has(memberIds,mid)))warn('ORPHAN_FAVORITE','KARAOKE_FavoriteSets '+gid+' / '+mid+' に存在しないID');
+  });}
   const schema=catalogSchemaStatus_(ss);
   return {
     ok:true,readOnly:true,schema:schema,coreTabCount:tabs.length,logTabCount:log.getSheets().length,

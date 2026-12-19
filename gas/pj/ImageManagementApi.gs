@@ -116,6 +116,8 @@ function saveImageManagementImage(payload) {
     }
 
     clearUniverseImageMutationCaches_(context.memberId);
+    universeServiceAudit_('IMAGE', context.memberId + '|' + rarity, oldFileId ? 'REPLACE' : 'CREATE',
+      oldFileId ? {driveFileId:oldFileId} : null, {driveFileId:newFile.getId()}, payload.userId);
     return {
       ok: true,
       message: '画像を登録しました。',
@@ -177,6 +179,7 @@ function repairImageManagementData(userId) {
     const table = imageMgmtReadTable_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.IMAGES));
     let updated = 0;
     let warnings = 0;
+    const changes = [];
     table.rows.forEach(function(row){
       const rarity = String(row.record.Rarity || '').trim().toUpperCase();
       if (IMAGE_MGMT_RARITIES_.indexOf(rarity) < 0) return;
@@ -190,11 +193,13 @@ function repairImageManagementData(userId) {
       else { warnings++; return; }
       if (next !== current) {
         row.sheet.getRange(row.rowNumber, table.map.DriveFileID + 1).setValue(next);
+        changes.push({imageId:asId_(row.record.ImageID), before:current, after:next});
         updated++;
       }
     });
     SpreadsheetApp.flush();
     clearUniverseImageRepairCaches_();
+    if (changes.length) universeServiceAudit_('IMAGE', 'REPAIR', 'REPAIR', null, {changes:changes}, userId);
     return {ok:true, updated:updated, warnings:warnings, message:'画像データを修復しました。'};
   } finally {
     lock.releaseLock();
@@ -407,6 +412,8 @@ function saveGroupPhotoManagement(payload) {
         throw new Error('古い画像を安全に整理できなかったため、差し替えを取り消しました。');
       }
     }
+    universeServiceAudit_('IMAGE', IMAGE_MGMT_GROUP_PREFIX_ + groupName, oldFileId ? 'REPLACE' : 'CREATE',
+      oldFileId ? {driveFileId:oldFileId} : null, {driveFileId:newFile.getId()}, payload.userId);
     return {ok: true, message: 'グループ写真を登録しました。', groupName: groupName, driveFileId: newFile.getId()};
   } catch (error) {
     if (newFile && !dbUpdated) {

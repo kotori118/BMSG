@@ -5,6 +5,13 @@
 const UNIVERSE_CONFIG = Object.freeze({
   CORE_DB_ID: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY',
   LOG_DB_ID: '10vDKc_Q431iMDTTqB2A16i-Yp28oXSInoKiJXZtonRQ',
+  // 記録（BE:STATS）のもとになる DB。月次バックアップでコピーする（ID は scripts/bestats/config.mjs と同じ）
+  STATS_DB_IDS: Object.freeze({
+    LIVE: '1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM',
+    YOUTUBE: '1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU',
+    TV: '1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY',
+    METRICS: '1a-ueC2ucNf_kUBd8flv0gVc__oIo4KuKDDgXSg5x4mw'
+  }),
   CARD_IMAGE_FOLDER_ID: '1ayh-EAbV585JqRofClrTHjBxNTQlfQBK',
   // 手動・作業用のバックアップ置き場（Drive「バックアップ」）。月次の自動バックアップもここへ
   BACKUP_FOLDER_ID: '1YD-Df-gJPyes1fCRFYsOj5kL4YLidTyq',
