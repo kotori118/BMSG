@@ -99,6 +99,15 @@ function auditCatalogDatabaseForUniverse(payload) {
     if(universeServiceBeFirst_(songs,r)&&!seenMetrics.has(sid))
       warn('MISSING_METRICS','BE:FIRST '+sid+' の秒数行がない');
   });
+  // BE:FIRST のリリース（12_Releases）：名前の重複、一覧に無い CD、曲の無い CD
+  const releases=releaseTable_(ss),releaseKeys=new Map();
+  releaseRows_(releases).forEach(function(r){const key=releaseKey_(r.values[releases.map.CDTitle]);if(releaseKeys.has(key))warn('DUPLICATE_RELEASE','12_Releases '+clean_(r.values[releases.map.CDTitle])+' が重複');releaseKeys.set(key,0);});
+  nonemptySongs.forEach(function(r){
+    const key=releaseKey_(r.values[songs.map.CDTitle]);if(!key||!universeServiceBeFirst_(songs,r))return;
+    if(releaseKeys.has(key))releaseKeys.set(key,releaseKeys.get(key)+1);
+    else warn('MISSING_RELEASE','06_Songs '+id_(r.values[songs.map.SongID])+' のCD「'+clean_(r.values[songs.map.CDTitle])+'」が12_Releasesにない');
+  });
+  releaseRows_(releases).forEach(function(r){if(!releaseKeys.get(releaseKey_(r.values[releases.map.CDTitle])))warn('EMPTY_RELEASE','12_Releases '+clean_(r.values[releases.map.CDTitle])+' に曲がない');});
   const tabs=ss.getSheets().map(function(sh) {
     const name=sh.getName();
     let category='CANONICAL';

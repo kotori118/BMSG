@@ -282,7 +282,7 @@ function repairCatalogDatabaseForUniverse(payload){
   });
 }
 function catalogMasterTargets_(){
-  return [UNIVERSE_CONFIG.SHEETS.GROUPS,UNIVERSE_CONFIG.SHEETS.MEMBERS,UNIVERSE_CONFIG.SHEETS.GUESTS,UNIVERSE_CONFIG.SHEETS.GROUP_MEMBERS,UNIVERSE_CONFIG.SHEETS.PROFILES,UNIVERSE_CONFIG.SHEETS.SONGS,UNIVERSE_CONFIG.SHEETS.SONG_CREDITS,UNIVERSE_CONFIG.SHEETS.LYRICS_PARTS,UNIVERSE_CONFIG.SHEETS.IMAGES,UNIVERSE_CONFIG.SHEETS.PERFORMANCE_METRICS].map(function(name){return {book:'core',name:name};}).concat([{book:'core',name:'ProfileSettings'}]);
+  return [UNIVERSE_CONFIG.SHEETS.GROUPS,UNIVERSE_CONFIG.SHEETS.MEMBERS,UNIVERSE_CONFIG.SHEETS.GUESTS,UNIVERSE_CONFIG.SHEETS.GROUP_MEMBERS,UNIVERSE_CONFIG.SHEETS.PROFILES,UNIVERSE_CONFIG.SHEETS.SONGS,UNIVERSE_CONFIG.SHEETS.SONG_CREDITS,UNIVERSE_CONFIG.SHEETS.LYRICS_PARTS,UNIVERSE_CONFIG.SHEETS.IMAGES,UNIVERSE_CONFIG.SHEETS.PERFORMANCE_METRICS,UNIVERSE_CONFIG.SHEETS.RELEASES].map(function(name){return {book:'core',name:name};}).concat([{book:'core',name:'ProfileSettings'}]);
 }
 function catalogMasterSnapshot_(coreId,logId){
   const books={core:SpreadsheetApp.openById(coreId),log:SpreadsheetApp.openById(logId)};
@@ -291,6 +291,9 @@ function catalogMasterSnapshot_(coreId,logId){
     let sheet=books[target.book].getSheetByName(target.name);
     if(!sheet&&target.name==='ProfileSettings'&&coreId!==UNIVERSE_CONFIG.CORE_DB_ID)
       sheet=books.log.getSheetByName(target.name);
+    // 12_Releases ができる前のバックアップには無い。そのときは今の一覧をそのまま残す
+    if(!sheet&&target.name===UNIVERSE_CONFIG.SHEETS.RELEASES&&coreId!==UNIVERSE_CONFIG.CORE_DB_ID)
+      sheet=openCoreSpreadsheet_().getSheetByName(target.name);
     if(!sheet)throw new Error(target.name+'がありません。');
     const range=sheet.getDataRange(),values=range.getValues(),formulas=range.getFormulas();
     if(target.name==='ProfileSettings'){
@@ -319,7 +322,7 @@ function catalogValidateRestoreSnapshot_(snapshot){
   const byName={};snapshot.forEach(function(t){byName[t.name]=t;});
   function ids(name,key){const t=byName[name],col=t.values[0].indexOf(key),out=new Set();if(col<0)throw new Error(name+'にID列がありません。');t.values.slice(1).forEach(function(r){const id=id_(r[col]);if(!id)return;if(out.has(id))throw new Error(name+'のID重複: '+id);out.add(id);});return out;}
   const groups=ids(UNIVERSE_CONFIG.SHEETS.GROUPS,'GroupID'),members=ids(UNIVERSE_CONFIG.SHEETS.MEMBERS,'MemberID'),guests=ids(UNIVERSE_CONFIG.SHEETS.GUESTS,'GuestID'),songs=ids(UNIVERSE_CONFIG.SHEETS.SONGS,'SongID');
-  ids(UNIVERSE_CONFIG.SHEETS.IMAGES,'ImageID');ids('ProfileSettings','ProfileID');ids(UNIVERSE_CONFIG.SHEETS.PROFILES,'MemberID');
+  ids(UNIVERSE_CONFIG.SHEETS.IMAGES,'ImageID');ids('ProfileSettings','ProfileID');ids(UNIVERSE_CONFIG.SHEETS.RELEASES,'CDTitle');ids(UNIVERSE_CONFIG.SHEETS.PROFILES,'MemberID');
   function refs(name,key,known){const t=byName[name],col=t.values[0].indexOf(key);if(col<0)return;t.values.slice(1).forEach(function(r){const id=id_(r[col]);if(id&&!known.has(id))throw new Error(name+'の参照不整合: '+key+' '+id);});}
   refs(UNIVERSE_CONFIG.SHEETS.MEMBERS,'GroupID',groups);refs(UNIVERSE_CONFIG.SHEETS.GROUP_MEMBERS,'GroupID',groups);refs(UNIVERSE_CONFIG.SHEETS.GROUP_MEMBERS,'MemberID',members);refs(UNIVERSE_CONFIG.SHEETS.PROFILES,'MemberID',members);
   const songTable=byName[UNIVERSE_CONFIG.SHEETS.SONGS],songHeader=songTable.values[0];

@@ -502,25 +502,23 @@ function createCatalogSongDraftForUniverse(payload){
   });
 }
 function catalogCreateSongDraftInLock_(ss,payload,song,credits,release,actor){
-  {
-    let parts=[];
-    if(payload.includeLyrics===true){
-      if(/^M\d+$/.test(song.artist))throw new Error('個人曲の歌詞は登録できません。');
-      const parsed=parseSongLyricsForUniverse({userId:payload.userId,rawLyrics:payload.rawLyrics,ignoredGuestCandidates:payload.ignoredGuestCandidates});
-      if(!parsed.canRegister||parsed.unknownGuests.length)throw new Error('歌詞を確認してください。未登録のSingerまたは解析エラーがあります。');
-      parts=parsed.parts;
-    }
-    const result=createSongWithPartsCore_(ss,song,credits,parts,{
-      source:'BMSG-DB_SITE_CATALOG',notePrefix:'サイト歌詞なし登録',
-      allowEmptyParts:payload.includeLyrics!==true
-    });
-    if(result&&result.ok){
-      if(release)universeServiceAuditRelease_(release,actor);
-      try{catalogAudit_('SONG',result.songId,payload.includeLyrics===true?'CREATE_WITH_LYRICS':'CREATE_NO_LYRICS',null,{title:song.title,artist:song.artist},actor);}
-      catch(e){throw new Error('楽曲は登録済みですが監査ログの保存に失敗しました（重複登録せず変更履歴を確認）: '+e.message);}
-    }
-    return result;
+  let parts=[];
+  if(payload.includeLyrics===true){
+    if(/^M\d+$/.test(song.artist))throw new Error('個人曲の歌詞は登録できません。');
+    const parsed=parseSongLyricsForUniverse({userId:payload.userId,rawLyrics:payload.rawLyrics,ignoredGuestCandidates:payload.ignoredGuestCandidates});
+    if(!parsed.canRegister||parsed.unknownGuests.length)throw new Error('歌詞を確認してください。未登録のSingerまたは解析エラーがあります。');
+    parts=parsed.parts;
   }
+  const result=createSongWithPartsCore_(ss,song,credits,parts,{
+    source:'BMSG-DB_SITE_CATALOG',notePrefix:'サイト歌詞なし登録',
+    allowEmptyParts:payload.includeLyrics!==true
+  });
+  if(result&&result.ok){
+    if(release)universeServiceAuditRelease_(release,actor);
+    try{catalogAudit_('SONG',result.songId,payload.includeLyrics===true?'CREATE_WITH_LYRICS':'CREATE_NO_LYRICS',null,{title:song.title,artist:song.artist},actor);}
+    catch(e){throw new Error('楽曲は登録済みですが監査ログの保存に失敗しました（重複登録せず変更履歴を確認）: '+e.message);}
+  }
+  return result;
 }
 
 /** Readiness only: every Universe user can open initial setup without role settings. */

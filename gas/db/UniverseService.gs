@@ -123,69 +123,67 @@ function universeServiceAuditRelease_(release, userId) {
 }
 
 function saveSongInfoInLock_(ss, songId, song, release, userId) {
-  {
-    const sheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONGS);
-    const table = readTable_(sheet);
-    const target = table.rows.filter(r => id_(r.values[table.map.SongID]) === songId);
-    if (target.length !== 1) throw new Error('06_SongsでSongIDを一意に確認できません。');
-    const currentArtist = universeServiceStoredArtist_(table,target[0]);
-    const identity = table.map.ArtistID == null && song.artist && /^([GUM])\d+$/.test(song.artist)
-      ? universeServiceArtistIdentity_(ss,song.artist).name : song.artist;
-    if (currentArtist !== identity) throw new Error('登録後のARTISTは変更できません。');
-    const row = target[0].rowNumber;
-    const beforeSong = sheet.getRange(row, 1, 1, table.header.length).getValues()[0];
-    const afterSong = beforeSong.slice();
-    afterSong[table.map.Title] = song.title;
-    afterSong[table.map.ReleaseDate] = song.releaseDateValue;
-    afterSong[table.map.Form] = song.form;
-    afterSong[table.map.CDTitle] = song.cdTitle;
-    afterSong[table.map.IsTitleTrack] = song.isTitleTrack;
-    const partAnalysis = universeServicePartAnalysis_(table, universeServiceBeFirst_(table,target[0]), song.partAnalysis);
-    if (partAnalysis !== null) afterSong[table.map.PartAnalysis] = partAnalysis;
+  const sheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONGS);
+  const table = readTable_(sheet);
+  const target = table.rows.filter(r => id_(r.values[table.map.SongID]) === songId);
+  if (target.length !== 1) throw new Error('06_SongsでSongIDを一意に確認できません。');
+  const currentArtist = universeServiceStoredArtist_(table,target[0]);
+  const identity = table.map.ArtistID == null && song.artist && /^([GUM])\d+$/.test(song.artist)
+    ? universeServiceArtistIdentity_(ss,song.artist).name : song.artist;
+  if (currentArtist !== identity) throw new Error('登録後のARTISTは変更できません。');
+  const row = target[0].rowNumber;
+  const beforeSong = sheet.getRange(row, 1, 1, table.header.length).getValues()[0];
+  const afterSong = beforeSong.slice();
+  afterSong[table.map.Title] = song.title;
+  afterSong[table.map.ReleaseDate] = song.releaseDateValue;
+  afterSong[table.map.Form] = song.form;
+  afterSong[table.map.CDTitle] = song.cdTitle;
+  afterSong[table.map.IsTitleTrack] = song.isTitleTrack;
+  const partAnalysis = universeServicePartAnalysis_(table, universeServiceBeFirst_(table,target[0]), song.partAnalysis);
+  if (partAnalysis !== null) afterSong[table.map.PartAnalysis] = partAnalysis;
 
-    const creditsSheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONG_CREDITS);
-    const creditsTable = readTable_(creditsSheet);
-    const creditRows = creditsTable.rows.filter(r => id_(r.values[creditsTable.map.SongID]) === songId);
-    if (creditRows.length > 1) throw new Error('07_SongCreditsでSongIDが重複しています。');
-    let creditRowNumber = 0;
-    let beforeCredit = null;
-    let afterCredit = null;
-    let appendedCredit = false;
-    if (creditsTable.map.Title != null && universeServiceBeFirst_(table,target[0])) {
-      requireColumns_(creditsTable, ['SongID','Lyricists','Composers','Choreographers']);
-      if (creditRows.length) {
-        creditRowNumber = creditRows[0].rowNumber;
-        beforeCredit = creditsSheet.getRange(creditRowNumber, 1, 1, creditsTable.header.length).getValues()[0];
-        afterCredit = beforeCredit.slice();
-        afterCredit[creditsTable.map.Title] = song.title;
-      } else {
-        afterCredit = new Array(creditsTable.header.length).fill('');
-        afterCredit[creditsTable.map.SongID] = songId;
-        afterCredit[creditsTable.map.Title] = song.title;
-      }
+  const creditsSheet = requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.SONG_CREDITS);
+  const creditsTable = readTable_(creditsSheet);
+  const creditRows = creditsTable.rows.filter(r => id_(r.values[creditsTable.map.SongID]) === songId);
+  if (creditRows.length > 1) throw new Error('07_SongCreditsでSongIDが重複しています。');
+  let creditRowNumber = 0;
+  let beforeCredit = null;
+  let afterCredit = null;
+  let appendedCredit = false;
+  if (creditsTable.map.Title != null && universeServiceBeFirst_(table,target[0])) {
+    requireColumns_(creditsTable, ['SongID','Lyricists','Composers','Choreographers']);
+    if (creditRows.length) {
+      creditRowNumber = creditRows[0].rowNumber;
+      beforeCredit = creditsSheet.getRange(creditRowNumber, 1, 1, creditsTable.header.length).getValues()[0];
+      afterCredit = beforeCredit.slice();
+      afterCredit[creditsTable.map.Title] = song.title;
+    } else {
+      afterCredit = new Array(creditsTable.header.length).fill('');
+      afterCredit[creditsTable.map.SongID] = songId;
+      afterCredit[creditsTable.map.Title] = song.title;
     }
+  }
 
+  try {
+    sheet.getRange(row, 1, 1, afterSong.length).setValues([afterSong]);
+    if (afterCredit) {
+      if (creditRowNumber) creditsSheet.getRange(creditRowNumber, 1, 1, afterCredit.length).setValues([afterCredit]);
+      else { creditRowNumber = appendStyledRow_(creditsSheet, afterCredit); appendedCredit = true; }
+    }
+    SpreadsheetApp.flush();
+    assertUniverseServiceRow_(sheet, row, afterSong, [table.map.SongID,table.map.Title,table.map.ArtistID == null ? table.map.Artist : table.map.ArtistID,table.map.ReleaseDate,table.map.Form,table.map.CDTitle,table.map.IsTitleTrack], '楽曲情報');
+    if (afterCredit) assertUniverseServiceRow_(creditsSheet, creditRowNumber, afterCredit, [creditsTable.map.SongID,creditsTable.map.Title], '楽曲クレジット');
+    if (release) universeServiceAuditRelease_(release, userId);
+    return { ok:true, songId:songId };
+  } catch (error) {
+    const rollbackErrors = [];
+    try { sheet.getRange(row, 1, 1, beforeSong.length).setValues([beforeSong]); } catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
     try {
-      sheet.getRange(row, 1, 1, afterSong.length).setValues([afterSong]);
-      if (afterCredit) {
-        if (creditRowNumber) creditsSheet.getRange(creditRowNumber, 1, 1, afterCredit.length).setValues([afterCredit]);
-        else { creditRowNumber = appendStyledRow_(creditsSheet, afterCredit); appendedCredit = true; }
-      }
-      SpreadsheetApp.flush();
-      assertUniverseServiceRow_(sheet, row, afterSong, [table.map.SongID,table.map.Title,table.map.ArtistID == null ? table.map.Artist : table.map.ArtistID,table.map.ReleaseDate,table.map.Form,table.map.CDTitle,table.map.IsTitleTrack], '楽曲情報');
-      if (afterCredit) assertUniverseServiceRow_(creditsSheet, creditRowNumber, afterCredit, [creditsTable.map.SongID,creditsTable.map.Title], '楽曲クレジット');
-      if (release) universeServiceAuditRelease_(release, userId);
-      return { ok:true, songId:songId };
-    } catch (error) {
-      const rollbackErrors = [];
-      try { sheet.getRange(row, 1, 1, beforeSong.length).setValues([beforeSong]); } catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
-      try {
-        if (appendedCredit && creditRowNumber <= creditsSheet.getLastRow()) creditsSheet.deleteRow(creditRowNumber);
-        else if (beforeCredit) creditsSheet.getRange(creditRowNumber, 1, 1, beforeCredit.length).setValues([beforeCredit]);
-      } catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
-      SpreadsheetApp.flush();
-      throw universeServiceRollbackError_(error, rollbackErrors);
-    }
+      if (appendedCredit && creditRowNumber <= creditsSheet.getLastRow()) creditsSheet.deleteRow(creditRowNumber);
+      else if (beforeCredit) creditsSheet.getRange(creditRowNumber, 1, 1, beforeCredit.length).setValues([beforeCredit]);
+    } catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
+    SpreadsheetApp.flush();
+    throw universeServiceRollbackError_(error, rollbackErrors);
   }
 }
 

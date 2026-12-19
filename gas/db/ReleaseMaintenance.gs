@@ -78,6 +78,7 @@ function maintainBeFirstReleaseForUniverse(payload) {
     const linked = songs.rows.filter(function(r){ return releaseKey_(r.values[songs.map.CDTitle]) === releaseKey_(oldTitle); });
     if (action === 'DELETE') {
       if (linked.length) throw new Error('このCDの曲が' + linked.length + '曲あります。曲のCDタイトルを先に変えてください。');
+      pfMgmtBackupGate_();
       return catalogCommitCells_(catalogClearRowCells_(t, row), 'RELEASE', oldTitle, 'DELETE', before, null, actor);
     }
     if (action !== 'EDIT') throw new Error('この操作には対応していません。');

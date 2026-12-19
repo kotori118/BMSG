@@ -99,7 +99,7 @@
   const SLM_NEW_CD_='__new__';
   function slmReleaseKey_(t){return String(t||'').normalize('NFKC').trim().toLowerCase();}
   function slmReleaseByTitle_(t){const key=slmReleaseKey_(t);return key?((songLyricsManagementState.bootstrap&&songLyricsManagementState.bootstrap.releases)||[]).find(function(r){return slmReleaseKey_(r.cdTitle)===key;})||null:null;}
-  function slmCdPickValue_(cdTitle,pick){if(pick!=null&&pick!==undefined&&(pick===''||pick===SLM_NEW_CD_||slmReleaseByTitle_(pick)))return pick;const r=slmReleaseByTitle_(cdTitle);return r?r.cdTitle:(String(cdTitle||'').trim()?SLM_NEW_CD_:'');}
+  function slmCdPickValue_(cdTitle,pick){if(pick!=null&&(pick===''||pick===SLM_NEW_CD_||slmReleaseByTitle_(pick)))return pick;const r=slmReleaseByTitle_(cdTitle);return r?r.cdTitle:(String(cdTitle||'').trim()?SLM_NEW_CD_:'');}
   function slmCdPickField_(prefix,cdTitle,pick){const value=slmCdPickValue_(cdTitle,pick),list=(songLyricsManagementState.bootstrap&&songLyricsManagementState.bootstrap.releases)||[];return '<label class="ui-field management-field slm-field" hidden><span>CD</span><select class="ui-input" id="'+prefix+'CdPick"><option value="">なし</option>'+list.map(function(r){return '<option value="'+escapeSlm(r.cdTitle)+'"'+(r.cdTitle===value?' selected':'')+'>'+escapeSlm(r.cdTitle)+'</option>';}).join('')+'<option value="'+SLM_NEW_CD_+'"'+(value===SLM_NEW_CD_?' selected':'')+'>新しいCD</option></select></label>';}
   function slmCdPickArtist_(prefix){if(prefix==='slmNew'){const a=document.getElementById('slmNewArtist');return a?a.value:'';}const d=songLyricsManagementState.existing;return d&&d.song&&!d.song.personal?(d.song.artistId||d.song.artist):'';}
   function syncSlmCdPick_(prefix){
