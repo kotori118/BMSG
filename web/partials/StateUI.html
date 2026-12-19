@@ -17,6 +17,19 @@
       return '<div class="ui-list' + (extraClass ? ' ' + extraClass : '') + '" role="status" aria-busy="true" aria-label="読み込み中">' + rows + '</div>';
     }
 
+    // 行の一覧（ui-row）を待つ間のスケルトン。
+    function renderUniverseRowsSkeleton(count) {
+      let rows = '';
+      for (let i = 0; i < (count || 4); i++) rows += '<div class="ui-row ui-row-plain" aria-hidden="true"><span class="ui-skeleton" style="width:' + (64 - (i % 3) * 12) + '%;height:15px"></span></div>';
+      return '<div class="ui-list" role="status" aria-busy="true" aria-label="読み込み中">' + rows + '</div>';
+    }
+    // カードの並び（ui-card）を待つ間のスケルトン。
+    function renderUniverseCardsSkeleton(count) {
+      let cards = '';
+      for (let i = 0; i < (count || 3); i++) cards += '<div class="ui-skeleton ui-skeleton-card" aria-hidden="true"></div>';
+      return '<div class="ui-skeleton-stack" role="status" aria-busy="true" aria-label="読み込み中">' + cards + '</div>';
+    }
+
     function closeOnBackdrop(event, id) {
       if (event.target && event.target.id === id) {
         if (id === 'settingsOverlay') closeSettings();

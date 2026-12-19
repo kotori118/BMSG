@@ -1,7 +1,7 @@
 // 全画面テスト：作った web/ をブラウザで開き、全部の画面と BE:STATS の全タブを順に表示して、
 // スクリプトのエラーが1つも出ないことを確かめる。デプロイ前に `npm run test:screens` で動かす。
 // API（GAS）は空の返事を返す偽物にする（データが無いときの表示も確かめられる）。BE:STATS は web/bestats-sample/ のサンプルを読む。
-// Chart.js は CDN から読めないことがあるので、ローカルにあれば使う（CHART_JS=パス）。無ければグラフを描かずに進める。
+// Chart.js は CDN から読めないことがあるので、npm install で入る node_modules の版（サイトと同じ 4.4.7）を使う（CHART_JS=パスでも指定できる）。無ければグラフを描かずに進める。
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(PORT, r));
 
 let chartJs = process.env.CHART_JS || '';
-if (!chartJs) { try { chartJs = require.resolve('chart.js/dist/chart.umd.js'); } catch {} }
+if (!chartJs) { const local = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../node_modules/chart.js/dist/chart.umd.js'); if (fs.existsSync(local)) chartJs = local; }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

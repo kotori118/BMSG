@@ -55,7 +55,7 @@
   }
   function ovMetricPickerBody_(mode) {
     const chosen = mode === 'multi' ? ovMetrics_().map(function (m) { return m.id; }) : [ovMetric_().id];
-    return '<div class="ui-list">' + beStatsState.data.metrics.metrics.map(function (x) {
+    return '<div class="ui-list">' + ovPickableMetrics_().map(function (x) {
       const on = chosen.indexOf(x.id) >= 0, full = mode === 'multi' && !on && chosen.length >= OVERVIEW_METRIC_MAX;
       return '<button type="button" class="ui-row ui-row-plain" aria-pressed="' + on + '"' + (full ? ' disabled' : '') + ' onclick="pickOverviewMetric(\'' + mode + '\',\'' + escapeHtml(x.id) + '\')">'
         + '<span class="bestats-key" style="--accent:' + bsMetricAccent(x.id) + '"><span class="ui-dot"></span> ' + escapeHtml(x.name) + '</span><span class="ui-strong">' + (on ? '✓' : '') + '</span></button>';
@@ -124,15 +124,19 @@
     return bsOverviewRange(s.unit === 'all' ? [] : b.units[s.unit], s.from, s.to, b.firstDate, b.dataEnd);
   }
 
+  // SNS の総フォロワーはまとめのカードに出すので、選ぶ数字には入れない（個別の4つと重なる）
+  function ovPickableMetrics_() {
+    return beStatsState.data.metrics.metrics.filter(function (x) { return x.id !== 'sns_followers_total'; });
+  }
   function ovMetric_() {
-    const metrics = beStatsState.data.metrics.metrics;
+    const metrics = ovPickableMetrics_();
     let m = metrics.find(function (x) { return x.id === overviewState.metric; });
     if (!m) { m = metrics[0]; overviewState.metric = m ? m.id : ''; }
     return m;
   }
   // 活動のグラフで選んでいる数字（1つ以上）
   function ovMetrics_() {
-    const metrics = beStatsState.data.metrics.metrics;
+    const metrics = ovPickableMetrics_();
     const list = (overviewState.metrics || []).map(function (id) { return metrics.find(function (x) { return x.id === id; }); }).filter(Boolean);
     if (!list.length && metrics.length) list.push(metrics[0]);
     overviewState.metrics = list.map(function (m) { return m.id; });
@@ -149,7 +153,7 @@
     if (!panel) return;
     document.querySelectorAll('.overview-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.overviewTab === overviewState.tab); });
     ovDestroyCharts_(); overviewPending = [];
-    if (beStatsState.loading) { panel.innerHTML = renderUniverseLoading(); if (period) period.innerHTML = ''; return; }
+    if (beStatsState.loading) { panel.innerHTML = renderUniverseCardsSkeleton(3); if (period) period.innerHTML = ''; return; }
     if (beStatsState.error) {
       if (period) period.innerHTML = '';
       panel.innerHTML = '<p class="ui-text-danger">' + escapeHtml(beStatsState.error) + '</p><button type="button" class="ui-btn" onclick="loadBeStatsData_()">再読み込み</button>';

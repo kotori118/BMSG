@@ -147,7 +147,7 @@
   function cmProfileFieldsHtml_(){
     if(!cmState.profileFields){
       return '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">プロフィール項目</h3>'+
-        '<p class="ui-muted cm-note">プロフィールの項目定義を読み込んでください。値の編集は既存の「プロフィール管理」で行います。</p>'+
+        ''+
         '<button class="ui-btn" type="button" onclick="cmLoadProfileFields_()">項目を再読み込み</button></section>';
     }
     const fields=cmState.profileFields;
@@ -165,17 +165,17 @@
       cmField_('cmProfileFieldGroup','表示分類',cmInput_('cmProfileFieldGroup','text','基本','例：基本・好み・活動'))+
       '<label class="ui-field management-field cm-field"><span>複数入力</span><span>'+
         '<input id="cmProfileFieldMulti" type="checkbox"> 文字列を複数登録できるようにする</span></label>'+
-      '<p class="ui-muted cm-note">ProfileIDは自動採番。既存メンバーの新項目は空欄のまま作成し、プロフィール編集画面から入力できます。</p>'+
+      ''+
       '<div class="cm-actions"><button class="ui-btn ui-btn-solid" type="button" onclick="cmCreateProfileField_()">項目を追加</button></div>'+
       '</section><section class="ui-panel management-card">'+
       '<h3 class="ui-heading cm-section">既存項目の非表示・再表示</h3>'+
-      '<p class="ui-muted cm-note">項目'+fields.length+'件（表示中 '+active+'件）。非表示にしてもプロフィール値、列、ProfileIDは消えません。</p>'+
+      '<p class="ui-muted cm-note">項目'+fields.length+'件（表示中 '+active+'件）</p>'+
       cmField_('cmProfileFieldTarget','項目','<select class="ui-input" id="cmProfileFieldTarget" onchange="cmShowProfileField_()">'+opts+'</select>')+
       '<p id="cmProfileFieldInfo" class="ui-muted cm-note" role="status">項目を選択すると現在の設定を確認できます。</p>'+
       '<div class="cm-actions">'+
         '<button class="ui-btn" type="button" onclick="cmSetProfileFieldActive_(false)">非表示にする</button>'+
         '<button class="ui-btn" type="button" onclick="cmSetProfileFieldActive_(true)">再表示する</button>'+
-      '</div><p class="ui-muted cm-note">「呼ばれ順（P000）」は基礎項目のため非表示にできません。</p>'+
+      '</div>'+
       '</section></div>';
   }
   function cmSelectedProfileField_(){
@@ -226,7 +226,7 @@
       cmField_('cmEditGroup','対象',cmSelect_('cmEditGroup',cmOptions_(g,'GroupID','GroupName')))+
       cmField_('cmEditGroupName','名称',cmInput_('cmEditGroupName','text',''))+
       cmField_('cmEditGroupColor','カラー',cmInput_('cmEditGroupColor','color','#777777'))+
-      '<div class="cm-actions"><button class="ui-btn" onclick="cmFillGroup_()" type="button">読込</button><button class="ui-btn ui-btn-solid" onclick="cmSaveGroup_()" type="button">保存</button></div><p class="ui-muted cm-note">曲などで使用中のグループ名は変更できません。カラーは更新可能です。同じカラーコードを持つ別のグループ・メンバーがいる場合は登録できません。</p></section></div>';
+      '<div class="cm-actions"><button class="ui-btn" onclick="cmFillGroup_()" type="button">読込</button><button class="ui-btn ui-btn-solid" onclick="cmSaveGroup_()" type="button">保存</button></div></section></div>';
   }
   /** Fast feedback only. BMSG-DB performs authoritative validation under lock. */
   function cmColorAvailable_(hex,kind,id){
@@ -269,8 +269,8 @@
       cmField_('cmMemberName','表示名',cmInput_('cmMemberName','text','','名前'))+
       cmField_('cmMemberMain','主所属グループ',cmSelect_('cmMemberMain',cmOptions_(main,'GroupID','GroupName')))+
       cmField_('cmMemberColor','カラー',cmInput_('cmMemberColor','color','#777777'))+
-      '<p class="ui-muted cm-note">カラーコードは既存グループ・ユニット・メンバーと重複できません。</p>'+
-      '<p class="ui-muted cm-note">表示順は末尾に追加します。登録後に初期プロフィールを入力できます。並び順はメンバー情報の編集から変更できます。</p><div class="cm-actions"><button class="ui-btn" onclick="cmCreateMember_()" type="button">登録してプロフィールへ</button></div></section>'+
+      ''+
+      '<div class="cm-actions"><button class="ui-btn" onclick="cmCreateMember_()" type="button">登録してプロフィールへ</button></div></section>'+
       '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">既存メンバーを編集</h3>'+
       cmField_('cmEditMember','対象',cmSelect_('cmEditMember',cmOptions_(members,'MemberID','DisplayName')))+
       cmField_('cmEditMemberName','名前',cmInput_('cmEditMemberName','text',''))+
@@ -279,12 +279,12 @@
       '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">主所属・表示順の変更</h3>'+
       cmField_('cmMaintenanceMember','メンバー',cmSelect_('cmMaintenanceMember',cmOptions_(members,'MemberID','DisplayName')))+
       cmField_('cmMaintenanceGroup','新しい主所属',cmSelect_('cmMaintenanceGroup',cmOptions_(main,'GroupID','GroupName')))+
-      '<p class="ui-muted cm-note">MemberIDは変更しません。主所属の変更時は04_GroupMembersも同時に整合させます。表示順は同じ主所属グループ内の上下入替です。</p>'+
+      ''+
       '<div class="cm-actions"><button class="ui-btn ui-btn-solid" type="button" onclick="cmChangePrimaryGroup_()">主所属を変更</button>'+
       '<button class="ui-btn" type="button" onclick="cmMoveMember_(\'UP\')">上へ移動</button>'+
       '<button class="ui-btn" type="button" onclick="cmMoveMember_(\'DOWN\')">下へ移動</button></div></section>'+
       '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">メンバーを削除</h3>'+
-      '<p class="ui-muted cm-note">プロフィールや歌詞、ゲーム等に参照が残る場合は削除を拒否。参照のないメンバーだけ、バックアップ確認後に完全削除できます。MemberIDは再利用しません。</p>'+
+      ''+
       cmField_('cmDeleteMember','削除対象',cmSelect_('cmDeleteMember',cmOptions_(members,'MemberID','DisplayName')))+
       '<div class="cm-actions"><button class="ui-btn ui-btn-danger cm-danger" type="button" onclick="cmDeleteMember_()">参照を確認して削除</button></div></section></div>';
   }
@@ -349,7 +349,7 @@
       '<section class="ui-panel management-card"><h3 class="ui-heading cm-section">メンバーを追加</h3>'+
       cmField_('cmUnitMember','追加するメンバー',
         cmSelect_('cmUnitMember',cmOptions_(members,'MemberID','DisplayName')))+
-      '<p class="ui-muted cm-note">追加・除外・並べ替えは、選択中ユニットの所属情報だけを変更します。メンバーの主所属・他ユニットの所属は変わりません。</p>'+
+      ''+
       '<div class="cm-actions"><button class="ui-btn ui-btn-solid" onclick="cmAddUnitMember_()" type="button">所属を追加</button></div></section></div>';
   }
   function cmUnitRows_(){
@@ -388,7 +388,7 @@
         '<button class="ui-btn" type="button" onclick="cmMoveUnitMember_(\'DOWN\')">下へ</button>'+
         '<button class="ui-btn ui-btn-danger cm-danger" type="button" onclick="cmRemoveUnitMember_()">所属を除外</button>'+
       '</div>'+
-      '<p class="ui-muted cm-note">「所属を除外」はユニットから外す操作です。メンバー自体やプロフィール・歌詞データは削除されません。</p>';
+      '';
   }
   function cmSelectedUnitMembership_(){
     const memberId=cmValue_('cmUnitManageMember');

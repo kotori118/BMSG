@@ -40,7 +40,7 @@
 
     managementRunner_().withSuccessHandler(function(access){
       if(!access||!access.initialSetupRequired)return;
-      status.innerHTML='<aside class="ui-panel management-access-note management-card" role="status"><strong class="ui-strong">初回のデータ準備が必要です</strong><p class="ui-muted management-lead">バックアップを作成して、登録・編集に必要なデータを準備します。</p><button class="ui-btn" onclick="managementGo_(\'maintenance\',\'prepare\')">初期整備を開く</button></aside>';
+      status.innerHTML='<aside class="ui-panel management-access-note management-card" role="status"><strong class="ui-strong">初回のデータ準備が必要です</strong><button class="ui-btn" onclick="managementGo_(\'maintenance\',\'prepare\')">初期整備を開く</button></aside>';
     }).withFailureHandler(function(error){
       status.innerHTML='<p class="ui-text-danger management-error">'+cmEscape_(error.message||error)+'</p><button class="ui-btn" onclick="initManagementPage(managementState.params)">再読み込み</button>';
     }).getManagementPageAccess(uid);

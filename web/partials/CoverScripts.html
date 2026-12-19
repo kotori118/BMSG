@@ -390,12 +390,12 @@
 
   function openCoverProjects(){
     coverState.screen='projects';coverState.returnScreen='projects';const app=document.getElementById('coverApp');if(!app)return;
-    app.innerHTML=renderUniverseLoading();setCanonicalCoverVisualMode('projects');
+    app.innerHTML=renderUniverseRowsSkeleton(5);setCanonicalCoverVisualMode('projects');
     google.script.run.withSuccessHandler(function(projects){if(coverState.screen!=='projects')return;(coverState.bootstrap||(coverState.bootstrap={})).projects=projects||[];app.innerHTML='<h2 class="ui-label cover-section-title">作ったカバー</h2>'+renderCoverProjectRows(ownCanonicalCoverProjects(projects||[]),false,false);}).withFailureHandler(showCoverError).getCoverProjects(getUniverseUserId());
   }
 
   function openCoverLibrary(){
-    coverState.screen='library';coverState.returnScreen='library';const app=document.getElementById('coverApp');if(!app)return;app.innerHTML=renderUniverseLoading();setCanonicalCoverVisualMode('library');
+    coverState.screen='library';coverState.returnScreen='library';const app=document.getElementById('coverApp');if(!app)return;app.innerHTML=renderUniverseRowsSkeleton(5);setCanonicalCoverVisualMode('library');
     google.script.run.withSuccessHandler(function(projects){coverState.libraryProjects=projects||[];if(coverState.screen!=='library')return;app.innerHTML='<h2 class="ui-label cover-section-title">ライブラリ</h2>'+renderCoverProjectRows(coverState.libraryProjects,false,true);}).withFailureHandler(showCoverError).getCoverLibrary(getUniverseUserId());
   }
 

@@ -79,7 +79,7 @@
     if (!panel) return;
     document.querySelectorAll('.bestats-tab').forEach(function (b) { b.classList.toggle('active', b.dataset.bestatsView === beStatsState.view); });
     if (typeof destroyBeStatsChart === 'function') destroyBeStatsChart();
-    if (beStatsState.loading) { panel.innerHTML = renderUniverseLoading(); return; }
+    if (beStatsState.loading) { panel.innerHTML = renderUniverseCardsSkeleton(3); return; }
     if (beStatsState.error) {
       panel.innerHTML = '<p class="ui-text-danger">' + escapeHtml(beStatsState.error) + '</p><button type="button" class="ui-btn" onclick="loadBeStatsData_()">再読み込み</button>';
       return;

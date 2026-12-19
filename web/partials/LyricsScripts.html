@@ -20,7 +20,7 @@
       if(typeof showLyricsError==='function')showLyricsError(error);
     }).getLyricsParts();
   }
-  function renderLyrics(){return document.getElementById('lyricsPageTemplate').innerHTML.replace('__LYRICS_LOADING__',renderUniverseLoading());}
+  function renderLyrics(){return document.getElementById('lyricsPageTemplate').innerHTML;}
   function applyLyricsData(data){
     data=data||{};
     lyricsState.catalog=data.songs||[];

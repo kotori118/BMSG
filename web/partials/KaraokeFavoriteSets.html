@@ -149,7 +149,7 @@
       loadKaraokeFavoriteEditGroup(karaokeFavoriteState.editGroupId);
       return;
     }
-    if(body)body.innerHTML=typeof renderUniverseLoading==='function'?renderUniverseLoading():'';
+    if(body)body.innerHTML=renderUniverseRowsSkeleton(3);
     preloadKaraokeFavoriteSettings(function(error,data){
       if(error){
         if(body)body.innerHTML='<div class="ui-empty karaoke-favorite-empty">読み込みに失敗しました</div>';

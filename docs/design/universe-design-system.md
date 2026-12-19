@@ -200,7 +200,7 @@
 | | `ui-index-row`（`ui-num-hollow` `ui-index-copy` `ui-index-arrow`） | 番号つきの大きな行（分析のトップ・カバーメーカーのトップ）。描画は `renderUniverseIndexRows()`（AppHelpers） |
 | | `ui-menu-tiles` + `ui-menu-tile`（`-symbol` `-meta` `-name`） | DATA・LAB の入口のタイル |
 | 窓 | `ui-modal` + `ui-modal-card`（`-head` `-body`） | 画面の中から開く窓 |
-| 状態 | `ui-skeleton`（`ui-skeleton-card`）、番号つきの行は `renderUniverseIndexSkeleton()` | 読み込み中の帯 |
+| 状態 | `ui-skeleton`（`ui-skeleton-card`・`ui-skeleton-stack`）、番号つきの行は `renderUniverseIndexSkeleton()`、行の一覧は `renderUniverseRowsSkeleton()`、カードの並びは `renderUniverseCardsSkeleton()` | 読み込み中の帯 |
 | | `ui-loading` / `universe-loading` | くるくる（本当に待つときだけ） |
 | | `universe-toast` / `universe-recovery-state` | 通知／読み込みに失敗したとき（`renderUniverseRecoveryState(文, 再試行の処理)` で出す。画面ごとに作らない） |
 
@@ -211,6 +211,7 @@
 | 形が分からない短い待ち（保存中・準備中・設定の読み込み） | `renderUniverseLoading('〜中…')`（`ui-loading`） | 細い線のくるくると日本語の文（省略時は「読み込み中…」） |
 
 - 番号つきの行（`renderUniverseIndexRows`）を待つ間は `renderUniverseIndexSkeleton(本数)`：行と同じ並び（番号・見出し・説明）の帯。
+- 行の一覧（`ui-row`）を待つ間は `renderUniverseRowsSkeleton(本数)`、カードの並びを待つ間は `renderUniverseCardsSkeleton(枚数)`。
 - 英語の「LOADING」は出さない。色は指定しない（くるくるは白黒）。
 - 文字だけの読み込み表示を置くときも `class="ui-loading"` をつける（くるくるが自動でつく）。
 - テスト（`tests/css-structure.test.mjs`）が、古いスケルトン・英語の LOADING・色つきの呼び出しを検査する。
