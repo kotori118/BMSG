@@ -13,7 +13,7 @@ const PERFORMANCE_TIMER_TYPES = Object.freeze({
 });
 
 function getPerformanceTimerBootstrap() {
-  const ss = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const ss = universeOpenCore_();
   const songs = resolveUniverseSongs_(ss, readPerformanceTimerObjects_(ss, UNIVERSE_CONFIG.SHEETS.SONGS))
     .filter(function(row){ return String(row.Artist || '').trim() === 'BE:FIRST'; })
     .map(function(row){
@@ -48,7 +48,7 @@ function getPerformanceTimerBootstrap() {
 function getPerformanceTimerSnapshot(songId) {
   const id = performanceTimerId_(songId);
   if (!id) throw new Error('曲を選択してください。');
-  const ss = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const ss = universeOpenCore_();
   assertPerformanceTimerSong_(ss, id);
   const sheet = performanceTimerMetricsSheet_(ss);
   const layout = resolvePerformanceTimerLayout_(sheet);
@@ -77,7 +77,7 @@ function savePerformanceTimer(payload) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('別の保存処理が進行中です。少し待ってからもう一度保存してください。');
   try {
-    const ss = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+    const ss = universeOpenCore_();
     assertPerformanceTimerSong_(ss, songId);
     const sheet = performanceTimerMetricsSheet_(ss);
     const layout = resolvePerformanceTimerLayout_(sheet);
@@ -115,7 +115,7 @@ function savePerformanceTimer(payload) {
     sheet.getRange(rowNumber, startColumn, 1, expected.length)
       .setNumberFormat('0.00')
       .setValues([expected.map(function(item){ return item.value; })]);
-    SpreadsheetApp.flush();
+    universeSaveNow_();
 
     const verified = readPerformanceTimerBlock_(sheet, rowNumber, columns);
     PERFORMANCE_TIMER_MEMBER_IDS.forEach(function(memberId, index){

@@ -343,7 +343,7 @@ function saveCoverProject(payload) {
       const assignmentWrite = appendCoverRecordsByHeaders_(assignmentSheet, assignments.map(function(item){
         return {CoverProjectID:projectId,Order:item.order,MemberID:item.memberId};
       }));
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       assertCoverSaved_(projectSheet, assignmentSheet, sourceSheet, memberSheet, projectRowNumber, assignmentWrite, sourceWrite, memberWrite, projectId, uid, isExternal?'':songId, groupId, title, assignments, sourceRecords, memberRecords);
 
       return {ok:true,projectId:projectId,title:title,isComplete:nowComplete,requiresConfirm:false,project:{
@@ -417,7 +417,7 @@ function deleteCoverProject(payload) {
       deleteCoverProjectRows_(sourceSheet, projectId);
       deleteCoverProjectRows_(memberSheet, projectId);
       projectSheet.deleteRow(rowIndex);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if (readSheetObjects_(projectSheet).some(function(row){return asId_(row.CoverProjectID)===projectId;}) ||
           readSheetObjects_(assignmentSheet).some(function(row){return asId_(row.CoverProjectID)===projectId;}) ||
           readSheetObjects_(sourceSheet).some(function(row){return asId_(row.CoverProjectID)===projectId;}) ||
@@ -855,7 +855,7 @@ function asCoverBoolean_(value) {
 
 function validateCoverUser_(userId) { const id=asId_(userId); if(UNIVERSE_CONFIG.USER_IDS.indexOf(id)<0)throw new Error('利用ユーザーを選択してください。'); return id; }
 let coverLogSpreadsheet_ = null; // 1回の実行の中では Log DB を開き直さない
-function getCoverLogSheet_(name) { if(!coverLogSpreadsheet_)coverLogSpreadsheet_=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID); const sheet=coverLogSpreadsheet_.getSheetByName(name); if(!sheet)throw new Error('Log sheet not found: '+name); return sheet; }
+function getCoverLogSheet_(name) { if(!coverLogSpreadsheet_)coverLogSpreadsheet_=universeOpenLog_(); const sheet=coverLogSpreadsheet_.getSheetByName(name); if(!sheet)throw new Error('Log sheet not found: '+name); return sheet; }
 function withCoverLock_(callback){const lock=LockService.getScriptLock();lock.waitLock(20000);try{return callback();}finally{lock.releaseLock();}}
 function normalizeHex_(value,fallback){const s=String(value||'').trim();return /^#[0-9a-f]{6}$/i.test(s)?s:fallback;}
 function toCoverIso_(value){if(!value)return '';const d=new Date(value);return Number.isFinite(d.getTime())?d.toISOString():'';}
@@ -951,7 +951,7 @@ function restoreCoverSnapshot_(projectSheet, assignmentSheet, sourceSheet, membe
   }));
   appendCoverRecordsByHeaders_(sourceSheet,sourceRows||[]);
   appendCoverRecordsByHeaders_(memberSheet,memberRows||[]);
-  SpreadsheetApp.flush();
+  universeSaveNow_();
 }
 
 function coverRollbackError_(error, rollbackErrors) {

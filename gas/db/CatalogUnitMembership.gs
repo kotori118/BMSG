@@ -52,7 +52,7 @@ function catalogUnitMembershipRollback_(undo,error) {
   undo.reverse().forEach(function(fn){
     try{fn();}catch(e){errors.push(e.message||String(e));}
   });
-  SpreadsheetApp.flush();
+  universeSaveNow_();
   throw new Error(error.message+(errors.length?'／復旧が必要: '+errors.join(' / '):''));
 }
 /** Move the selected member up or down within one UNIT. */
@@ -77,7 +77,7 @@ function moveCatalogUnitMemberForUniverse(payload) {
       const first=sheet.getRange(current.rowNumber,col),second=sheet.getRange(target.rowNumber,col);
       catalogUnitMembershipSetCell_(first,target.order,undo);
       catalogUnitMembershipSetCell_(second,current.order,undo);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(Number(first.getValue())!==target.order||Number(second.getValue())!==current.order)
         throw new Error('並び順の保存後照合に失敗しました。');
       catalogAudit_('UNIT_MEMBERSHIP',groupId+'_'+memberId,'REORDER',
@@ -122,7 +122,7 @@ function removeCatalogUnitMemberForUniverse(payload) {
       ctx.rows.filter(function(r){return r.order>current.order;}).forEach(function(r){
         catalogUnitMembershipSetCell_(sheet.getRange(r.rowNumber,col),r.order-1,undo);
       });
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(rowRange.getValues()[0].some(function(v){return v!==''&&v!==null;}))
         throw new Error('所属解除後の空行確認に失敗しました。');
       const verify=catalogUnitMembershipContext_(ss,groupId);

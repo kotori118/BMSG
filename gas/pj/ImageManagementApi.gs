@@ -5,7 +5,7 @@ const IMAGE_MGMT_RARITIES_ = Object.freeze(['SSR','SR','R','N']);
 const IMAGE_MGMT_MIME_EXT_ = Object.freeze({'image/jpeg':'jpg','image/png':'png'});
 
 function getImageManagementBootstrap() {
-  const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const core = universeOpenCore_();
   const members = imageMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.MEMBERS));
   const groups = imageMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.GROUPS));
   const groupNameById = {};
@@ -43,7 +43,7 @@ function imageMgmtGroupPhotoTargets_(groups) {
 }
 
 function getImageManagementStatus(memberId, rarity) {
-  const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const core = universeOpenCore_();
   const context = imageMgmtResolveMember_(core, memberId);
   const normalizedRarity = imageMgmtNormalizeRarity_(rarity);
   const row = imageMgmtFindImageRow_(core, context.memberId, normalizedRarity);
@@ -71,7 +71,7 @@ function saveImageManagementImage(payload) {
   let oldFileId = '';
   let dbUpdated = false;
   try {
-    const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+    const core = universeOpenCore_();
     const context = imageMgmtResolveMember_(core, payload.memberId);
     const rarity = imageMgmtNormalizeRarity_(payload.rarity);
     if (String(payload.groupName || '').trim() !== context.groupName) throw new Error('グループとメンバーの組み合わせが一致しません。');
@@ -99,7 +99,7 @@ function saveImageManagementImage(payload) {
     if (!target) throw new Error('画像データの登録行を作成できませんでした。');
     targetCell = target.sheet.getRange(target.rowNumber, target.map.DriveFileID + 1);
     targetCell.setValue(newFile.getId());
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     if (String(targetCell.getDisplayValue()).trim() !== newFile.getId()) throw new Error('画像データの更新を確認できませんでした。');
     dbUpdated = true;
 
@@ -108,7 +108,7 @@ function saveImageManagementImage(payload) {
         DriveApp.getFileById(oldFileId).setTrashed(true);
       } catch (trashError) {
         targetCell.setValue(oldFileId);
-        SpreadsheetApp.flush();
+        universeSaveNow_();
         dbUpdated = false;
         try { newFile.setTrashed(true); } catch (ignore) {}
         throw new Error('古い画像を安全に整理できなかったため、差し替えを取り消しました。');
@@ -140,7 +140,7 @@ function repairImageManagementData(userId) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+    const core = universeOpenCore_();
     const members = imageMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.MEMBERS));
     const groups = imageMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.GROUPS));
     const groupNameById = {};
@@ -197,7 +197,7 @@ function repairImageManagementData(userId) {
         updated++;
       }
     });
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     clearUniverseImageRepairCaches_();
     if (changes.length) universeServiceAudit_('IMAGE', 'REPAIR', 'REPAIR', null, {changes:changes}, userId);
     return {ok:true, updated:updated, warnings:warnings, message:'画像データを修復しました。'};
@@ -298,7 +298,7 @@ function imageMgmtEnsureMemberRows_(core, memberId) {
     }
     sheet.getRange(startRow, 1, rows.length, table.headers.length).setValues(rows);
     for (let i=0;i<rows.length;i++) appendedRows.push(startRow+i);
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     reservations.forEach(function(reservation){finalizeUniverseIdReservation_(reservation,true,'09_Images不足行作成完了');});
   } catch (error) {
     appendedRows.slice().sort(function(a,b){return b-a;}).forEach(function(rowNumber){try{if(rowNumber<=sheet.getLastRow())sheet.deleteRow(rowNumber);}catch(ignore){}});
@@ -370,7 +370,7 @@ function saveGroupPhotoManagement(payload) {
   let targetCell = null;
   let dbUpdated = false;
   try {
-    const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+    const core = universeOpenCore_();
     const groupName = String(payload.groupName || '').trim();
     const groups = imageMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.GROUPS));
     if (!groupName || imageMgmtGroupPhotoTargets_(groups).indexOf(groupName) < 0) {
@@ -397,7 +397,7 @@ function saveGroupPhotoManagement(payload) {
     const target = existing || imageMgmtAppendGroupRow_(core, groupName);
     targetCell = target.sheet.getRange(target.rowNumber, target.map.DriveFileID + 1);
     targetCell.setValue(newFile.getId());
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     if (String(targetCell.getDisplayValue()).trim() !== newFile.getId()) throw new Error('グループ写真の登録を確認できませんでした。');
     dbUpdated = true;
 
@@ -406,7 +406,7 @@ function saveGroupPhotoManagement(payload) {
         DriveApp.getFileById(oldFileId).setTrashed(true);
       } catch (trashError) {
         targetCell.setValue(oldFileId);
-        SpreadsheetApp.flush();
+        universeSaveNow_();
         dbUpdated = false;
         try { newFile.setTrashed(true); } catch (ignore) {}
         throw new Error('古い画像を安全に整理できなかったため、差し替えを取り消しました。');
@@ -460,7 +460,7 @@ function imageMgmtAppendGroupRow_(core, groupName) {
     const rowNumber = table.rows.reduce(function(maxRow, row){ return Math.max(maxRow, row.rowNumber); }, 1) + 1;
     if (rowNumber > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), rowNumber - sheet.getMaxRows());
     sheet.getRange(rowNumber, 1, 1, table.headers.length).setValues([values]);
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     finalizeUniverseIdReservation_(reservation, true, '09_Images グループ写真行作成完了');
     return {sheet: sheet, rowNumber: rowNumber, map: table.map, record: {}};
   } catch (error) {

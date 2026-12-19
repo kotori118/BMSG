@@ -86,7 +86,7 @@ function saveKaraokeFavoriteSet(payload) {
 }
 
 function getKaraokeFavoriteCoreSnapshot_() {
-  const spreadsheet = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const spreadsheet = universeOpenCore_();
   return {
     groups: readKaraokeFavoriteSheetObjects_(spreadsheet, UNIVERSE_CONFIG.SHEETS.GROUPS),
     members: readKaraokeFavoriteSheetObjects_(spreadsheet, UNIVERSE_CONFIG.SHEETS.MEMBERS),

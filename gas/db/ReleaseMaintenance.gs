@@ -42,13 +42,13 @@ function releaseAppendInLock_(ss, release) {
   const values = new Array(t.header.length).fill('');
   values[t.map.CDTitle] = release.cdTitle; values[t.map.Form] = release.form; values[t.map.ReleaseDate] = release.releaseDate;
   const rowNumber = appendStyledRow_(t.sheet, values);
-  SpreadsheetApp.flush();
+  universeSaveNow_();
   assertUniverseServiceRow_(t.sheet, rowNumber, values, [t.map.CDTitle, t.map.Form, t.map.ReleaseDate], 'リリース');
   return { sheet:t.sheet, rowNumber:rowNumber, width:values.length };
 }
 function releaseUndoAppend_(added) {
   if (!added) return;
-  try { added.sheet.getRange(added.rowNumber, 1, 1, added.width).clearContent(); SpreadsheetApp.flush(); } catch (e) {}
+  try { added.sheet.getRange(added.rowNumber, 1, 1, added.width).clearContent(); universeSaveNow_(); } catch (e) {}
 }
 
 /** 曲の保存と一緒に新しいリリースを足す。曲の CDタイトル・形態・リリース日はリリースに合わせる。 */

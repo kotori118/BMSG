@@ -51,7 +51,7 @@ function catalogRequiredString_(value,name,max) {
   return v;
 }
 function catalogAudit_(kind,id,action,before,after,actor) {
-  const ss=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+  const ss=universeOpenLog_();
   const sheet=ss.getSheetByName('CATALOG_Audit');
   if(!sheet)throw new Error('CATALOG_Auditが未準備です。');
   const t=readTable_(sheet);
@@ -78,7 +78,7 @@ function catalogWriteRecord_(table,row,updates,kind,action,actor) {
       sheet.getRange(row.rowNumber,col.column).setValue(col.newValue);
       applied.push(col);
     });
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     columns.forEach(col=>{
       const actual=sheet.getRange(row.rowNumber,col.column).getValue();
       if(String(actual)!==String(col.newValue))
@@ -92,7 +92,7 @@ function catalogWriteRecord_(table,row,updates,kind,action,actor) {
     applied.reverse().forEach(col=>{
       try{sheet.getRange(row.rowNumber,col.column).setValue(col.oldValue);}catch(ignore){}
     });
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     throw e;
   }
 }
@@ -108,7 +108,7 @@ function catalogSchemaStatus_(ss){
     const present=sheet.getRange(1,1,1,Math.max(1,sheet.getLastColumn())).getDisplayValues()[0];
     headers.filter(k=>present.indexOf(k)<0 && !(name===UNIVERSE_CONFIG.SHEETS.SONGS && present.includes('ArtistID'))).forEach(k=>missing.push(name+'.'+k));
   });
-  const audit=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID).getSheetByName('CATALOG_Audit');
+  const audit=universeOpenLog_().getSheetByName('CATALOG_Audit');
   if(!audit)missing.push('Log.CATALOG_Audit');
   else {
     const actual=audit.getRange(1,1,1,Math.max(1,audit.getLastColumn())).getDisplayValues()[0];
@@ -145,7 +145,7 @@ function migrateCatalogManagementSchemaForUniverse(payload){
   return withSharedWriterLock_('カタログスキーマ移行',function(){
     const ss=openCoreSpreadsheet_();
     if(catalogSchemaStatus_(ss).ready)return {ok:true,alreadyReady:true};
-    const existingAudit=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID).getSheetByName('CATALOG_Audit');
+    const existingAudit=universeOpenLog_().getSheetByName('CATALOG_Audit');
     if(existingAudit) {
       const h=existingAudit.getRange(1,1,1,Math.max(1,existingAudit.getLastColumn())).getDisplayValues()[0];
       const required=['AuditID','EntityType','EntityID','Action','BeforeJSON','AfterJSON','ActorEmail','OccurredAt','Source'];
@@ -191,13 +191,13 @@ function migrateCatalogManagementSchemaForUniverse(payload){
         s.sheet.getRange(r.rowNumber,s.map.SoloMemberID+1).setValue(ids[solo.member]);
       }
     });
-    const log=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+    const log=universeOpenLog_();
     if(!log.getSheetByName('CATALOG_Audit')){
       const sh=log.insertSheet('CATALOG_Audit');
       sh.getRange(1,1,1,9).setValues([['AuditID','EntityType','EntityID','Action','BeforeJSON','AfterJSON','ActorEmail','OccurredAt','Source']]);
       sh.setFrozenRows(1);
     }
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     const status=catalogSchemaStatus_(ss);
     if(!status.ready)throw new Error('スキーマ確認に失敗: '+status.missing.join(', '));
     catalogAudit_('SCHEMA','V1','MIGRATE',null,{schema:status,backupId:backup},actor);
@@ -269,7 +269,7 @@ function createCatalogGroupForUniverse(payload){
       vals[t.map.DisplayOrder]=t.rows.reduce((n,r)=>Math.max(n,Number(r.values[t.map.DisplayOrder])||0),0)+1;
       vals[t.map.RecordStatus]='ACTIVE';
       row=appendStyledRow_(t.sheet,vals);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(id_(t.sheet.getRange(row,t.map.GroupID+1).getValue())!==reservation.issuedId)throw new Error('保存確認に失敗しました。');
       catalogAudit_('GROUP',reservation.issuedId,'CREATE',null,{name,kind,color},actor);
       finalizeIdReservation_(reservation,true,'サイト登録完了: '+name);
@@ -332,7 +332,7 @@ function createCatalogMemberForUniverse(payload){
       rows.push({sheet:gm.sheet,row:appendStyledRow_(gm.sheet,mem)});
       const profile=new Array(p.header.length).fill('');profile[p.map.MemberID]=res.issuedId;
       rows.push({sheet:p.sheet,row:appendStyledRow_(p.sheet,profile)});
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(id_(m.sheet.getRange(rows[0].row,m.map.MemberID+1).getValue())!==res.issuedId)throw new Error('MemberIDの保存確認に失敗しました。');
       catalogAudit_('MEMBER',res.issuedId,'CREATE',null,{name,primaryGroupId:groupId,color},actor);
       finalizeIdReservation_(res,true,'サイト登録完了: '+name);
@@ -374,7 +374,7 @@ function addCatalogUnitMemberForUniverse(payload){
     let row=0;
     try{
       row=appendStyledRow_(gm.sheet,v);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(id_(gm.sheet.getRange(row,gm.map.MemberID+1).getValue())!==memberId)throw new Error('所属の保存確認に失敗しました。');
       catalogAudit_('UNIT_MEMBERSHIP',groupId+'_'+memberId,'CREATE',null,{groupId,memberId},actor);
       return {ok:true,groupId,memberId};
@@ -407,7 +407,7 @@ function catalogSongDeletePlan_(ss,songId) {
   });
   const skip={};
   [UNIVERSE_CONFIG.SHEETS.SONGS].concat(children.map(function(x){return x[0];})).forEach(function(k){skip[k]=true;});
-  const log=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+  const log=universeOpenLog_();
   const pattern=new RegExp('(^|[^0-9])'+songId+'([^0-9]|$)');
   function inspect(sheet) {
     if(sheet.getLastRow()<2||sheet.getLastColumn()<1)return;
@@ -467,7 +467,7 @@ function deleteCatalogSongForUniverse(payload) {
     catalogAudit_('SONG',songId,'DELETE_BEGIN',{title:plan.title,related:plan.counts},null,actor);
     try {
       snapshots.forEach(function(snap){snap.range.clearContent();});
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       snapshots.forEach(function(snap){
         if(snap.range.getValues()[0].some(function(v){return v!==''&&v!==null;}))
           throw new Error(snap.label+' '+snap.row+'行の削除後照合に失敗しました。');
@@ -482,7 +482,7 @@ function deleteCatalogSongForUniverse(payload) {
           snap.range.setValues([snap.values.map(function(v,i){return snap.formulas[i]||v;})]);
         }catch(e){failures.push(snap.label+': '+e.message);}
       });
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       throw new Error('削除を中止しました: '+error.message+(failures.length?'／復旧失敗: '+failures.join(' / '):''));
     }
   });

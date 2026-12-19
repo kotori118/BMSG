@@ -1,0 +1,164 @@
+// シートの形の切り替え（旧の形 ↔ 新しい形）を、サイトの側から確かめる。
+// 新しい形のシートを、コードが前から使っている「旧の名前の表」に見せる層（gas/pj/SchemaLayer.gs）が、
+// 読み・書きのどちらでも旧の形と同じ結果になるか、書き込みが安全かを見る。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadGas, FakeSpreadsheet } from './helpers/fake-gas.mjs';
+import { READ_SCENARIOS, WRITE_SCENARIOS, runScenario, diffParity } from './helpers/schema-parity.mjs';
+import * as fx from './fixtures/schema-books.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ids = {
+  member: 'M101', member2: 'M102', memberName: 'SOTA', guest: 'M901', group: 'G1', group2: 'G2', groupName: 'BE:FIRST', unit: 'U9',
+  song: '1001', song2: '1002', cd: 'Shining One',
+  timerValues: { M101: 1, M102: 2, M103: 3, M104: 4, M105: 5, M106: 6 },
+};
+const props = { UNIVERSE_CATALOG_BACKUP_ID: 'BK_CORE', UNIVERSE_CATALOG_LOG_BACKUP_ID: 'BK_LOG' };
+const book = (id, tabs) => new FakeSpreadsheet(id, tabs);
+const legacyBooks = () => ({
+  [fx.CORE_ID]: book(fx.CORE_ID, fx.oldCoreTabs()), [fx.LOG_ID]: book(fx.LOG_ID, fx.oldLogTabs()),
+  BK_CORE: book('BK_CORE', fx.oldCoreTabs()), BK_LOG: book('BK_LOG', fx.oldLogTabs()),
+});
+const modernBooks = () => ({
+  [fx.CORE_ID]: book(fx.CORE_ID, fx.newCoreTabs()), [fx.LOG_ID]: book(fx.LOG_ID, fx.newLogTabs()),
+  BK_CORE: book('BK_CORE', fx.newCoreTabs()), BK_LOG: book('BK_LOG', fx.newLogTabs()),
+});
+const logicalNames = [...Object.keys(fx.oldCoreTabs()).map((n) => ['core', n]), ...fx.LOG_TABLE_NAMES.map(([o]) => ['log', o])];
+const run = (src, ctx) => vm.runInContext(src, ctx);
+const physicalWrites = (b) => b.sheets.reduce((n, s) => n + s.writes, 0);
+
+test('新しい形のシートから作った旧の名前の表は、旧の形のシートと同じ中身になる', () => {
+  const legacy = loadGas({ root, books: legacyBooks() });
+  const modern = loadGas({ root, books: modernBooks() });
+  const names = run('Object.keys(schemaVirtualByName_())', modern);
+  assert.ok(names.length >= 12);
+  const read = (ctx, n) => JSON.stringify(run(`universeOpenCore_().getSheetByName(${JSON.stringify(n)}).getDataRange().getValues().map(function(r){return r.map(schemaCellKey_);})`, ctx));
+  for (const n of names) assert.equal(read(modern, n), read(legacy, n), n);
+});
+
+test('読んでそのまま保存しても、新しい形のシートは1か所も書きかわらない', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run('(function(){var b=universeOpenCore_();Object.keys(schemaVirtualByName_()).forEach(function(n){var s=b.getSheetByName(n);s.load_();s.touch_();});universeFlushBooks_();})()', ctx);
+  assert.equal(physicalWrites(books[fx.CORE_ID]), 0);
+});
+
+test('読むだけの操作は、旧の形と新しい形で同じ値を返す', () => {
+  const steps = READ_SCENARIOS('U001', ids);
+  const a = runScenario({ root, makeBooks: legacyBooks, steps, logicalNames, props });
+  const b = runScenario({ root, makeBooks: modernBooks, steps, logicalNames, props });
+  a.results.forEach((r, i) => assert.ok(r.ok, `${steps[i][0]}: ${r.error && r.error.message}`));
+  assert.deepEqual(diffParity(a, b), []);
+});
+
+// 旧と新で、わざと違うところ（見た目にもサイトの動きにも出ない）
+//  - 新しく登録するゲストの ID は、新しい形では M をつける（M914）
+//  - CD に入っていない曲の表題曲の印は、旧は FALSE、新は空（どちらも「表題曲ではない」）
+//  - 歌唱秒数の表に、値のない曲の空の行を作らない
+function alignKnownDifferences(state) {
+  const s = JSON.parse(JSON.stringify(state));
+  const guestId = (v) => (typeof v === 'string' && /^9\d\d$/.test(v) ? 'M' + v : v);
+  for (const name of ['03_Guests', 'CATALOG_Audit', 'IDRegistry']) s[name] = s[name].map((r) => r.map(guestId));
+  const songs = s['06_Songs'], h = songs[0];
+  const cd = h.indexOf('CDTitle'), title = h.indexOf('IsTitleTrack');
+  s['06_Songs'] = songs.map((r, i) => (i && !r[cd] && r[title] === 'FALSE' ? Object.assign(r.slice(), { [title]: '' }) : r));
+  const m = s['10_PerformanceMetrics'];
+  s['10_PerformanceMetrics'] = m.filter((r, i) => i < 2 || r.slice(1).some((v) => v !== ''));
+  s['10_PerformanceMetrics'] = s['10_PerformanceMetrics'].slice(0, 2).concat(s['10_PerformanceMetrics'].slice(2).sort((x, y) => String(x[0]).localeCompare(String(y[0]))));
+  return s;
+}
+
+test('書き込む操作は、旧の形と新しい形で同じ結果になり、そのあと読んでも同じ', () => {
+  const steps = [...WRITE_SCENARIOS('U001', ids), ...READ_SCENARIOS('U001', ids)];
+  const a = runScenario({ root, makeBooks: legacyBooks, steps, logicalNames, props });
+  const b = runScenario({ root, makeBooks: modernBooks, steps, logicalNames, props });
+  a.results.forEach((r, i) => assert.ok(r.ok, `step ${i}: ${r.error && r.error.message}`));
+  b.results.forEach((r, i) => assert.ok(r.ok, `step ${i}: ${r.error && r.error.message}`));
+  // 旧の形では、書き直した行の ID が数として入る（列が文字の書式でないため）。新しい形は文字のまま。
+  const guest = (x) => JSON.parse(JSON.stringify(x, (k, v) => {
+    if (/ID$/.test(k) && typeof v === 'number') return String(v);
+    if (k === 'IsTitleTrack' && v === false) return '';
+    return v;
+  }).replace(/\\"(\w*ID)\\":(\d+)/g, '\\"$1\\":\\"$2\\"').replace(/(\\?)"9(1[4-9])\1"/g, '$1"M9$2$1"'));
+  a.results.forEach((r, i) => assert.deepEqual(guest(b.results[i]), guest(r), `step ${i}`));
+  assert.deepEqual(alignKnownDifferences(b.state), alignKnownDifferences(a.state));
+});
+
+test('新しい形への書き込み：ID と日付は文字で入り、新しい CD は CD の ID をもらう', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books, props });
+  const rel = ctx.__call('saveSongLyricsManagementRelease', { userId: 'U001', action: 'ADD', release: { cdTitle: 'Brand New CD', form: 'アルバム', releaseDate: '2026-12-24' } });
+  assert.ok(rel.ok, rel.error && rel.error.message);
+  const song = ctx.__call('saveNewSongLyricsManagement', { userId: 'U001', song: { title: 'New Song', artist: 'G1', releaseDate: '2026-12-24', form: 'アルバム', cdTitle: 'Brand New CD', partAnalysis: '6人' }, credits: { lyricists: 'X', composers: 'Y', choreographers: '' }, rawLyrics: '[ALL]\nみんな' });
+  assert.ok(song.ok, song.error && song.error.message);
+  const core = books[fx.CORE_ID];
+  const cds = core.tab('07_CD').dump();
+  const cd = cds.find((r) => r[1] === 'Brand New CD');
+  assert.match(cd[0], /^CD\d{3}$/);
+  assert.equal(cd[3], '2026-12-24');
+  const songs = core.tab('06_曲').dump();
+  const row = songs.find((r) => r[1] === 'New Song');
+  assert.equal(typeof row[0], 'string');
+  assert.equal(row[3], '2026-12-24');
+  const track = core.tab('08_収録').dump().find((r) => r[0] === row[0]);
+  assert.deepEqual([track[1], typeof track[0]], [cd[0], 'string']);
+  const part = core.tab('10_歌唱パート').dump().find((r) => r[0] === row[0]);
+  assert.ok(part.includes('全員'));
+});
+
+test('読んだあとにシートが変わっていたら、保存をやめる', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run("universeOpenCore_().getSheetByName('02_Members').getDataRange().getValues()", ctx);
+  const people = books[fx.CORE_ID].tab('02_人');
+  people.cells[1][1] = 'ほかの人が直した';
+  const before = people.writes;
+  const msg = run("(function(){var s=universeOpenCore_().getSheetByName('02_Members');s.getRange(2,s.getDataRange().getValues()[0].indexOf('DisplayName')+1).setValue('X');try{universeFlushBooks_();return '';}catch(e){return e.message;}})()", ctx);
+  assert.match(msg, /保存をやめました/);
+  assert.equal(people.writes, before);
+  assert.equal(people.cells[1][1], 'ほかの人が直した');
+});
+
+test('途中でうまくいかなかった操作は、シートに何も残さない', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books, props });
+  const res = ctx.__call('saveSongLyricsManagementInfo', { userId: 'U001', songId: '1001', song: { title: 'X', artist: 'G1', releaseDate: '2021-08-17', form: 'シングル', cdTitle: 'ない CD', isTitleTrack: true, partAnalysis: '6人' } });
+  assert.equal(res.ok, false);
+  assert.equal(physicalWrites(books[fx.CORE_ID]), 0);
+  const again = ctx.__call('getLyricsSong', '1001');
+  assert.ok(again.ok);
+  assert.equal(again.data.song ? again.data.song.title || again.data.song.Title : 'Shining One', 'Shining One');
+});
+
+test('新しいタブがそろっていないときは、切り替えの途中として止まる', () => {
+  const tabs = fx.newCoreTabs();
+  delete tabs['11_歌唱秒数'];
+  const ctx = loadGas({ root, books: { [fx.CORE_ID]: book(fx.CORE_ID, tabs), [fx.LOG_ID]: book(fx.LOG_ID, fx.newLogTabs()) } });
+  const res = ctx.__call('getLyricsCatalog');
+  assert.equal(res.ok, false);
+  assert.match(res.error.message, /切り替えの途中/);
+});
+
+test('切り替える前の控えからは、新しい形のシートへ戻さない', () => {
+  const books = { ...modernBooks(), OLD_CORE: book('OLD_CORE', fx.oldCoreTabs()), OLD_LOG: book('OLD_LOG', fx.oldLogTabs()) };
+  const ctx = loadGas({ root, books });
+  const msg = run("(function(){try{catalogMasterSnapshot_('OLD_CORE','OLD_LOG');return '';}catch(e){return e.message;}})()", ctx);
+  assert.match(msg, /切り替える前のもの/);
+});
+
+test('Log の名前と値の読みかえ：旧の名前で書くと、新しい名前と言葉で入る', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  const res = ctx.__call('registerSongLyricsGuest', { userId: 'U001', name: 'NEW GUEST' });
+  assert.ok(res.ok, res.error && res.error.message);
+  assert.equal(res.data.guestId, 'M914');
+  const reg = books[fx.LOG_ID].tab('共通_ID発行').dump();
+  const row = reg.find((r) => r.includes('M914'));
+  assert.ok(row.includes('ゲスト') && row.includes('確定'), JSON.stringify(row));
+  assert.ok(!row.includes('GUEST') && !row.includes('COMMITTED'));
+  const people = books[fx.CORE_ID].tab('02_人').dump().find((r) => r[0] === 'M914');
+  assert.equal(people[2], 'ゲスト');
+});

@@ -24,10 +24,10 @@ function catalogCommitCells_(edits,kind,id,action,before,after,actor){
       undo.push({cell:e.cell,value:old});e.cell.setValue(e.value);
       if(String(e.cell.getValue())!==String(e.value))throw new Error('保存内容の照合に失敗しました。');
     });
-    SpreadsheetApp.flush();catalogAudit_(kind,id,action,before,after,actor);return {ok:true};
+    universeSaveNow_();catalogAudit_(kind,id,action,before,after,actor);return {ok:true};
   }catch(error){
     const failed=[];undo.reverse().forEach(function(e){try{e.cell.setValue(e.value);if(String(e.cell.getValue())!==String(e.value))failed.push('復元照合');}catch(e2){failed.push(e2.message);}});
-    SpreadsheetApp.flush();throw new Error(error.message+(failed.length?'／復元失敗: '+failed.join(' / '):''));
+    universeSaveNow_();throw new Error(error.message+(failed.length?'／復元失敗: '+failed.join(' / '):''));
   }
 }
 /** Checks typed ID columns, singer tokens and structured references, never free-text lyrics. */
@@ -36,7 +36,7 @@ function catalogMaintenanceReferences_(ss,kind,id,skip){
   const blockers=[];
   const legacyId = /^(?:G|U|M)\d+$/.test(String(id)) ? String(id).slice(1) : String(id);
   function matchesRef_(v){ const text=id_(v); return text===id || text===legacyId; }
-  [ss,SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID)].forEach(function(book){
+  [ss,universeOpenLog_()].forEach(function(book){
     book.getSheets().forEach(function(sheet){
       if(['IDRegistry','CATALOG_Audit'].indexOf(sheet.getName())>=0)return;
       const t=readTable_(sheet);let count=0;
@@ -127,7 +127,7 @@ function maintainCatalogGroupForUniverse(payload){
     // Group IDs remain unchanged; Artist names in existing songs follow the renamed group.
     const songs=catalogTable_(ss,UNIVERSE_CONFIG.SHEETS.SONGS,['SongID']);if(songs.map.ArtistID==null)songs.rows.filter(function(r){return clean_(r.values[songs.map.Artist])===before.GroupName;}).forEach(function(r){edits.push.apply(edits,catalogEditCells_(songs,r,{Artist:name}));});
     if(name!==before.GroupName){
-      const log=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+      const log=universeOpenLog_();
       log.getSheets().forEach(function(sheet){if(sheet.getName()==='CATALOG_Audit')return;const tab=readTable_(sheet);if(tab.map.Course==null)return;tab.rows.forEach(function(r){if(String(r.values[tab.map.Course]).toUpperCase()===before.GroupName.toUpperCase())edits.push.apply(edits,catalogEditCells_(tab,r,{Course:name.toUpperCase()}));});});
     }
     if(id===UNIVERSE_CONFIG.GROUP_IDS.BE_FIRST&&name!==before.GroupName)throw new Error('BE:FIRSTは分析の基準名のため変更できません。');
@@ -222,7 +222,7 @@ function catalogAdaptAuditHistory_(row,refs){
 }
 
 function getCatalogAuditHistoryForUniverse(payload){
-  catalogRequireUser_(payload);const sheet=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID).getSheetByName('CATALOG_Audit');
+  catalogRequireUser_(payload);const sheet=universeOpenLog_().getSheetByName('CATALOG_Audit');
   if(!sheet)return {ok:true,rows:[],nextOffset:null};const offset=Math.max(0,Number(payload.offset)||0),last=sheet.getLastRow()-offset;
   const start=Math.max(2,last-49);if(last<2)return {ok:true,rows:[],nextOffset:null};
   const header=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
@@ -240,7 +240,7 @@ function createCatalogBackupsForUniverse(payload){
   return withSharedWriterLock_('Core／Logバックアップ',function(){
     const folder=DriveApp.getFolderById('1YD-Df-gJPyes1fCRFYsOj5kL4YLidTyq'),stamp=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyyMMdd_HHmmss'),copies=[];
     try{
-      [UNIVERSE_CONFIG.CORE_DB_ID,UNIVERSE_CONFIG.LOG_DB_ID].forEach(function(id,i){const file=DriveApp.getFileById(id).makeCopy('BMSG_Universe_'+(i?'Log':'Core')+'_BACKUP_'+stamp,folder);const ss=SpreadsheetApp.openById(file.getId());if(!ss.getSheetByName(i?'IDRegistry':UNIVERSE_CONFIG.SHEETS.PROFILES))throw new Error('バックアップの照合に失敗しました。');copies.push(file.getId());});
+      [UNIVERSE_CONFIG.CORE_DB_ID,UNIVERSE_CONFIG.LOG_DB_ID].forEach(function(id,i){const file=DriveApp.getFileById(id).makeCopy('BMSG_Universe_'+(i?'Log':'Core')+'_BACKUP_'+stamp,folder);const ss=universeOpenBook_(file.getId(),i?'log':'core');if(!ss.getSheetByName(i?'IDRegistry':UNIVERSE_CONFIG.SHEETS.PROFILES))throw new Error('バックアップの照合に失敗しました。');copies.push(file.getId());});
       const entry={createdAt:new Date().toISOString(),coreId:copies[0],logId:copies[1],actor:actor};
       const props=PropertiesService.getScriptProperties();props.setProperty('UNIVERSE_CATALOG_BACKUP_ID',entry.coreId);props.setProperty('UNIVERSE_CATALOG_LOG_BACKUP_ID',entry.logId);props.setProperty('UNIVERSE_CATALOG_BACKUP_HISTORY',JSON.stringify([entry].concat(catalogBackupHistory_()).slice(0,10)));
       return {ok:true,backup:entry};
@@ -285,7 +285,9 @@ function catalogMasterTargets_(){
   return [UNIVERSE_CONFIG.SHEETS.GROUPS,UNIVERSE_CONFIG.SHEETS.MEMBERS,UNIVERSE_CONFIG.SHEETS.GUESTS,UNIVERSE_CONFIG.SHEETS.GROUP_MEMBERS,UNIVERSE_CONFIG.SHEETS.PROFILES,UNIVERSE_CONFIG.SHEETS.SONGS,UNIVERSE_CONFIG.SHEETS.SONG_CREDITS,UNIVERSE_CONFIG.SHEETS.LYRICS_PARTS,UNIVERSE_CONFIG.SHEETS.IMAGES,UNIVERSE_CONFIG.SHEETS.PERFORMANCE_METRICS,UNIVERSE_CONFIG.SHEETS.RELEASES].map(function(name){return {book:'core',name:name};}).concat([{book:'core',name:'ProfileSettings'}]);
 }
 function catalogMasterSnapshot_(coreId,logId){
-  const books={core:SpreadsheetApp.openById(coreId),log:SpreadsheetApp.openById(logId)};
+  const books={core:universeOpenBook_(coreId,'core'),log:universeOpenBook_(logId,'log')};
+  // 切り替え前（旧の形）の控えは、ゲストの番号などが今と違うので戻さない
+  if(universeIsNewFormatBook_(openCoreSpreadsheet_())&&(!universeIsNewFormatBook_(books.core)||!universeIsNewFormatBook_(books.log)))throw new Error('この控えはシートの形を切り替える前のものなので、戻せません。');
   return catalogMasterTargets_().map(function(target){
     // Only independent historical backups may carry definitions in their old Log location.
     let sheet=books[target.book].getSheetByName(target.name);
@@ -338,17 +340,17 @@ function catalogValidateRestoreSnapshot_(snapshot){
   // Histories are retained, so a snapshot may not silently undo their current group labels.
   const groupTable=byName[UNIVERSE_CONFIG.SHEETS.GROUPS],nameCol=groupTable.values[0].indexOf('GroupName'),names=new Set(groupTable.values.slice(1).map(function(r){return String(r[nameCol]||'').toUpperCase();}));
   const current=catalogTable_(openCoreSpreadsheet_(),UNIVERSE_CONFIG.SHEETS.GROUPS,['GroupName']),currentNames=new Set(current.rows.map(function(r){return String(r.values[current.map.GroupName]).toUpperCase();}));
-  SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID).getSheets().forEach(function(sheet){const t=readTable_(sheet);if(t.map.Course==null)return;t.rows.forEach(function(r){const course=String(r.values[t.map.Course]||'').toUpperCase();if(currentNames.has(course)&&!names.has(course))throw new Error('復元するとクイズ履歴のグループ名が不整合になります。');});});
+  universeOpenLog_().getSheets().forEach(function(sheet){const t=readTable_(sheet);if(t.map.Course==null)return;t.rows.forEach(function(r){const course=String(r.values[t.map.Course]||'').toUpperCase();if(currentNames.has(course)&&!names.has(course))throw new Error('復元するとクイズ履歴のグループ名が不整合になります。');});});
 }
 function catalogWriteMasterSnapshot_(snapshot){
   snapshot.forEach(function(t){
-    const book=SpreadsheetApp.openById(t.book==='core'?UNIVERSE_CONFIG.CORE_DB_ID:UNIVERSE_CONFIG.LOG_DB_ID),sheet=requireSheet_(book,t.name),rows=t.values.length,cols=t.values[0].length;
+    const book=t.book==='core'?openCoreSpreadsheet_():universeOpenLog_(),sheet=requireSheet_(book,t.name),rows=t.values.length,cols=t.values[0].length;
     if(sheet.getMaxRows()<rows)sheet.insertRowsAfter(sheet.getMaxRows(),rows-sheet.getMaxRows());
     if(sheet.getMaxColumns()<cols)sheet.insertColumnsAfter(sheet.getMaxColumns(),cols-sheet.getMaxColumns());
     sheet.getDataRange().clearContent();
     const input=t.values.map(function(row,r){return row.map(function(v,c){return t.formulas[r]&&t.formulas[r][c]|| (typeof v==='string'&&v.charAt(0)==='='?"'"+v:v);});});
     sheet.getRange(1,1,rows,cols).setValues(input);
-  });SpreadsheetApp.flush();
+  });universeSaveNow_();
 }
 function restoreCatalogMasterDataForUniverse(payload){
   const actor=catalogRequireUser_(payload),entry=catalogBackupHistory_().find(function(b){return b.coreId===payload.backupId;});
@@ -372,7 +374,7 @@ function restoreCatalogMasterDataForUniverse(payload){
 /** Removed image files remain recoverable but must never be reattached by repair. */
 function getRetiredCatalogImageFileIdsForUniverse(payload){
   requireUniverseServiceUser_((payload||{}).userId);
-  const sheet=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID).getSheetByName('CATALOG_Audit');if(!sheet)return [];
+  const sheet=universeOpenLog_().getSheetByName('CATALOG_Audit');if(!sheet)return [];
   const t=readTable_(sheet),retired=new Set();
   t.rows.forEach(function(r){const action=String(r.values[t.map.Action]||''),kind=String(r.values[t.map.EntityType]||'');
     if(kind==='IMAGE'&&action==='DELETE'){let before;try{before=JSON.parse(String(r.values[t.map.BeforeJSON]||'null'));}catch(e){throw new Error('画像削除履歴を確認できません。修復は中止します。');}if(before&&before.DriveFileID)retired.add(String(before.DriveFileID));}

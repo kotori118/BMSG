@@ -148,7 +148,7 @@ function auditCatalogDatabaseForUniverse(payload) {
   });
   const legacy=tabs.filter(function(t){return t.category==='LEGACY_INPUT';}).map(function(t){return t.name;});
   const review=tabs.filter(function(t){return t.category==='REVIEW_ARCHIVE';}).map(function(t){return t.name;});
-  const log=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+  const log=universeOpenLog_();
   // カバー企画・推しセット（ログ DB）が消えた曲・グループ・メンバーを指していないか
   const coverSheet=log.getSheetByName(UNIVERSE_CONFIG.SHEETS.COVER_PROJECTS);
   if(coverSheet){const cover=readTable_(coverSheet);cover.rows.forEach(function(r){

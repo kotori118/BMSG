@@ -186,7 +186,7 @@ function saveSongInfoInLock_(ss, songId, song, release, userId) {
       if (creditRowNumber) creditsSheet.getRange(creditRowNumber, 1, 1, afterCredit.length).setValues([afterCredit]);
       else { creditRowNumber = appendStyledRow_(creditsSheet, afterCredit); appendedCredit = true; }
     }
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     assertUniverseServiceRow_(sheet, row, afterSong, [table.map.SongID,table.map.Title,table.map.ArtistID == null ? table.map.Artist : table.map.ArtistID,table.map.ReleaseDate,table.map.Form,table.map.CDTitle,table.map.IsTitleTrack], '楽曲情報');
     if (afterCredit) assertUniverseServiceRow_(creditsSheet, creditRowNumber, afterCredit, [creditsTable.map.SongID,creditsTable.map.Title], '楽曲クレジット');
     if (release) universeServiceAuditRelease_(release, userId);
@@ -199,7 +199,7 @@ function saveSongInfoInLock_(ss, songId, song, release, userId) {
       if (appendedCredit && creditRowNumber <= creditsSheet.getLastRow()) creditsSheet.deleteRow(creditRowNumber);
       else if (beforeCredit) creditsSheet.getRange(creditRowNumber, 1, 1, beforeCredit.length).setValues([beforeCredit]);
     } catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     throw universeServiceRollbackError_(error, rollbackErrors);
   }
 }
@@ -234,7 +234,7 @@ function saveSongCreditsForUniverse(payload) {
     try {
       if (rowNumber) sheet.getRange(rowNumber, 1, 1, after.length).setValues([after]);
       else rowNumber = appendStyledRow_(sheet, after);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       assertUniverseServiceRow_(sheet, rowNumber, after, [table.map.SongID,table.map.Title,table.map.Lyricists,table.map.Composers,table.map.Choreographers].filter(index => index != null), '楽曲クレジット');
       universeServiceAudit_('SONG', songId, 'EDIT_CREDITS', universeServiceRowRecord_(table.header, before), universeServiceRowRecord_(table.header, after), payload.userId);
       return { ok:true, songId:songId };
@@ -244,7 +244,7 @@ function saveSongCreditsForUniverse(payload) {
         if (before) sheet.getRange(rowNumber, 1, 1, before.length).setValues([before]);
         else if (rowNumber && rowNumber <= sheet.getLastRow()) sheet.deleteRow(rowNumber);
       } catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       throw universeServiceRollbackError_(error, rollbackErrors);
     }
   });
@@ -413,7 +413,7 @@ function registerGuestCore_(ss, name, context) {
       values[guestTable.map.DisplayName] = name;
       appendedRow = appendStyledRow_(guestSheet, values);
     }
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     const verify = readTable_(guestSheet).rows.filter(function(r){
       return id_(r.values[guestTable.map.GuestID]) === reservation.issuedId && clean_(r.values[guestTable.map.DisplayName]) === name;
     });
@@ -507,7 +507,7 @@ function createSongWithPartsCore_(ss, song, credits, parsedParts, context) {
       const metric=ensurePerformanceMetricRowForSong_(ss,reservation.issuedId);
       if(metric.created)rollback.push({sheet:metric.sheet,row:metric.row});
     }
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     const verifySongs = readTable_(songsSheet).rows.filter(function(r){ return id_(r.values[songsTable.map.SongID]) === reservation.issuedId; });
     const verifyPartsTable = readTable_(partsSheet);
     const verifyParts = verifyPartsTable.rows.filter(function(r){ return id_(r.values[verifyPartsTable.map.SongID]) === reservation.issuedId; });
@@ -558,7 +558,7 @@ function replaceSongPartsCore_(ss, songId, incoming) {
       values[table.map.Lyrics] = part.lyrics;
       appendStyledRow_(sheet, values);
     });
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     const verify = readTable_(sheet);
     const rows = verify.rows.filter(function(r){ return id_(r.values[verify.map.SongID]) === songId; });
     if (rows.length !== normalized.length) throw new Error('歌詞保存後の照合に失敗しました。');
@@ -572,7 +572,7 @@ function replaceSongPartsCore_(ss, songId, incoming) {
       while (values.length < restoredTable.header.length) values.push('');
       appendStyledRow_(sheet, values);
     });
-    SpreadsheetApp.flush();
+    universeSaveNow_();
     throw e;
   }
 }

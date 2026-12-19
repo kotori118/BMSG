@@ -56,11 +56,14 @@ function universeApiHandle_(method, e) {
     universeRequestContext_.read = !!entry.read;
     wroteLog = !entry.read;
     const data = entry.fn.apply(null, request.args);
+    // 書き込みの操作で、まだシートへ書いていない Core の変更があれば書く（ふつうは鍵の中で書き終わっている）
+    if (!entry.read) universeFlushBooks_();
     if (wroteLog) invalidateLogReadCache_();
     // DB（歌詞・メンバー・画像など）を変える書き込みのあとは、保存した読み取りをまとめて無効にする
     if (!entry.read && !UNIVERSE_LOG_ONLY_ACTIONS_[request.action]) invalidateCoreReadCache_();
     return { ok: true, data: typeof data === 'undefined' ? null : data };
   } catch (error) {
+    universeDiscardBooks_();
     if (wroteLog) invalidateLogReadCache_();
     const code = error && error.universeApiCode;
     if (!code) console.error(error);

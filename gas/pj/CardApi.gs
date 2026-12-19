@@ -36,7 +36,7 @@ function drawTradingCard(userId, groupName) {
     const candidates = byRarity[rarity];
     const card = candidates[Math.floor(Math.random() * candidates.length)];
 
-    const log = SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+    const log = universeOpenLog_();
     const collectionSheet = requireUniverseSheet_(log, UNIVERSE_CONFIG.SHEETS.CARD_COLLECTIONS);
     let collected = getCachedCardCollectionIds_(uid);
     if (!collected) collected = readCardCollectionIdsFromRows_(readSheetObjects_(collectionSheet), uid);

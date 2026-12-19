@@ -7,7 +7,7 @@ const PROFILE_MGMT_UNGROUPED_ = 'BMSG POSSE';
  * PROFILE閲覧APIはREAD ONLYのまま維持し、書き込み責務をここへ分離する。
  */
 function getProfileManagementBootstrap() {
-  const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const core = universeOpenCore_();
   const members = profileMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.MEMBERS));
   const groups = profileMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.GROUPS));
   const settings = profileMgmtReadObjects_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.PROFILE_SETTINGS))
@@ -47,7 +47,7 @@ function getProfileManagementMember(memberId) {
   const id = asId_(memberId);
   if (!id) throw new Error('メンバーを選択してください。');
 
-  const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  const core = universeOpenCore_();
   const profileTable = profileMgmtReadTable_(core.getSheetByName(UNIVERSE_CONFIG.SHEETS.PROFILES), false);
   const row = profileTable.rows.find(function(item){ return asId_(item.record.MemberID) === id; });
   if (!row) throw new Error('プロフィールが見つかりません。');
@@ -76,7 +76,7 @@ function saveProfileManagementMember(payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const core = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+    const core = universeOpenCore_();
     const context = profileMgmtResolveMember_(core, memberId);
     if (context.groupName !== groupName) throw new Error('グループとメンバーの組み合わせが一致しません。');
 
@@ -105,7 +105,7 @@ function saveProfileManagementMember(payload) {
 
     try {
       updates.forEach(function(update){ sheet.getRange(row.rowNumber, update.column).setValue(update.value); });
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       const mismatched = updates.some(function(update){
         return !profileMgmtValuesEqual_(sheet.getRange(row.rowNumber, update.column).getValue(), update.value);
       });
@@ -124,7 +124,7 @@ function saveProfileManagementMember(payload) {
         try { sheet.getRange(row.rowNumber, update.column).setValue(update.previousValue); }
         catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
       });
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       clearUniverseProfileMutationCaches_(memberId);
       throw new Error((error && error.message ? error.message : String(error)) + (rollbackErrors.length ? '\n復元にも失敗しました: ' + rollbackErrors.join(' / ') : ''));
     }

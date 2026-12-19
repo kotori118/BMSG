@@ -92,7 +92,7 @@ function pfMgmtBackupGate_() {
       throw new Error(pair[0]+' は独立したバックアップを指定してください。');
     const file=DriveApp.getFileById(value);
     if(!file||!file.getName())throw new Error('バックアップにアクセスできません: '+pair[0]);
-    const backup=SpreadsheetApp.openById(value);
+    const backup=universeOpenBook_(value,pair[0]==='UNIVERSE_CATALOG_BACKUP_ID'?'core':'log');
     const required=pair[0]==='UNIVERSE_CATALOG_BACKUP_ID'?UNIVERSE_CONFIG.SHEETS.PROFILES:'IDRegistry';
     if(!backup.getSheetByName(required))throw new Error('バックアップに必要なタブがありません: '+required);
   });
@@ -146,7 +146,7 @@ function createCatalogProfileFieldForUniverse(payload) {
       };
       Object.keys(fields).forEach(function(key){values[state.settings.map[key]]=fields[key];});
       logRow=appendStyledRow_(log,values);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       const verify=pfMgmtRequireShape_(ss);
       if(verify.profile.map[reserved.issuedId]==null||
          !verify.settings.rows.some(function(r){return id_(r.values[verify.settings.map.ProfileID])===reserved.issuedId;}))
@@ -203,7 +203,7 @@ function setCatalogProfileFieldActiveForUniverse(payload) {
     const previous=cell.getValue();
     try{
       cell.setValue(payload.isActive);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(pfMgmtActive_(cell.getValue())!==payload.isActive)
         throw new Error('表示設定の保存後照合に失敗しました。');
       catalogAudit_('PROFILE_FIELD',id,payload.isActive?'RESTORE':'HIDE',

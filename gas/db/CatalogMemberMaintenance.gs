@@ -51,7 +51,7 @@ function moveCatalogMemberDisplayOrderForUniverse(payload) {
       memberMaintenanceCellWrite_(a,beforeZ,undos);
       memberMaintenanceCellWrite_(z,beforeA,undos);
       primaryLinks.forEach(function(link,i){memberMaintenanceCellWrite_(links.sheet.getRange(link.rowNumber,links.map.DisplayOrder+1),primaryOrders[1-i],undos);});
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       if(String(a.getValue())!==String(beforeZ)||String(z.getValue())!==String(beforeA))
         throw new Error('表示順の保存確認に失敗しました。');
       catalogAudit_('MEMBER',id,'REORDER',
@@ -117,7 +117,7 @@ function changeCatalogMemberPrimaryGroupForUniverse(payload) {
         undo.push(function(){range.setValues([values.map(function(v,i){return formulas[i]||v;})]);});
       }
       memberMaintenanceCellWrite_(mcell,gid,undo);
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       const latest=readTable_(sh);
       const hasNew=latest.rows.some(function(r){return id_(r.values[latest.map.MemberID])===mid&&id_(r.values[latest.map.GroupID])===gid;});
       const hasOld=latest.rows.some(function(r){return oldGroup&&id_(r.values[latest.map.MemberID])===mid&&id_(r.values[latest.map.GroupID])===oldGroup;});
@@ -132,7 +132,7 @@ function changeCatalogMemberPrimaryGroupForUniverse(payload) {
         if(id_(sh.getRange(appended,links.map.MemberID+1).getValue())===mid)
           sh.deleteRow(appended);
       }catch(ignore){}
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       throw error;
     }
   });
@@ -179,7 +179,7 @@ function catalogMemberDeletePlan_(ss,mid) {
     const used=countMatches(sheet,except);
     if(used)blockers.push(sheet.getName()+'に参照 '+used+'件');
   });
-  const log=SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+  const log=universeOpenLog_();
   log.getSheets().forEach(function(sheet){
     if(['IDRegistry','CATALOG_Audit'].indexOf(sheet.getName())>=0)return;
     const used=countMatches(sheet,null);
@@ -219,7 +219,7 @@ function deleteCatalogMemberForUniverse(payload) {
     });
     try{
       snapshots.forEach(function(item){item.range.clearContent();});
-      SpreadsheetApp.flush();
+      universeSaveNow_();
       snapshots.forEach(function(item){
         if(item.range.getValues()[0].some(function(v){return v!==''&&v!==null;}))
           throw new Error('削除した行に値が残っています。');

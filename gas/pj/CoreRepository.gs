@@ -7,7 +7,7 @@ function getCoreSpreadsheet_() {
   // 読み取りの要求では、本当に必要になるまでスプレッドシートを開かない（保存済みの表で足りることが多い）
   if (universeRequestContext_.read && typeof Proxy === 'function') {
     let opened = null;
-    const open = function() { if (!opened) opened = SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID); return opened; };
+    const open = function() { if (!opened) opened = universeOpenCore_(); return opened; };
     return new Proxy({ __lazyCoreSpreadsheet: true }, {
       get: function(target, prop) {
         if (prop === '__lazyCoreSpreadsheet') return true;
@@ -17,7 +17,7 @@ function getCoreSpreadsheet_() {
       }
     });
   }
-  return SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID);
+  return universeOpenCore_();
 }
 
 // ---- DB の読み取りの保存（速さのため） ----

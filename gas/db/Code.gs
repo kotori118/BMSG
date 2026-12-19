@@ -20,10 +20,11 @@ const BU_ID_REGISTRY_HEADERS_ = Object.freeze([
 function withSharedWriterLock_(label, fn) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error(label + ': 別の更新処理が実行中です。');
-  try { return fn(); } finally { lock.releaseLock(); }
+  // Core の書き込みは仮の表にたまる。成功したら鍵を外す前にシートへ書き、失敗したら捨てる（SchemaLayer.gs）
+  try { return universeCommitAfter_(fn); } finally { lock.releaseLock(); }
 }
 
-function openCoreSpreadsheet_() { return SpreadsheetApp.openById(UNIVERSE_CONFIG.CORE_DB_ID); }
+function openCoreSpreadsheet_() { return universeOpenCore_(); }
 
 function requireSheet_(ss, name) {
   const sheet = ss.getSheetByName(name);
@@ -80,7 +81,7 @@ function normalizeDateForSheet_(value) {
 }
 
 function idRegistryTable_() {
-  const ss = SpreadsheetApp.openById(UNIVERSE_CONFIG.LOG_DB_ID);
+  const ss = universeOpenLog_();
   const sheet = ss.getSheetByName(UNIVERSE_CONFIG.SHEETS.ID_REGISTRY);
   if (!sheet) throw new Error('BMSG_ Universe_Log に IDRegistry シートがありません');
   const table = readTable_(sheet);
@@ -104,7 +105,11 @@ function resolveIssueSpec_(ss, key) {
   if (key === 'NEXT_GROUP_ID' || /^NEXT_MEMBER_ID_\d+$/.test(key))
     throw new Error('番号帯方式の旧採番キーは廃止されました。G/U/M対応の新採番を使用してください。');
   if (key === 'NEXT_GUEST_ID') {
-    return { entity:'GUEST', scope:'GLOBAL', liveMax:maxNumericColumn_(requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.GUESTS), 'GuestID') };
+    // 新しい形ではゲストも人ID（M901 など）。切り替え前の形は数字だけ（901）
+    const prefixed = universeIsNewFormatBook_(ss);
+    return { entity:'GUEST', scope:'GLOBAL',
+      liveMax:maxPrefixedNumericColumn_(requireSheet_(ss, UNIVERSE_CONFIG.SHEETS.GUESTS), 'GuestID', /^M?(\d+)$/),
+      formatter:function(n){ return prefixed ? 'M' + n : String(n); } };
   }
   if ((m = String(key).match(/^NEXT_SONG_ID_(\d+)$/))) {
     const band = Number(m[1]);
@@ -124,12 +129,6 @@ function maxPrefixedNumericColumn_(sheet, headerName, pattern) {
     const match=id_(row.values[col]).match(pattern);
     return match ? Math.max(max,Number(match[1])) : max;
   },0);
-}
-
-function maxNumericColumn_(sheet, headerName) {
-  const table = readTable_(sheet), col = table.map[headerName];
-  if (col == null) throw new Error(sheet.getName() + ' に列「' + headerName + '」がありません');
-  return table.rows.reduce(function(max,row){ const n=Number(id_(row.values[col])); return Number.isFinite(n)?Math.max(max,n):max; }, 0);
 }
 
 function maxNumericColumnInBand_(sheet, headerName, min, maxAllowed) {
