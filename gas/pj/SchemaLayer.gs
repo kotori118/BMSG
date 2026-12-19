@@ -236,7 +236,9 @@ UNIVERSE_VIRTUAL_TABLES_.MEMBERS = {
     t.rows.forEach(function(r, i) {
       if (schemaRowBlank_(r) || schemaText_(schemaGet_(t, r, '区分')) === 'ゲスト') return;
       const id = schemaId_(schemaGet_(t, r, '人ID'));
-      rows.push({ o: i, v: [id, primary[id] || '', schemaGet_(t, r, '名前'), schemaGet_(t, r, '色'), schemaGet_(t, r, '表示順'),
+      // 主グループ：区分が「ソロ」の人は持たない（グループの所属があっても。前の 02_Members と同じ）
+      const group = schemaText_(schemaGet_(t, r, '区分')) === 'ソロ' ? '' : (primary[id] || '');
+      rows.push({ o: i, v: [id, group, schemaGet_(t, r, '名前'), schemaGet_(t, r, '色'), schemaGet_(t, r, '表示順'),
         schemaMapValue_(back, schemaGet_(t, r, '状態'))] });
     });
     return { header: [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder', 'RecordStatus']], rows: rows };
