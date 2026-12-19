@@ -40,16 +40,13 @@ BE:STATS の数字は、毎日 22 時台（日本時間）に、GitHub が「正
 
 > もし「鍵の作成が組織のポリシーで禁止されています」と出たら、そこで止めて、その画面を教えてください。
 
-## B. Google：5 つのスプレッドシートを、ロボットに共有する
+## B. Google：2 つのスプレッドシートを、ロボットに共有する
 
-次の 5 つのスプレッドシートを、1 つずつ開いて、手順 A-5 で控えたメールアドレスに **「閲覧者」** で共有します。
+次の 2 つのスプレッドシートを、1 つずつ開いて、手順 A-5 で控えたメールアドレスに **「閲覧者」** で共有します。
 
 | スプレッドシート | 開くリンク |
 | :- | :- |
-| BE:FIRST｜指標データDB | https://docs.google.com/spreadsheets/d/1a-ueC2ucNf_kUBd8flv0gVc__oIo4KuKDDgXSg5x4mw/edit |
-| BE:FIRST｜YouTube | https://docs.google.com/spreadsheets/d/1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU/edit |
-| BE:FIRST｜TV番組 | https://docs.google.com/spreadsheets/d/1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY/edit |
-| BE:FIRST｜ライブ | https://docs.google.com/spreadsheets/d/1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM/edit |
+| BF_記録（指標・YouTube・TV・ライブ） | https://docs.google.com/spreadsheets/d/1COEhyVsl34l8y1i5xf-DqoOk7i10FldKNGnOizvLckI/edit |
 | BMSG _Universe_DB（Universe Core） | https://docs.google.com/spreadsheets/d/1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY/edit |
 
 それぞれ、次のようにします。

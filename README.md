@@ -74,7 +74,7 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
 ## 自動バックアップ
 
 - 毎月2日 3:00（日本時間）に、`.github/workflows/backup.yml` が GAS の `runMonthlyBackup` を呼ぶ。
-- Core DB・Log DB と、記録のもとになるライブ・YouTube・TV・指標の DB を、Drive「バックアップ」＞「BMSG Universe」＞「月次自動」へコピーする（`gas/pj/BackupApi.gs`）。名前は `YYYY-MM-DD_HHMM｜Core DB｜BACKUP｜月次自動｜…`。
+- Core DB・Log DB・BF_記録を、Drive「バックアップ」＞「BMSG Universe」＞「月次自動」へコピーする（`gas/pj/BackupApi.gs`）。名前は `YYYY-MM-DD_HHMM｜Core DB｜BACKUP｜月次自動｜…`。
 - 同じ月にすでにあれば作らない（何度呼んでも1か月に1回分）。古いバックアップは自動では消さない（整理は個別に承認してから）。
 - 今すぐ取りたいときは、GitHub の Actions 画面の「Monthly backup」から「Run workflow」。失敗すると、そのワークフローが失敗になる（GitHub から通知が届く）。
 
@@ -96,12 +96,12 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
   - 曲で見る所は 全曲／表題曲／表題曲以外 で絞れる。曲名や点を押すと記録の曲のページへ。並べるだけで、関係（原因）は書かない。
 - データは Cloudflare R2 の JSON（`manifest.json` と 8 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
-- 配信側：`.github/workflows/bestats.yml` が `scripts/bestats/build.mjs` を動かし、正本のスプレッドシートから JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。毎日の実行は GAS の時間トリガー（`gas/pj/BeStatsDailyTrigger.gs`、22 時台）が GitHub に頼む。GitHub の予定実行は遅れたり飛ばされたりするので使わない。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
+- 配信側：`.github/workflows/bestats.yml` が `scripts/bestats/build.mjs` を動かし、正本のスプレッドシート（BF_記録と、Core DB の 06_Songs・02_Members・07・08・10・12_Releases）から JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。毎日の実行は GAS の時間トリガー（`gas/pj/BeStatsDailyTrigger.gs`、22 時台）が GitHub に頼む。GitHub の予定実行は遅れたり飛ばされたりするので使わない。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
 - 画面をまたいで使う部品（グラフ・出来事・開閉する行・動画の一覧・1曲のページ）は `BeStatsShared.html`。
 - 楽曲：一覧（歌割りの帯、並べ替え＝披露・露出の多い順／発売の新しい順／歌割りのバランスの良い順、形態＝表題曲・シングル・アルバム・デジタル、曲名検索、制作者で絞る）。1曲のページ：順位つきの数字・歌割り（曲の型・割合の帯・パートの順番・歌い出し／歌い終わり・Shorts のメンバータグ）・この曲のあゆみ・年ごとの露出・作詞／作曲／振付（押すとその人の曲の一覧）・同じ CD の曲・記録の一覧・歌詞ページへ。
 - メンバー：1人を選ぶと、歌唱・センターの平均割合、歌い出し／歌い終わりの曲数、曲ごとの割合の推移（点線＝6人同じ。点を押すと曲へ）、割合の高い曲、よく一緒になる相手（受け渡し＝渡した・もらった／掛け合い／Shorts で一緒を切り替え）、年ごとの Shorts タグ、記録、よく歌う言葉、本人が制作に関わった曲、プロフィールへ（`bsMemberSummary`）。
 - 活動：TV出演・ライブ披露・動画（投稿本数 / ジャンル / ハッシュタグ）。番組別は棒つき。出演・セトリ・披露曲の曲名を押すと楽曲のページへ。
-- YouTube の補足：動画の SongID の欄が「1065 / 1064」のように複数のときは、配信で分けて `songIds` にし、それぞれの曲に数える。メンバーは Core DB 02_Members の BE:FIRST（G1）の 6 人で、名簿にない名前や、`scripts/bestats/config.mjs` の `HIDDEN_*` に当たる動画は配信の時点で除く（画面側でも除く）。
+- YouTube の補足：動画の楽曲ID の欄が「1065 / 1064」のように複数のときは、配信で分けて `songIds` にし、それぞれの曲に数える。メンバーは Core DB 02_Members の BE:FIRST（G1）の 6 人で、名簿にない名前や、`scripts/bestats/config.mjs` の `HIDDEN_*` に当たる動画は配信の時点で除く（画面側でも除く）。
 - ショート：YouTube シートの `TikTok` を主にする。TikTok の行に「YouTube動画ID」があれば同じ動画として1本にまとめ（題名・日付・曲は TikTok、曲が空なら YouTube の分）、TikTok に無い `short` の行は「YouTube だけ」として足す（`buildYoutube`）。題名に隠す名前が入っている動画（HIDDEN_TITLE_WORDS）も数には入れるが、配信の題名からは名前を消して `hidden: true` を付ける。画面の一覧（押すとリンクが開く所）には出さない。1本ごとに `platforms`（tiktok / youtube）と `members`（題名の #SOTA も「SOTA & JUNON w/ …」の # なしの名前も）を付ける。画面のメンバーの数（関係図・相手・年ごとの本数・1曲のページ・ハッシュタグのメンバー）は `members` で数える。動画の一覧は TikTok にあれば TikTok を開く。
 - 前のパート分析（`page=analysis`）と、記録の前のホーム・つながりは 2026-12-03 に外した。古い URL は、メンバー・曲を指定したものは記録のそのページ、それ以外は総合分析の歌割りへ移る（`Router.html`）。プロフィールと歌詞ページの「記録」ボタン、検索のメンバー結果も記録へ行く。GAS の `getAnalysisBootstrap` も外した（デプロイ後に反映）。
 - 「今日は何の日」は Universe 全体のホームに出す：配信の `anniversaries.json`（リリース・曲ごとの MV 公開・TV 初披露・ライブ初披露の日）から、今日と同じ月日で 1 年以上たったものだけ。無い日は何も出さない。楽曲の「曲とのつながりチェック」：曲が付いていない動画、曲名の分からない曲ID、披露曲なしの出演、セットリストの無い公演、動画が無い曲（シートの直し漏れ探し）。

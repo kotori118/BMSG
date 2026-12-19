@@ -2,6 +2,8 @@
   // BE:STATS の計算（画面に触らない関数だけ。tests/bestats-calc.test.mjs が同じものを動かして確かめる）。
   // 日付は 'YYYY-MM-DD'。欠測（null）は計算に使わない（前後の値で補わない）。
   const BS_MINUS = '−';
+  // 曲の MV 公開日に使う動画の分類（scripts/bestats/config.mjs の MV_GENRE と同じ）
+  const BS_MV_GENRE = 'MV';
   const BS_EVENT_KIND_LABELS = {release: 'リリース', tv: 'TV出演', year_end: '年末', summer: '夏'};
 
   function bsAddDays(iso, n) {
@@ -323,14 +325,14 @@
   }
 
   // 曲の「あゆみ」：大事な瞬間を時間の順に max 個まで。records＝bsSongRecords（dataEnd までに絞る）。
-  //  基準（days＝0）は MV 公開（通常動画の MV・パフォーマンスの最初）。無ければ発売日、それも無ければ最初の記録。
+  //  基準（days＝0）は MV 公開（通常動画の 分類 MV の最初）。無ければ発売日、それも無ければ最初の記録。
   //  必ず入れる：発売・MV公開・ライブ初披露・TV初披露・Short スタート・最新。残りは通常動画のジャンルごとの最初（古い順）で埋める。
   //  {base, baseKind: 'MV'|'発売'|'最初', steps: [{date, days, label, note, kind}]}
   function bsSongJourney(song, records, dataEnd, max) {
     const upTo = function (list) { return list.filter(function (r) { return r.date <= dataEnd; }).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }); };
     const tv = upTo(records.tv), live = upTo(records.live), normal = upTo(records.normal), shorts = upTo(records.shorts);
     const release = song.ReleaseDate && song.ReleaseDate <= dataEnd ? song.ReleaseDate : '';
-    const mvVideo = normal.find(function (v) { return v.genre === 'MV・パフォーマンス'; });
+    const mvVideo = normal.find(function (v) { return v.genre === BS_MV_GENRE; });
     const all = tv.concat(live, normal, shorts).map(function (r) { return r.date; }).sort();
     if (!all.length && !release) return null;
     const mv = mvVideo ? mvVideo.date : '';
@@ -344,7 +346,7 @@
     if (shorts.length) add(shorts[0].date, 'ショート スタート', '全 ' + shorts.length + ' 本', 'shorts', true);
     const firsts = {}, counts = {};
     normal.forEach(function (v) { counts[v.genre] = (counts[v.genre] || 0) + 1; if (!firsts[v.genre]) firsts[v.genre] = v.date; });
-    Object.keys(firsts).filter(function (g) { return g !== 'MV・パフォーマンス'; }).sort(function (a, b) { return firsts[a] < firsts[b] ? -1 : firsts[a] > firsts[b] ? 1 : 0; })
+    Object.keys(firsts).filter(function (g) { return g !== BS_MV_GENRE; }).sort(function (a, b) { return firsts[a] < firsts[b] ? -1 : firsts[a] > firsts[b] ? 1 : 0; })
       .forEach(function (g) { add(firsts[g], g, counts[g] + ' 本', 'video', false); });
     const latest = tv.map(function (r) { return {date: r.date, note: 'TV　' + r.title}; }).concat(live.map(function (r) { return {date: r.date, note: 'ライブ　' + r.title}; }), normal.concat(shorts).map(function (r) { return {date: r.date, note: '動画　' + r.title}; }))
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
@@ -553,7 +555,7 @@
 
 
   // 全曲まとめ（曲別のランキング）。対象＝動画が1本以上つながっている曲。dataEnd までの動画だけ。
-  //  mvDance / mvBehind：MV（MV・パフォーマンスの最初）から、ダンス / Behind の最初までの日数（短い順。MV より前は負の数で先頭）
+  //  mvDance / mvBehind：MV（分類 MV の最初）から、ダンス / Behind の最初までの日数（短い順。MV より前は負の数で先頭）
   //  shortSpan：Short の最初から最後までの日数（長い順。2本以上の曲だけ。最後が recentDays 日以内なら ongoing）
   //  total：動画の本数（多い順）、after30：MV の日から30日以内の動画の本数（多い順）
   //  それぞれ {rows: [{song, value, …}], excluded: 対象外の曲数}。同じ数字は発売が新しい順
@@ -576,7 +578,7 @@
     };
     const gapTo = function (genre) {
       return function (e) {
-        const mv = firstOf(e.list, 'MV・パフォーマンス'), to = firstOf(e.list, genre);
+        const mv = firstOf(e.list, BS_MV_GENRE), to = firstOf(e.list, genre);
         return mv && to ? {value: bsDaysBetween(mv, to), from: mv, to: to} : null;
       };
     };
@@ -594,7 +596,7 @@
         return {value: e.list.length, normal: e.list.length - shorts, shorts: shorts};
       }, 'desc'),
       after30: make(function (e) {
-        const mv = firstOf(e.list, 'MV・パフォーマンス');
+        const mv = firstOf(e.list, BS_MV_GENRE);
         if (!mv) return null;
         const end = bsAddDays(mv, 30);
         return {value: e.list.filter(function (v) { return v.date >= mv && v.date <= end; }).length, from: mv, to: end};

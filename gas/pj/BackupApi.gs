@@ -1,5 +1,5 @@
 /**
- * 月次の自動バックアップ。Core DB・Log DB と、記録のもとになるライブ・YouTube・TV・指標の DB を、Drive の「バックアップ」フォルダへコピーする。
+ * 月次の自動バックアップ。Core DB・Log DB・BF_記録を、Drive の「バックアップ」フォルダへコピーする。
  * 呼び出し元：GitHub Actions の月次スケジュール（.github/workflows/backup.yml）。手動でも呼べる。
  * 同じ月にすでに作ってあれば何もしない（何度呼んでも1か月に1回分だけ）。古いバックアップは自動では消さない。
  */
@@ -14,10 +14,7 @@ function runMonthlyBackup() {
     const kinds = [
       {label: 'Core DB', id: UNIVERSE_CONFIG.CORE_DB_ID},
       {label: 'Log DB', id: UNIVERSE_CONFIG.LOG_DB_ID},
-      {label: 'ライブ', id: UNIVERSE_CONFIG.STATS_DB_IDS.LIVE},
-      {label: 'YouTube', id: UNIVERSE_CONFIG.STATS_DB_IDS.YOUTUBE},
-      {label: 'TV', id: UNIVERSE_CONFIG.STATS_DB_IDS.TV},
-      {label: '指標', id: UNIVERSE_CONFIG.STATS_DB_IDS.METRICS}
+      {label: 'BF_記録', id: UNIVERSE_CONFIG.KIROKU_DB_ID}
     ];
     const created = [];
     const skipped = [];

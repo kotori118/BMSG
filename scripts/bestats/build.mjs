@@ -29,11 +29,11 @@ function need(name) {
 
 async function readAll(token) {
   const get = async (source) => readSheets(token, SOURCES[source].id, SOURCES[source].sheets);
-  const [metrics, youtube, tv, live, songs] = await Promise.all(['metrics', 'youtube', 'tv', 'live', 'songs'].map(get));
+  const [rec, songs] = await Promise.all(['kiroku', 'songs'].map(get));
   return {
-    metrics: metrics['指標_日次'], youtubeNormal: youtube['動画'], youtubeShorts: youtube['short'], youtubeTiktok: youtube['TikTok'],
-    tvAppearances: tv['出演明細'], tvSongs: tv['披露曲明細'], tvPrograms: tv['番組マスター'], tvMatrix: tv['マトリクス'],
-    liveTours: live['ツアー一覧'], liveShows: live['単独一覧'], liveFes: live['フェス一覧'], liveSetlist: live['公演別セトリ'], releases: songs['12_Releases'], songs: songs['06_Songs'], members: songs['02_Members'],
+    metrics: rec['指標_日次'], youtubeNormal: rec['動画'], youtubeShorts: rec['short'], youtubeTiktok: rec['TikTok'],
+    tvAppearances: rec['出演明細'], tvSongs: rec['披露曲明細'], tvPrograms: rec['番組マスター'], tvMatrix: rec['マトリクス'],
+    liveTours: rec['ツアー一覧'], liveShows: rec['公演一覧'], liveSetlist: rec['公演別セトリ'], releases: songs['12_Releases'], songs: songs['06_Songs'], members: songs['02_Members'],
     credits: songs['07_SongCredits'], lyrics: songs['08_LyricsParts'], performance: songs['10_PerformanceMetrics'],
   };
 }

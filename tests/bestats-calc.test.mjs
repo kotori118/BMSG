@@ -145,8 +145,8 @@ const songData = {
   tv: {programs: [{programId: 'P', name: '番組'}], appearances: [{date: '2025-02-01', programId: 'P', songs: [{songId: '1'}]}, {date: '2025-09-01', programId: 'P', songs: [{songId: '1'}]}]},
   live: {shows: [{date: '2025-03-01', title: 'ツアー', slot: '昼公演', venue: '会場', setlist: [{songId: '1', counted: true}, {songId: '1', counted: true}]}, {date: '2025-04-01', title: 'ツアー', setlist: [{songId: '1', counted: false}]}]},
   youtube: {videos: [
-    {date: '2025-01-05', songId: '1', type: 'normal', genre: 'MV・パフォーマンス', title: 'MV'}, {date: '2025-01-03', songId: '1', type: 'normal', genre: 'Behind', title: 'BTS'},
-    {date: '2025-01-04', songId: '1', type: 'normal', genre: 'MV・パフォーマンス', title: 'MV2'}, {date: '2025-01-06', songId: '1', type: 'shorts', genre: '楽曲関連Short', title: 'S'},
+    {date: '2025-01-05', songId: '1', type: 'normal', genre: 'MV', title: 'MV'}, {date: '2025-01-03', songId: '1', type: 'normal', genre: 'Behind', title: 'BTS'},
+    {date: '2025-01-04', songId: '1', type: 'normal', genre: 'MV', title: 'MV2'}, {date: '2025-01-06', songId: '1', type: 'shorts', genre: '楽曲関連Short', title: 'S'},
     {date: '2025-01-06', songId: '2', type: 'normal', genre: 'Vlog', title: '別の曲'},
   ]},
 };
@@ -175,7 +175,7 @@ test('楽曲：全曲の中での順位（同じ数は同じ順位、0 件は数
   const data = {
     tv: {appearances: [{date: '2025-01-01', songs: [{songId: '1'}, {songId: '2'}]}, {date: '2025-02-01', songs: [{songId: '1'}]}, {date: '2027-01-01', songs: [{songId: '3'}]}]},
     live: {shows: []},
-    youtube: {videos: [{date: '2025-01-01', songIds: ['2'], type: 'normal', genre: 'MV・パフォーマンス'}, {date: '2025-01-03', songIds: ['2'], type: 'normal', genre: 'ダンス'}, {date: '2025-01-04', songIds: ['3'], type: 'shorts', genre: '楽曲関連Short'}]}
+    youtube: {videos: [{date: '2025-01-01', songIds: ['2'], type: 'normal', genre: 'MV'}, {date: '2025-01-03', songIds: ['2'], type: 'normal', genre: 'ダンス'}, {date: '2025-01-04', songIds: ['3'], type: 'shorts', genre: '楽曲関連Short'}]}
   };
   const r = JSON.parse(JSON.stringify(api.bsSongRanks(songs, data, '2026-01-01')));
   assert.deepEqual(r['1'].tv, {value: 2, rank: 1, of: 2});
@@ -235,8 +235,8 @@ test('ハッシュタグ：ショートだけ数える。メンバー別は渡�
 
 test('曲のジャンルを出た順に・日数と期間の言い方', () => {
   const v = (date, genre, type = 'normal') => ({date, genre, type, title: genre});
-  const videos = [v('2025-01-16', 'Behind'), v('2025-01-10', 'MV・パフォーマンス'), v('2025-01-13', 'ダンス'), v('2025-03-20', 'Behind'), v('2025-01-11', '楽曲関連Short', 'shorts')];
-  assert.deepEqual(JSON.parse(JSON.stringify(api.bsGenreOrder(videos))), [{genre: 'MV・パフォーマンス', count: 1}, {genre: '楽曲関連Short', count: 1}, {genre: 'ダンス', count: 1}, {genre: 'Behind', count: 2}]);
+  const videos = [v('2025-01-16', 'Behind'), v('2025-01-10', 'MV'), v('2025-01-13', 'ダンス'), v('2025-03-20', 'Behind'), v('2025-01-11', '楽曲関連Short', 'shorts')];
+  assert.deepEqual(JSON.parse(JSON.stringify(api.bsGenreOrder(videos))), [{genre: 'MV', count: 1}, {genre: '楽曲関連Short', count: 1}, {genre: 'ダンス', count: 1}, {genre: 'Behind', count: 2}]);
   assert.deepEqual(JSON.parse(JSON.stringify(api.bsGenreOrder([]))), []);
   assert.deepEqual([0, 3, -2].map(api.bsDaysText), ['同日', '3日後', '2日前']);
   assert.deepEqual([12, 456, 400, 60].map(api.bsSpanText), ['12日', '1年3か月', '1年1か月', '2か月']);
@@ -292,10 +292,10 @@ test('曲別：全曲まとめのランキング（複数の曲ID・MVより前�
   const songs = [{SongID: '1', Title: 'A', ReleaseDate: '2024-01-01'}, {SongID: '2', Title: 'B', ReleaseDate: '2025-01-01'}, {SongID: '3', Title: 'C', ReleaseDate: '2025-06-01'}, {SongID: '4', Title: 'D', ReleaseDate: '2025-07-01'}];
   const v = (date, genre, ids, type = 'normal') => ({date, genre, songIds: ids, type, title: ''});
   const videos = [
-    v('2024-01-01', 'MV・パフォーマンス', ['1']), v('2024-01-04', 'ダンス', ['1']), v('2024-01-10', 'Behind', ['1']),
+    v('2024-01-01', 'MV', ['1']), v('2024-01-04', 'ダンス', ['1']), v('2024-01-10', 'Behind', ['1']),
     v('2024-01-02', '楽曲関連Short', ['1'], 'shorts'), v('2025-11-20', '楽曲関連Short', ['1'], 'shorts'),
-    v('2025-01-10', 'MV・パフォーマンス', ['2']), v('2025-01-08', 'ダンス', ['2', '4']), v('2025-03-01', 'Behind', ['2']),
-    v('2025-06-01', 'MV・パフォーマンス', ['3']), v('2025-06-04', 'ダンス', ['3']),
+    v('2025-01-10', 'MV', ['2']), v('2025-01-08', 'ダンス', ['2', '4']), v('2025-03-01', 'Behind', ['2']),
+    v('2025-06-01', 'MV', ['3']), v('2025-06-04', 'ダンス', ['3']),
     v('2025-07-01', 'バラエティ', ['4']),
     {date: '2025-01-15', genre: 'ダンス', songId: '2', type: 'normal', title: ''},
     v('2027-01-01', 'ダンス', ['4'])

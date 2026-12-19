@@ -17,7 +17,7 @@ const songs06 = [
   ['1075', 'Royal', 'G1', '', 'シングル', '', 'FALSE', 'コラボ'],
 ];
 const metricsValues = [
-  ['date', 'metric', 'value'],
+  ['日付', '指標', '値'],
   ['2021-08-17', 'spotify_monthly_listeners', '10,300'],
   ['2021-08-18', 'spotify_monthly_listeners', '10,300'],
   ['2021-08-18', 'youtube_total_views', '1805124481'],
@@ -25,37 +25,34 @@ const metricsValues = [
   ['2021-08-19', 'unknown_metric', '5'],
 ];
 const ytNormal = [
-  ['動画ID', 'タイトル', '公開日', '分類', 'SongID', 'ライブID', '出演ID'],
+  ['動画ID', 'タイトル', '公開日', '分類', '楽曲ID', 'ライブID', '出演ID'],
   ['VkX3oC6g3h4', 'BE:FIRST / NOW U KNOW -from TBS系「CDTVライブ！ライブ！」-', '2026-11-10', 'テレビ歌唱', '1061', '', 'AP0185'],
   ['FZPAd4q63ps', 'Vlog #29', '2026-11-06', 'Vlog', '', 'TR013'],
   ['XXXXXXXXXXX', '要確認の動画', '2026-11-01', ''],
 ];
 const ytShort = [
-  ['動画ID', 'タイトル', '公開日', '分類', 'SongID', 'ライブID', '出演ID'],
+  ['動画ID', 'タイトル', '公開日', '分類', '楽曲ID', 'ライブID', '出演ID'],
   ['VUJDBi5PyBA', 'NOW U KNOW #SOTA', '2026-11-17', '楽曲関連Short', '1061'],
 ];
-const tvAppearances = [['ID', '番組ID', '放送日'], ['AP0005', 'PG001', '2021-11-11'], ['AP0006', 'PG002', '2021/11/17']];
+const tvAppearances = [['出演ID', '番組ID', '放送日'], ['AP0005', 'PG001', '2021-11-11'], ['AP0006', 'PG002', '2021/11/17']];
 const tvSongs = [['出演ID', '披露順', '楽曲ID'], ['AP0005', '2', '1061'], ['AP0005', '1', '1001'], ['AP0006', '1', '1001']];
 const tvPrograms = [['番組ID', '番組名', '放送局', '区分'], ['PG001', 'ベストヒット歌謡祭', '読売テレビ・日本テレビ系', '年末特番'], ['PG002', 'ベストアーティスト', '日本テレビ系', '年末特番']];
 const tvMatrix = [['番組ID', '2021', '2022', '2026'], ['PG001', '○', '×', '予'], ['PG002', '○', '？', '？']];
-const liveTours = [['TourID', 'ツアー・公演名', 'タイプ', '開始日', '終了日', '既定時刻', 'ReleaseIDs(JSON)', 'Revision', '公演数', 'セトリ済公演数'], ['TR001', '"FIRST" One Man Show', 'SPECIAL', '2021-11-05', '2021-11-05', '', '[]', '0', '2', '2']];
+const liveTours = [['ツアーID', 'ツアー・公演名', '開始日', '終了日'], ['TR001', '"FIRST" One Man Show', '2021-11-05', '2021-11-05']];
 const liveShows = [
-  ['EventID', '公演日', '開演日時', 'TourID', '公演名', 'タイプ', '会場形式', '会場', '地域', '区分'],
-  ['EVT001', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', 'SPECIAL', 'OTHER', 'TACHIKAWA STAGE GARDEN', '東京都', '昼公演'],
-  ['EVT002', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', 'SPECIAL', 'OTHER', 'TACHIKAWA STAGE GARDEN', '東京都', '夜公演'],
+  ['公演ID', '単独／フェス', '公演日', '開演日時', 'ツアーID', '公演名', 'タイプ', '会場形式', '会場', '地域', '区分'],
+  ['EVT001', '単独', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', '特別公演', 'その他', 'TACHIKAWA STAGE GARDEN', '東京都', '昼公演'],
+  ['EVT002', '単独', '2021-11-05', '', 'TR001', '"FIRST" One Man Show', '特別公演', 'その他', 'TACHIKAWA STAGE GARDEN', '東京都', '夜公演'],
+  ['FES001', 'フェス', '2021-09-18', '', '', 'SUPERSONIC 2021', '', '', 'ZOZOマリンスタジアム', '千葉県', '通常'],
 ];
 const liveSetlist = [
-  ['EventID', '曲順', 'SongID', 'セクション', 'バージョン', 'アレンジ', '披露集計対象', '披露種類', 'メドレーGroup', '注記'],
-  ['EVT001', '3', '5032', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'COVER'],
-  ['EVT001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
-  ['EVT001', '9', '1075', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'ORIGINAL'],
-  ['EVT001', '10', '7777', 'ENCORE', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
-  ['EVT001', '11', '', 'ENCORE', 'FULL', 'NORMAL', 'FALSE', 'COVER', '', '在るべき形'],
-  ['FES001', '1', '1001', 'MAIN', 'FULL', 'NORMAL', 'TRUE', 'ORIGINAL'],
-];
-const liveFes = [
-  ['FesID', '公演日', '開演日時', '公演名', '会場', '地域', '区分'],
-  ['FES001', '2021-09-18', '', 'SUPERSONIC 2021', 'ZOZOマリンスタジアム', '千葉県', '通常'],
+  ['公演ID', '曲順', '楽曲ID', 'セクション', 'バージョン', 'アレンジ', '披露集計対象', '披露種類', 'メドレー組', '注記'],
+  ['EVT001', '3', '5032', '本編', 'フル', '通常', 'TRUE', 'カバー'],
+  ['EVT001', '1', '1001', '本編', 'フル', '通常', 'TRUE', 'オリジナル'],
+  ['EVT001', '9', '1075', 'アンコール', 'フル', '通常', 'FALSE', 'オリジナル'],
+  ['EVT001', '10', '7777', 'アンコール', 'フル', '通常', 'TRUE', 'オリジナル'],
+  ['EVT001', '11', '', 'アンコール', 'フル', '通常', 'FALSE', 'カバー', '', '在るべき形'],
+  ['FES001', '1', '1001', '本編', 'フル', '通常', 'TRUE', 'オリジナル'],
 ];
 
 test('日付と数の読み取り：スラッシュ区切り・カンマ・空', () => {
@@ -104,7 +101,7 @@ test('YouTube：分類が空欄の行は入れない。通常動画と Shorts �
 });
 
 test('ショート：TikTok を主に、同じ動画は1本にまとめ、YouTube だけのものを足す。メンバーは # なしの名前も見る', () => {
-  const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
+  const head = ['動画ID', 'タイトル', '公開日', '分類', '楽曲ID'];
   const members = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder'], ['M101', 'G1', 'SOTA', '', '1'], ['M106', 'G1', 'LEO', '', '6'], ['M105', 'G1', 'JUNON', '', '5']];
   const yt = [head, ['Y1', 'Missing #BEFIRST', '2026-07-01', '楽曲関連Short', '1065'], ['Y2', 'old short #SOTA', '2023-01-01', 'その他Short', ''], ['Y3', 'no date', '', 'その他Short', '']];
   const tt = [[...head, 'ライブID', '出演ID', 'YouTube動画ID', 'URL'],
@@ -133,7 +130,7 @@ test('隠す名前の動画：数には入れるが、題名から名前を消�
   assert.equal(isHiddenTitle('BE:FIRST / NOW U KNOW'), false);
   assert.equal(stripHiddenName('Blissful #RYOKI w/ #小瀧望'), 'Blissful w/ #小瀧望');
   assert.equal(stripHiddenName('#BF_Sailing #BEFIRST #MANATO #ryoki'), '#BF_Sailing #BEFIRST #MANATO');
-  const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
+  const head = ['動画ID', 'タイトル', '公開日', '分類', '楽曲ID'];
   const members = [['MemberID', 'GroupID', 'DisplayName', 'ColorHex', 'DisplayOrder'], ['M101', 'G1', 'SOTA', '', '1'], ['M107', 'G1', 'RYOKI', '', '7']];
   const r = buildYoutube([head, ['A1', '普通の動画', '2026-01-01', 'Vlog', ''], ['A2', 'RYOKI の動画 #SOTA', '2026-01-02', 'Vlog', '']], [head, ['S1', 'ショート #SOTA', '2026-01-03', '楽曲関連Short', ''], ['S2', 'ショート #RYOKI #SOTA', '2026-01-04', '楽曲関連Short', '']], members);
   const byId = Object.fromEntries(r.json.videos.map((v) => [v.videoId, v]));
@@ -259,7 +256,7 @@ test('TV：披露順に並べ、曲名を付ける。マトリクスの記号は
 
 test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名はカバー曲も（曲マスターにない曲は注記の曲名）。公演種別・会場形式は入れない', () => {
   const titleMap = buildSongs(songs06).titleMap;
-  const r = buildLive(liveTours, liveShows, liveFes, liveSetlist, titleMap);
+  const r = buildLive(liveTours, liveShows, liveSetlist, titleMap);
   const show = r.json.shows[0];
   assert.deepEqual(show.setlist.map((s) => [s.order, s.songId, s.title, s.section, s.counted]), [
     [1, '1001', 'Shining One', 'MAIN', true], [3, '5032', 'To The First', 'MAIN', true], [9, '1075', 'Royal', 'ENCORE', false], [10, '7777', '', 'ENCORE', true], [11, '', '在るべき形', 'ENCORE', false],
@@ -267,8 +264,8 @@ test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名�
   assert.deepEqual(r.songsWithoutTitle, ['7777']);
   assert.equal(r.json.shows[1].setlist.length, 0);
   assert.equal(r.json.tours[0].shows, 2);
-  assert.equal(r.json.tours[0].showsWithSetlist, 2);
-  // フェスは別（単独の数には入らない）。セトリは公演別セトリの FesID の行
+  assert.equal(r.json.tours[0].showsWithSetlist, 1); // 公演一覧と公演別セトリから数える（EVT002 はセトリなし）
+  // フェスは別（単独の数には入らない）。公演一覧の「単独／フェス」で分ける
   assert.equal(r.json.shows.length, 2);
   assert.deepEqual(r.json.fes.map((x) => [x.eventId, x.date, x.title, x.setlist.map((s) => s.songId)]), [['FES001', '2021-09-18', 'SUPERSONIC 2021', ['1001']]]);
   assert.equal(r.rows, 3);
@@ -279,7 +276,7 @@ test('ライブ：セトリは曲順。披露集計対象は真偽値。曲名�
 test('出来事：TV出演（同じ日はまとめる。年末特番・夏特番は入れない）・年末と夏を毎年', () => {
   const songs = buildSongs(songs06);
   const programs = [...tvPrograms, ['PG020', 'CDTVライブ!ライブ!', 'TBS系', 'レギュラー'], ['PG021', 'ミュージックステーション', 'テレビ朝日系', 'レギュラー'], ['PG030', '音楽の日', 'TBS系', '夏特番']];
-  const tv = buildTv([['ID', '番組ID', '放送日'], ['AP1', 'PG001', '2025-12-31'], ['AP2', 'PG020', '2025-12-31'], ['AP3', 'PG021', '2025-12-31'], ['AP4', 'PG030', '2025-07-20']], [['出演ID', '披露順', '楽曲ID']], programs, tvMatrix, songs.titleMap);
+  const tv = buildTv([['出演ID', '番組ID', '放送日'], ['AP1', 'PG001', '2025-12-31'], ['AP2', 'PG020', '2025-12-31'], ['AP3', 'PG021', '2025-12-31'], ['AP4', 'PG030', '2025-07-20']], [['出演ID', '披露順', '楽曲ID']], programs, tvMatrix, songs.titleMap);
   const r = buildEvents(songs.json, tv.json, '2024-03-01', '2026-11-29');
   const byKind = (k) => r.json.events.filter((e) => e.kind === k);
   assert.deepEqual(byKind('tv').map((e) => [e.date, e.name]), [['2025-12-31', 'CDTVライブ!ライブ!・ミュージックステーション']]);
@@ -311,9 +308,9 @@ test('出来事：リリースは CD ごとに1つ。発売日は 12_Releases。
 });
 
 function fakeSheets() {
-  const many = [['date', 'metric', 'value']];
+  const many = [['日付', '指標', '値']];
   for (let i = 0; i < 40; i++) many.push([new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10), 'spotify_followers', String(1000 + i)]);
-  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, releases: [['CDTitle', 'Form', 'ReleaseDate'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
+  return {metrics: many, youtubeNormal: ytNormal, youtubeShorts: ytShort, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, releases: [['CDTitle', 'Form', 'ReleaseDate'], ['Shining One', 'シングル', '2021-08-16']], songs: songs06,
     members: members02, credits: [['SongID', 'Lyricists']], lyrics: [['SongID', 'PartOrder', 'Singer', 'Lyrics'], ['1001', '1', 'M101', 'a']], performance: []};
 }
 
@@ -328,7 +325,7 @@ test('全部：manifest（日本時間の version・dataEnd・件数）と、配
   assert.deepEqual(checkBuild(r), []);
   assert.deepEqual(checkBuild(buildAll({...fakeSheets(), lyrics: []})), [], '歌割りが0曲でも配信は止めない');
   assert.equal(r.warnings.length >= 1, true);
-  const broken = buildAll({...fakeSheets(), metrics: [['date', 'metric', 'value']]});
+  const broken = buildAll({...fakeSheets(), metrics: [['日付', '指標', '値']]});
   assert.equal(checkBuild(broken).length > 0, true);
 });
 
@@ -409,7 +406,7 @@ test('YouTube：SongID の欄が複数（「/」区切り）のときは分け�
   assert.deepEqual(splitSongIds('1013／1007'), ['1013', '1007']);
   assert.deepEqual(splitSongIds(''), []);
   assert.deepEqual(splitSongIds(null), []);
-  const head = ['動画ID', 'タイトル', '公開日', '分類', 'SongID'];
+  const head = ['動画ID', 'タイトル', '公開日', '分類', '楽曲ID'];
   const r = buildYoutube([head, ['A1', 'a', '2026-01-01', 'Behind', '1065 / 1064'], ['A2', 'b', '2026-01-02', 'Vlog', '']], [head]);
   const byId = Object.fromEntries(r.json.videos.map((v) => [v.videoId, v]));
   assert.deepEqual(byId.A1.songIds, ['1065', '1064']);
@@ -421,9 +418,9 @@ test('YouTube：SongID の欄が複数（「/」区切り）のときは分け�
 test('記念日のもと：リリース・曲ごとの MV 公開／TV 初披露／ライブ初披露（最初の1回だけ、曲一覧にある曲だけ）', () => {
   const songs = {songs: [{SongID: '1', Title: 'A'}, {SongID: '2', Title: 'B'}]};
   const youtube = {videos: [
-    {date: '2024-03-01', type: 'normal', genre: 'MV・パフォーマンス', songIds: ['1', '2']},
-    {date: '2024-02-01', type: 'normal', genre: 'MV・パフォーマンス', songIds: ['1']},
-    {date: '2024-01-01', type: 'shorts', genre: 'MV・パフォーマンス', songIds: ['2']}]};
+    {date: '2024-03-01', type: 'normal', genre: 'MV', songIds: ['1', '2']},
+    {date: '2024-02-01', type: 'normal', genre: 'MV', songIds: ['1']},
+    {date: '2024-01-01', type: 'shorts', genre: 'MV', songIds: ['2']}]};
   const tv = {programs: [{programId: 'P', name: '番組'}], appearances: [{date: '2024-05-01', programId: 'P', songs: [{songId: '2'}, {songId: '9'}]}, {date: '2024-06-01', programId: 'P', songs: [{songId: '2'}]}]};
   const live = {shows: [{date: '2024-07-01', title: 'L', setlist: [{songId: '1', counted: false}]}, {date: '2024-08-01', title: 'L2', setlist: [{songId: '1', counted: true}]}]};
   const events = {events: [{date: '2024-01-10', kind: 'release', name: 'CD'}, {date: '2024-01-11', kind: 'tv', name: 'x'}]};

@@ -1,6 +1,6 @@
 // シートの値（2次元配列。1行目が見出し）から、BE:STATS の JSON を作る。画面に出す形は「BE:STATS 実装指示書」2-4。
 // ネットワークにも時刻にも触らない関数だけ（tests/bestats-build.test.mjs が確かめる）。
-import {METRICS, SNS_TOTAL, SEASONS, BEFIRST_ARTIST_ID, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, PHRASE_TRIAL, ALL_SINGER_ID, PART_ANALYSIS_TYPES, PART_ANALYSIS_DEFAULT} from '../config.mjs';
+import {METRICS, SNS_TOTAL, SEASONS, BEFIRST_ARTIST_ID, MV_GENRE, HIDDEN_MEMBER_NAMES, HIDDEN_TITLE_WORDS, PHRASE_THEMES, PHRASE_TRIAL, ALL_SINGER_ID, PART_ANALYSIS_TYPES, PART_ANALYSIS_DEFAULT} from '../config.mjs';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -50,11 +50,11 @@ export function buildMetrics(values) {
   const byDate = new Map();
   const unknown = new Set();
   for (const row of rowsToObjects(values)) {
-    const date = normDate(row.date);
-    const id = text(row.metric);
+    const date = normDate(row['日付']);
+    const id = text(row['指標']);
     if (!date || !id) continue;
     if (!known.has(id)) { unknown.add(id); continue; }
-    const value = toNumber(row.value);
+    const value = toNumber(row['値']);
     if (!byDate.has(date)) byDate.set(date, {});
     byDate.get(date)[id] = value;
   }
@@ -78,7 +78,7 @@ export function isHiddenTitle(title) {
   return HIDDEN_TITLE_WORDS.some((w) => t.includes(w.toUpperCase()));
 }
 
-/** SongID の欄は「1065 / 1064」のように複数のことがある。「/」「／」「,」「、」で分ける */
+/** 楽曲ID の欄は「1065 / 1064」のように複数のことがある。「/」「／」「,」「、」で分ける */
 export function splitSongIds(value) {
   return String(value ?? '').split(/[/／,、]/).map((s) => s.trim()).filter(Boolean);
 }
@@ -96,7 +96,7 @@ function youtubeRows(values, type) {
     const raw = text(r['タイトル']);
     return {
       videoId: text(r['動画ID']), date: normDate(r['公開日']), title: stripHiddenName(raw), type, genre: text(r['分類']), hidden: isHiddenTitle(raw),
-      ...songFields(r.SongID), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
+      ...songFields(r['楽曲ID']), liveRef: orNull(r['ライブID']), tvRef: orNull(r['出演ID']),
     };
   }).filter((v) => v.videoId && v.date && v.genre); // 分類が空欄の行は「要確認」なので入れない
 }
@@ -148,7 +148,7 @@ export function buildYoutube(normalValues, shortValues, memberValues = [], tikto
     const ytId = text(r['YouTube動画ID']);
     const yt = ytId ? ytById.get(ytId) : null;
     if (yt) used.add(ytId);
-    const own = songFields(r.SongID);
+    const own = songFields(r['楽曲ID']);
     const rawTitle = text(r['タイトル']);
     const v = {
       videoId: yt ? yt.videoId : null, tiktokId: text(r['動画ID']), url: text(r.URL) || null, date: normDate(r['公開日']), title: stripHiddenName(rawTitle),
@@ -200,7 +200,7 @@ export function buildTv(appearanceValues, songValues, programValues, matrixValue
     songsByAppearance.get(aid).push({order: toNumber(r['披露順']) ?? 0, songId, title: titleMap?.get(songId) ?? ''});
   }
   const appearances = rowsToObjects(appearanceValues).map((r) => {
-    const appearanceId = text(r.ID);
+    const appearanceId = text(r['出演ID']);
     return {appearanceId, programId: text(r['番組ID']), date: normDate(r['放送日']),
       songs: (songsByAppearance.get(appearanceId) || []).slice().sort((a, b) => a.order - b.order)};
   }).filter((a) => a.appearanceId && a.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -213,34 +213,35 @@ export function buildTv(appearanceValues, songValues, programValues, matrixValue
 }
 
 // ---- ライブ ----
-// 単独（単独一覧・EventID）とフェス（フェス一覧・FesID）。セトリは公演別セトリに両方（EventID の列に EVT… / FES…）
-export function buildLive(tourValues, showValues, fesValues, setlistValues, titleMap) {
+// 公演一覧（単独とフェスを「単独／フェス」の列で分ける）と公演別セトリ。ツアーの公演数・セトリ済の数は、ここから数える
+const SECTIONS = {'本編': 'MAIN', 'アンコール': 'ENCORE'};
+export function buildLive(tourValues, showValues, setlistValues, titleMap) {
   const warnings = new Set();
   const setlistByEvent = new Map();
   for (const r of rowsToObjects(setlistValues)) {
-    const eventId = text(r.EventID);
+    const eventId = text(r['公演ID']);
     if (!eventId) continue;
     if (!setlistByEvent.has(eventId)) setlistByEvent.set(eventId, []);
-    const songId = text(r.SongID);
-    // 曲マスターにないカバー曲は SongID を空にして、曲名を注記に書く
+    const songId = text(r['楽曲ID']);
+    // 曲マスターにないカバー曲は 楽曲ID を空にして、曲名を注記に書く
     const title = songId ? (titleMap?.get(songId) ?? '') : text(r['注記']);
     if (songId && !title) warnings.add(songId);
-    setlistByEvent.get(eventId).push({order: toNumber(r['曲順']) ?? 0, songId, title, section: text(r['セクション']) || 'MAIN', counted: isTrue(r['披露集計対象'])});
+    setlistByEvent.get(eventId).push({order: toNumber(r['曲順']) ?? 0, songId, title, section: SECTIONS[text(r['セクション'])] || 'MAIN', counted: isTrue(r['披露集計対象'])});
   }
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   const setlistOf = (id) => (setlistByEvent.get(id) || []).slice().sort((a, b) => a.order - b.order);
-  const shows = rowsToObjects(showValues).map((r) => ({
-    eventId: text(r.EventID), date: normDate(r['公演日']), tourId: text(r.TourID), title: text(r['公演名']),
-    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r.EventID)),
+  const all = rowsToObjects(showValues).map((r) => ({
+    kind: text(r['単独／フェス']), eventId: text(r['公演ID']), date: normDate(r['公演日']), tourId: text(r['ツアーID']), title: text(r['公演名']),
+    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r['公演ID'])),
   })).filter((s) => s.eventId && s.date).sort(byDate);
-  const fes = rowsToObjects(fesValues || []).map((r) => ({
-    eventId: text(r.FesID), date: normDate(r['公演日']), title: text(r['公演名']),
-    venue: text(r['会場']), region: text(r['地域']), slot: text(r['区分']), setlist: setlistOf(text(r.FesID)),
-  })).filter((s) => s.eventId && s.date).sort(byDate);
-  const tours = rowsToObjects(tourValues).map((r) => ({
-    tourId: text(r.TourID), name: text(r['ツアー・公演名']), start: normDate(r['開始日']), end: normDate(r['終了日']),
-    shows: toNumber(r['公演数']) ?? 0, showsWithSetlist: toNumber(r['セトリ済公演数']) ?? 0,
-  })).filter((t) => t.tourId);
+  const shows = all.filter((s) => s.kind !== 'フェス').map(({kind, ...s}) => s);
+  const fes = all.filter((s) => s.kind === 'フェス').map(({kind, tourId, ...s}) => s);
+  const tours = rowsToObjects(tourValues).map((r) => {
+    const tourId = text(r['ツアーID']);
+    const own = shows.filter((s) => s.tourId === tourId);
+    return {tourId, name: text(r['ツアー・公演名']), start: normDate(r['開始日']), end: normDate(r['終了日']),
+      shows: own.length, showsWithSetlist: own.filter((s) => s.setlist.length).length};
+  }).filter((t) => t.tourId);
   return {json: {tours, shows, fes}, rows: shows.length + fes.length, songsWithoutTitle: [...warnings]};
 }
 
@@ -457,7 +458,7 @@ const jstIso = (date) => {
 
 /**
  * 記念日のもとになる日（Universe のホームの「今日は何の日」用）。今日に当たるかは画面で見る。
- * リリース（events の release）と、曲ごとの MV 公開（通常動画の MV・パフォーマンスの最初）・TV 初披露・ライブ初披露（集計対象の曲）。
+ * リリース（events の release）と、曲ごとの MV 公開（通常動画の分類 MV の最初）・TV 初披露・ライブ初披露（集計対象の曲）。
  * {items: [{from, kind, label}]}（from の古い順）
  */
 export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eventsJson) {
@@ -471,7 +472,7 @@ export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eve
       items.push({from: r.date, kind, label: `「${title.get(r.songId)}」${suffix}${r.where ? `（${r.where}）` : ''}`});
     });
   };
-  firstOf(youtubeJson.videos.filter((v) => v.type !== 'shorts' && v.genre === 'MV・パフォーマンス').flatMap((v) => v.songIds.map((id) => ({date: v.date, songId: String(id)}))), 'MV', 'MV公開');
+  firstOf(youtubeJson.videos.filter((v) => v.type !== 'shorts' && v.genre === MV_GENRE).flatMap((v) => v.songIds.map((id) => ({date: v.date, songId: String(id)}))), 'MV', 'MV公開');
   const programName = new Map(tvJson.programs.map((p) => [p.programId, p.name]));
   firstOf(tvJson.appearances.flatMap((a) => a.songs.map((sg) => ({date: a.date, songId: String(sg.songId), where: programName.get(a.programId) || ''}))), 'TV', 'TV初披露');
   firstOf(liveJson.shows.concat(liveJson.fes || []).flatMap((sh) => sh.setlist.filter((sg) => sg.counted).map((sg) => ({date: sh.date, songId: String(sg.songId), where: sh.title}))), 'ライブ', 'ライブ初披露');
@@ -479,14 +480,14 @@ export function buildAnniversaries(songsJson, youtubeJson, tvJson, liveJson, eve
   return {json: {items}, rows: items.length};
 }
 
-/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveFes, liveSetlist, releases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
+/** sheets: {metrics, youtubeNormal, youtubeShorts, tvAppearances, tvSongs, tvPrograms, tvMatrix, liveTours, liveShows, liveSetlist, releases, songs, members, credits, lyrics, performance} それぞれ2次元配列 */
 export function buildAll(sheets, now = new Date()) {
   const releaseDates = readReleaseDates(sheets.releases || []);
   const songs = buildSongs(sheets.songs);
   const metrics = buildMetrics(sheets.metrics);
   const youtube = buildYoutube(sheets.youtubeNormal, sheets.youtubeShorts, sheets.members || [], sheets.youtubeTiktok || []);
   const tv = buildTv(sheets.tvAppearances, sheets.tvSongs, sheets.tvPrograms, sheets.tvMatrix, songs.titleMap);
-  const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveFes || [], sheets.liveSetlist, songs.titleMap);
+  const live = buildLive(sheets.liveTours, sheets.liveShows, sheets.liveSetlist, songs.titleMap);
   const events = buildEvents(songs.json, tv.json, metrics.firstDate, metrics.dataEnd, releaseDates);
   const anniversaries = buildAnniversaries(songs.json, youtube.json, tv.json, live.json, events.json);
   const parts = buildParts(songs.json, sheets.members || [], sheets.credits || [], sheets.lyrics || [], sheets.performance || [], songs.partAnalysis);

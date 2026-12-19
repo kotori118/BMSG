@@ -114,7 +114,7 @@ tours.forEach((t) => {
   t.shows = own.length; t.showsWithSetlist = own.filter((x) => x.setlist.length).length;
 });
 
-const genres = ['MV・パフォーマンス', 'Vlog', 'Behind', 'ダンス', 'テレビ歌唱', 'ライブ本編', 'バラエティ', '告知・Teaser'];
+const genres = ['MV', 'Vlog', 'Behind', 'ダンス', 'テレビ歌唱', 'ライブ本編', 'バラエティ', '告知・Teaser'];
 const shortGenres = ['楽曲関連Short', 'その他Short', 'ダンスShort', 'ライブ関連Short'];
 const members = ['SOTA', 'SHUNTO', 'MANATO', 'RYUHEI', 'JUNON', 'LEO'];
 const videos = [];
@@ -128,7 +128,7 @@ for (let i = 0; i < 110; i++) {
   const date = dateIn('2023-02-01', 1390);
   if (date > DATA_END) continue;
   const genre = date.startsWith('2024') && rand() < 0.4 ? 'バラエティ' : pick(genres);
-  const linkable = !['MV・パフォーマンス', 'ダンス', 'Behind'].includes(genre); // MV・ダンス・Behind は下の曲ごとの流れで作る
+  const linkable = !['MV', 'ダンス', 'Behind'].includes(genre); // MV・ダンス・Behind は下の曲ごとの流れで作る
   addVideo({date, title: `サンプル動画 ${i + 1}`, type: 'normal', genre, songId: linkable && rand() < 0.5 ? pick(songs).SongID : null});
 }
 // 曲ごとの動画の流れ：MV→ダンス→Behind→Short。曲ごとに日数を変える（全曲まとめのランキング用）。
@@ -137,7 +137,7 @@ songs.forEach((song, i) => {
   const mv = song.ReleaseDate;
   if (mv > DATA_END) return;
   const long = i === 4 || i === 10;
-  if (i !== 7) addVideo({date: mv, title: `${song.Title} -Music Video-`, type: 'normal', genre: 'MV・パフォーマンス', songId: song.SongID});
+  if (i !== 7) addVideo({date: mv, title: `${song.Title} -Music Video-`, type: 'normal', genre: 'MV', songId: song.SongID});
   const dance = long ? 3 : i === 2 ? -2 : 1 + Math.floor(rand() * 20);
   if (i !== 5) addVideo({date: addDays(mv, dance), title: `${song.Title} -Dance Practice-`, type: 'normal', genre: 'ダンス', songId: song.SongID});
   addVideo({date: addDays(mv, long ? 6 : 4 + Math.floor(rand() * 30)), title: `${song.Title} -Behind The Scenes-`, type: 'normal', genre: 'Behind', songId: song.SongID});

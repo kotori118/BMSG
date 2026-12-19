@@ -1,10 +1,8 @@
 // BE:STATS の配信：読む正本のシートと、置き先（R2）の設定。
-// シートの ID は「BE:STATS 実装指示書」2-3。シート名・列名を変えたときは、ここと transform.mjs を直す。
+// 活動の記録は BF_記録、曲とメンバーは Universe DB（Core）。シート名・列名を変えたときは、ここと transform.mjs を直す。
 export const SOURCES = {
-  metrics: {id: '1a-ueC2ucNf_kUBd8flv0gVc__oIo4KuKDDgXSg5x4mw', label: 'BE:FIRST｜指標データDB', sheets: ['指標_日次']},
-  youtube: {id: '1xrhycLduVLkyNE7RbmP0iJfua4a6c7ygfctUWD6hWiU', label: 'BE:FIRST｜YouTube', sheets: ['動画', 'short', 'TikTok']},
-  tv: {id: '1yqWMx4VEMHrWtEfgph0-h13bxZ7tMKUbJIQtpLNGtGY', label: 'BE:FIRST｜TV番組', sheets: ['出演明細', '披露曲明細', '番組マスター', 'マトリクス']},
-  live: {id: '1ocBRkLtCKURaeXfwwa9AhXajH88ZTmt9pt6GTGkvzVM', label: 'BE:FIRST｜ライブ', sheets: ['ツアー一覧', '単独一覧', 'フェス一覧', '公演別セトリ']},
+  // 毎日手で入れる活動の記録（指標・YouTube・TV・ライブ）。2026-12 に4つの DB から1つにまとめた
+  kiroku: {id: '1COEhyVsl34l8y1i5xf-DqoOk7i10FldKNGnOizvLckI', label: 'BF_記録', sheets: ['指標_日次', '動画', 'short', 'TikTok', '出演明細', '披露曲明細', '番組マスター', 'マトリクス', 'ツアー一覧', '公演一覧', '公演別セトリ']},
   songs: {id: '1-1AY6-BACOaGW3HIgYS0UjFMPSh-cjvYMMnJ_UYoRFY', label: 'BMSG _Universe_DB（Universe Core）', sheets: ['06_Songs', '02_Members', '07_SongCredits', '08_LyricsParts', '10_PerformanceMetrics', '12_Releases']},
 };
 
@@ -12,6 +10,8 @@ export const BUCKET = 'bmsg-bestats-json';
 export const PUBLIC_URL = 'https://pub-8a6efe7a6b2148ea98d189fb30dce283.r2.dev';
 export const FILES = ['metrics.json', 'youtube.json', 'tv.json', 'live.json', 'songs.json', 'events.json', 'anniversaries.json', 'parts.json'];
 export const BEFIRST_ARTIST_ID = 'G1';
+// 曲の MV 公開日に使う動画の分類（通常動画のこの分類の最初）
+export const MV_GENRE = 'MV';
 // 画面にも集計にも出さない名前（どんな場合も、メンバー一覧から外す）
 export const HIDDEN_MEMBER_NAMES = ['RYOKI'];
 // 題名にこれが入っている動画は、数には入れるが、配信の題名から名前を消して hidden: true を付ける（画面の一覧には出さない。表記ゆれも）
