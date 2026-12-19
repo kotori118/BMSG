@@ -76,9 +76,12 @@
   .utility-menu { margin-right: auto; }
   .utility-brand {
     position: absolute;
-    left: 50%;
+    /* 押したときの縮み（transform）とぶつからないよう、transform を使わずに真ん中へ置く */
+    left: 0;
+    right: 0;
     bottom: 18px;
-    transform: translateX(-50%);
+    width: fit-content;
+    margin: 0 auto;
     color: var(--ui-text);
     font-family: var(--ui-font-display);
     font-size: var(--ui-fs-body);
