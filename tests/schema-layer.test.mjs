@@ -273,7 +273,7 @@ test('自分が消した行は、失敗したら元の位置に戻す（表の�
   }
 });
 
-test('同じ ID で中身の違う行が並んで照合できないときは、その表を戻さずに知らせる', () => {
+test('同じ ID で中身の違う行が並んで照合できないときは、そのまとまりを戻さずに知らせる', () => {
   const books = modernBooks();
   const ctx = loadGas({ root, books });
   run(editTwoTables, ctx);
@@ -284,7 +284,7 @@ test('同じ ID で中身の違う行が並んで照合できないときは、�
     snap = JSON.stringify(people.cells);
   });
   const msg = run(flushMessage, ctx);
-  assert.match(msg, /ID で照合できないので戻していません/);
+  assert.match(msg, /02_人 の 人ID=.*ほかで直されていた/);
   assert.equal(JSON.stringify(people.cells), snap, '表には触っていない');
 });
 
@@ -334,6 +334,105 @@ test('いろいろな組み合わせ（自分が変える・足す・消す × �
     assert.deepEqual(sort(got), sort(want), `欠け・残り ${label}`);
   }
 });
+
+// sheet だけを、n 回目の setValues で失敗させる（hook は失敗の直前に呼ぶ）
+const failAtCall = (sheet, n, hook) => {
+  let calls = 0;
+  const real = sheet.getRange.bind(sheet);
+  sheet.getRange = (...a) => {
+    const range = real(...a);
+    const set = range.setValues.bind(range);
+    range.setValues = (v) => { calls++; if (calls === n) { if (hook) hook(); throw new Error('書き込みの失敗（テスト）'); } return set(v); };
+    return range;
+  };
+};
+const editThreeTitles = "(function(){var s=universeOpenCore_().getSheetByName('06_Songs');var h=s.getDataRange().getValues()[0];[2,4,6].forEach(function(r,i){s.getRange(r,h.indexOf('Title')+1).setValue('予定'+(i+1));});})()";
+const titleOf = (songs, id) => songs.cells.find((r) => r[0] === id)[1];
+
+test('未着手の行は戻さない：最初の書き込みで失敗し、ほかの人があとの行を偶然同じ予定の値にしても、その直しは残る', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editThreeTitles, ctx);   // 曲 1001・1005・2001 の曲名（離れた3行 → 3回に分けて書く）
+  const songs = books[fx.CORE_ID].tab('06_曲');
+  // 1回目（1001）で失敗。その直前に、ほかの人が 2001（未着手）を、こちらの予定と同じ値に直した
+  failAtCall(songs, 1, () => { songs.cells.find((r) => r[0] === '2001')[1] = '予定3'; });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /書き込みの失敗（テスト）/);
+  assert.equal(titleOf(songs, '2001'), '予定3', 'ほかの人の直しは残る');
+  assert.equal(titleOf(songs, '1001'), 'Shining One');
+  assert.equal(titleOf(songs, '1005'), "Don't Wake Me Up");
+});
+
+test('未着手の行は戻さない：途中の書き込みで失敗したら、書けた行だけを戻し、未着手の行のほかの人の直しは残す', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editThreeTitles, ctx);
+  const songs = books[fx.CORE_ID].tab('06_曲');
+  // 1回目（1001）は書けた。2回目（1005）で失敗。その直前に、ほかの人が 2001（未着手）を予定と同じ値に直した
+  failAtCall(songs, 2, () => { songs.cells.find((r) => r[0] === '2001')[1] = '予定3'; });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /書き込みの失敗（テスト）/);
+  assert.equal(titleOf(songs, '1001'), 'Shining One', '書けた行は戻る');
+  assert.equal(titleOf(songs, '1005'), "Don't Wake Me Up");
+  assert.equal(titleOf(songs, '2001'), '予定3', 'ほかの人の直しは残る');
+});
+
+test('書けたか分からない行は上書きせず、確かめるよう知らせる（書いている最中に失敗し、今の値が予定の値）', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editThreeTitles, ctx);
+  const songs = books[fx.CORE_ID].tab('06_曲');
+  failAtCall(songs, 2, () => { songs.cells.find((r) => r[0] === '1005')[1] = '予定2'; });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /06_曲 の 曲ID=1005（書けたか分からないので、そのままにしました/);
+  assert.equal(titleOf(songs, '1005'), '予定2');
+  assert.equal(titleOf(songs, '1001'), 'Shining One');
+});
+
+// 照合する列の値（歌唱者ID・名前・値）が変わる表：自分が直したあとに、ほかの人がその列をさらに直した
+const keyEditCases = [
+  { name: '10_歌唱パート', script: "var p=universeOpenCore_().getSheetByName('08_LyricsParts');var h=p.getDataRange().getValues()[0];var v=p.getDataRange().getValues();var r=v.findIndex(function(x){return String(x[0])==='1002';});p.getRange(r+1,h.indexOf('Singer')+1).setValue('M101');",
+    find: (r) => r[0] === '1002', col: 2, old: 'M106', mine: 'M101', other: 'M102', group: '曲ID=1002' },
+  { name: '09_クレジット', script: "var c=universeOpenCore_().getSheetByName('07_SongCredits');var h=c.getDataRange().getValues()[0];c.getRange(2,h.indexOf('Choreographers')+1).setValue('NEW');",
+    find: (r) => r[0] === '1001' && r[1] === '振付', col: 2, old: 'NOPPO', mine: 'NEW', other: 'OTHER', group: '曲ID=1001' },
+  { name: '05_プロフィール', script: "var p=universeOpenCore_().getSheetByName('05_Profiles');var h=p.getDataRange().getValues()[0];var v=p.getDataRange().getValues();var r=v.findIndex(function(x){return String(x[0])==='M102';});p.getRange(r+1,h.indexOf('P001')+1).setValue('名前X');",
+    find: (r) => r[0] === 'M102' && r[1] === 'P001', col: 2, old: '久保舜斗', mine: '名前X', other: 'OTHER', group: '人ID=M102・項目ID=P001' },
+];
+
+for (const c of keyEditCases) {
+  test(`${c.name}：途中で失敗したあと、ほかの人が照合する列を直していたら、元の行を足し直さず競合として知らせる`, () => {
+    const books = modernBooks();
+    const ctx = loadGas({ root, books });
+    const core = books[fx.CORE_ID];
+    const target = core.tab(c.name), songs = core.tab('06_曲');
+    // 先に c.name を書き（書けた）、あとの 06_曲 で失敗させる
+    run(`(function(){${c.script}var s=universeOpenCore_().getSheetByName('06_Songs');var h=s.getDataRange().getValues()[0];s.getRange(2,h.indexOf('Title')+1).setValue('曲名X');})()`, ctx);
+    failAtCall(songs, 1, () => {
+      const row = target.cells.find(c.find);
+      assert.equal(row[c.col], c.mine, '自分の直しは書けている');
+      row[c.col] = c.other;
+    });
+    const msg = run(flushMessage, ctx);
+    assert.match(msg, new RegExp(`${c.name} の ${c.group}.*ほかで直されていた`));
+    const rows = target.cells.filter(c.find);
+    assert.equal(rows.length, 1, '元の行が足し直されていない');
+    assert.equal(rows[0][c.col], c.other, 'ほかの人の直しは残る');
+    assert.ok(!target.cells.some((r) => c.find(r) && r[c.col] === c.old), '元の値の行は復活しない');
+  });
+
+  test(`${c.name}：最初の書き込みで失敗したあと、ほかの人が照合する列を直していたら、そのままにして知らせる`, () => {
+    const books = modernBooks();
+    const ctx = loadGas({ root, books });
+    const target = books[fx.CORE_ID].tab(c.name);
+    run(`(function(){${c.script}})()`, ctx);
+    failAtCall(target, 1, () => { target.cells.find(c.find)[c.col] = c.other; });
+    const msg = run(flushMessage, ctx);
+    assert.match(msg, new RegExp(`${c.name} の ${c.group}（書けたか分からない`));
+    const rows = target.cells.filter(c.find);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0][c.col], c.other, 'ほかの人の直しは残る');
+  });
+}
 
 test('途中でうまくいかなかった操作は、シートに何も残さない', () => {
   const books = modernBooks();
