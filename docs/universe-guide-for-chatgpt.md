@@ -130,7 +130,7 @@ Google Apps Script（GAS）   Cloudflare R2（JSON の置き場）
 
 GAS は**サイトとスプレッドシートの間の窓口（JSON API）**。
 
-- 入口は `gas/Dispatcher.gs` の `doGet`／`doPost`。操作の一覧は `gas/ApiActions.gs`（約60個。`read: true` が読むだけの操作）。
+- 入口は `gas/Dispatcher.gs` の `doGet`／`doPost`。操作の一覧は `gas/ApiActions.gs`（**100個**。そのうち `read: true`＝読むだけの操作が45個、書く操作が55個）。
 - シートの ID とタブ名は `gas/pj/Config.gs` の `UNIVERSE_CONFIG` だけに書く。
 - 主な仕事：
   - 読む：歌詞の一覧と本文、プロフィール、検索、トレカ、カバーの作品など
@@ -143,6 +143,62 @@ GAS は**サイトとスプレッドシートの間の窓口（JSON API）**。
 - 速くするしくみ：読んだシートの中身はサーバーに10分保存する。シートを手で直すと、最長10分でサイトに出る。
 - 書き込み停止のスイッチ：`Config.gs` の `WRITE_FREEZE` を true にすると、サイトからの保存を全部断る（シートを整理する時だけ使う）。
 - 鍵（ログイン）はない。各操作がユーザーID を確かめるだけ。
+
+### GAS のファイル一覧（45ファイル）
+
+GAS は `gas/` の中身がそのまま1つのプロジェクトになる（GitHub の main に入ると自動で上書きされるので、GAS の画面で直接直さない）。`pj/` は画面から呼ばれる操作、`db/` は Universe DB に書く下請け（昔は別のプロジェクトだったものを取り込んだ）。
+
+| ファイル | していること |
+| :- | :- |
+| `appsscript.json` | GAS の設定（誰として動くか・誰でも呼べる公開設定） |
+| `Dispatcher.gs` | API の入口（doGet／doPost）。操作を探して呼び、JSON で返す。書き込み停止、保存の捨て方（Log だけに書く操作の一覧）もここ |
+| `ApiActions.gs` | 画面から呼べる操作の一覧（100個）。ここに無い操作は呼べない |
+| `DbBridge.gs` | `pj/` から `db/` の書き込み関数を名前で呼ぶための橋 |
+| **pj/** | |
+| `pj/Config.gs` | シートの ID・タブ名・グループの ID・書き込み停止など、全体の設定（ここだけに書く） |
+| `pj/SchemaLayer.gs` | 読みかえの層。コードの英語の表 ⇔ シートの日本語の新しい形 |
+| `pj/CoreRepository.gs` | Universe DB を読む（10分の保存つき） |
+| `pj/LogRepository.gs` | Log を読む・書くための道具 |
+| `pj/CacheInvalidation.gs` | 管理の書き込みのあと、どの保存を捨てるか |
+| `pj/IdRegistry.gs` | 画像の ID を出す（Log の 共通_ID発行 に記録） |
+| `pj/LyricsApi.gs` | 歌詞：一覧（軽い）と本文、歌唱者の選択肢、歌詞・歌割りの保存 |
+| `pj/KaraokeApi.gs` | カラオケ：部屋を作る・入る・出る、振り分けの保存、履歴 |
+| `pj/KaraokeFavoriteApi.gs` | カラオケの推しセット（グループごとのいつもの担当） |
+| `pj/ProfileApi.gs` | プロフィールを読む（読むだけ） |
+| `pj/SearchApi.gs` | サイト全体の検索（読むだけ） |
+| `pj/CrossLinksApi.gs` | 画面をまたぐつながり（プロフィール・歌詞・記録・トレカの相互リンク） |
+| `pj/UserStateApi.gs` | HOME：今日の曲、ラッキーメンバー、誕生日（日付で決まる選び方） |
+| `pj/UserPreferencesApi.gs` | 設定：推しメンの保存 |
+| `pj/CardApi.gs` | トレカ：引く、持っているカード、リセット |
+| `pj/PokerApi.gs` | ポーカー：部屋・参加・手札の交換・確定・投票・ハイライト |
+| `pj/QuizApi.gs` | クイズ：作る・参加・結果の送信・得点表 |
+| `pj/QuizRepository.gs` | クイズの記録を読む道具 |
+| `pj/QuizLyricsGenerator.gs` | 歌詞やメンバーからクイズの問題を作る |
+| `pj/CoverApi.gs` | カバーメーカー：作品の作成・保存・共有・削除 |
+| `pj/PerformanceTimerApi.gs` | 歌唱・ダンス秒数計測（設定のツール） |
+| `pj/ManagementPageApi.gs` | 管理ページの入口（準備ができているかを読む） |
+| `pj/CatalogManagementApi.gs` | 管理：グループ・メンバー・ユニットの所属・プロフィール項目の登録や変更、点検 |
+| `pj/SongLyricsManagementApi.gs` | 管理：曲の登録・編集、歌詞の取り込み、BE:FIRST のリリース（書き込みは db/ に任せる） |
+| `pj/ImageManagementApi.gs` | 管理：メンバー画像とグループ写真の登録・変更 |
+| `pj/ProfileManagementApi.gs` | 管理：プロフィールの値の編集 |
+| `pj/ManagementOperationsApi.gs` | 管理：変更履歴を見る、元に戻すなどの保守の操作 |
+| `pj/BackupApi.gs` | 毎月のバックアップ（3冊を Drive にコピー） |
+| `pj/BeStatsDailyTrigger.gs` | 毎日22時台に、GitHub に記録のデータの作り直しを頼む |
+| **db/** | |
+| `db/Code.gs` | 書き込みの共通の道具：鍵、シートを開く・読む、列の確認、番号の発行（共通_ID発行） |
+| `db/UniverseService.gs` | 曲・歌詞・ゲストを書く本体（確かめる・番号を出す・失敗したら戻す・変更履歴） |
+| `db/Lyrics.gs` | 貼り付けた歌詞の文を、パートと歌唱者に分けて読む |
+| `db/CatalogManagement.gs` | グループ・メンバーの登録や変更を書く本体と、変更履歴 |
+| `db/CatalogMemberMaintenance.gs` | メンバーの並び替え・削除などの保守 |
+| `db/CatalogUnitMembership.gs` | ユニットの所属（03_所属）を書く |
+| `db/CatalogMaintenance.gs` | 管理の保守の共通部分：鍵、同時に直されたかの確認、元に戻す、変更履歴を読む |
+| `db/CatalogDbAudit.gs` | データの点検（読むだけ） |
+| `db/ProfileFieldManagement.gs` | プロフィールの項目（04_プロフィール項目）の追加・表示の切り替え |
+| `db/Profiles.gs` | プロフィールの読み書きの下請け |
+| `db/ReleaseMaintenance.gs` | BE:FIRST のリリース（CD）の登録・変更。CD名を変えると曲側もそろえる |
+| `db/MetricsTransfers.gs` | 新しい曲を登録したとき、歌唱秒数の表に1行足す |
+
+- 多くのファイルの先頭に「Originally imported from kotori118/BMSG-DB / BMSG-PJ（2026-11-21）」という注記がある。これは取り込んだときの記録で、**今の正本は GitHub の BMSG リポジトリ**。
 
 ### API の形（JSON）
 
@@ -301,7 +357,7 @@ GAS は**サイトとスプレッドシートの間の窓口（JSON API）**。
   4. 返す中身の形を変えたら、`web/js/gas-shim.js` の `CACHE_VERSION` を1つ上げる
 - シートのタブ名・ID は `gas/pj/Config.gs` の `UNIVERSE_CONFIG` だけに書く。コードの中では昔の英語の名前（`06_Songs`、`SongID` など）で読み書きし、`SchemaLayer.gs` が日本語のシートへ読みかえる。
 - 読む：Core は `readCoreSheetObjects_(UNIVERSE_CONFIG.SHEETS.名前)`（保存つき）。Log は `getLogSheet_(名前)` と `readSheetObjects_(sheet)`。
-- 新しい ID は `reserveUniverseId_()` で発行する（Log の 共通_ID発行 に残る。自分で最大値＋1 を計算しない）。
+- 新しい ID は決まった仕組みで出す（どれも Log の 共通_ID発行 に残る。自分で最大値＋1 を計算しない）：画像は `pj/IdRegistry.gs` の `reserveUniverseId_()`、曲・ゲスト・人・グループなどは `db/` の書き込み（`db/Code.gs` の番号の発行）。
 - Universe DB を変えたら、変更履歴（共通_変更履歴）に残す（管理の操作は `catalogAudit_` など既存の書き方に合わせる）。
 - 同時に書かれても壊れないよう、書く操作は鍵（LockService）の中で行う（既存の `with…Lock_` に合わせる）。
 - ユーザーID（U001〜U003）を受け取る操作は、最初に正しいユーザーか確かめる。
