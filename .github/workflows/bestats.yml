@@ -12,6 +12,10 @@ on:
         description: '作るだけで、R2 には送らない（最初の確認用）'
         type: boolean
         default: true
+      allow_no_previous:
+        description: '今の manifest.json が無くても置く（R2 が空の最初の1回だけ）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +44,7 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          BESTATS_ALLOW_NO_PREVIOUS: ${{ inputs.allow_no_previous && '1' || '' }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             node scripts/bestats/build.mjs --dry-run

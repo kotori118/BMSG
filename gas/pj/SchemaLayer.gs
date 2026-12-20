@@ -7,9 +7,11 @@
  *
  * - Core DB：構造が変わった表は「仮の表」（VirtualSheet）として旧の形で見せる。
  *   書き込みはまず仮の表にためて、処理が成功したときにまとめて新しい形へ書き戻す（universeFlushBooks_）。
- *   失敗したときは何も書かない（universeDiscardBooks_）。
- *   書き戻す前に、読んだときから手でシートが変わっていないかを確かめ、変わっていたら保存をやめる。
- *   書いたあとに読み直して、書いた通りになっているかを確かめる。
+ *   失敗したときは、まだ書いていない分を捨てる（universeDiscardBooks_）。
+ *   書き戻す前に、変わった表を全部、読んだときから手で変わっていないか確かめ、1つでも変わっていたら何も書かずにやめる。
+ *   書いたあとに読み直して確かめ、途中の表で失敗したら、それまでに書いた表を元に戻す（1回の書き戻しで一部だけ残らない）。
+ *   ※ 1つの操作が途中で universeSaveNow_ を呼んで何回かに分けて書くときは、その回ごとに上の通り。
+ *     前の回に書いた分は、その操作の中の元に戻す処理（UniverseService などの rollback）で戻す。
  * - Log DB：列名と表の名前が変わっただけなので、列名（と ID発行の種類・状態の値）だけ訳して、そのまま読み書きする。
  * - どちらの本も、新しいタブが全部あれば新しい形、ひとつもなければ旧の形（切り替え前・控え）としてそのまま使う。
  *   一部だけあるときは、切り替えの途中なので止める。
@@ -941,13 +943,40 @@ class UniverseCoreBook {
       def.inverse(self, sheet.liveRows(), sheet);
       def.deps.forEach(function(dep) { self.phys(dep).touched = true; });
     });
-    // 2) 変わった物理の表だけ書く（書く前に手で変わっていないか、書いたあとに書けたかを確かめる）
-    const written = [];
-    Object.keys(this.phys_).forEach(function(key) {
-      const t = self.phys_[key];
-      if (!t.touched) return;
-      if (schemaWritePhysical_(t, key)) written.push(t.name);
-    });
+    // 2) 変わった物理の表だけ書く。全部の表を先に確かめてから書き、途中で失敗したら書いた表を元に戻す（一部だけ保存されないように）
+    const plans = [];
+    try {
+      Object.keys(this.phys_).forEach(function(key) {
+        const t = self.phys_[key];
+        if (!t.touched) return;
+        const plan = schemaPlanPhysical_(t, key);
+        if (plan) plans.push(plan);
+      });
+      // 書く前に、どの表も手で変わっていないかを全部確かめる
+      plans.forEach(schemaCheckUnchanged_);
+    } catch (error) {
+      this.reset_();
+      throw error;
+    }
+    const done = [];
+    try {
+      plans.forEach(function(plan) {
+        done.push(plan);
+        schemaApplyRows_(plan.t, plan.key, plan.before, plan.after, plan.first, plan.writeEnd);
+      });
+    } catch (error) {
+      const failed = [];
+      done.reverse().forEach(function(plan) {
+        try { schemaApplyRows_(plan.t, plan.key, plan.after, plan.before, 0, plan.before.length); }
+        catch (e) { failed.push(plan.t.name); }
+      });
+      this.reset_();
+      const message = (error && error.message) || String(error);
+      throw new Error(message + (failed.length
+        ? '（元に戻せなかった表: ' + failed.join('、') + '。月次バックアップか変更履歴から直してください）'
+        : '（ほかの表に書いた分は元に戻しました）'));
+    }
+    const written = plans.map(function(plan) { plan.t.original = plan.after.map(function(r) { return r.slice(); }); return plan.t.name; });
     this.reset_();
     return { written: written };
   }
@@ -960,43 +989,48 @@ class UniverseCoreBook {
 
 function schemaCorePhysicalNames_() { return Object.keys(UNIVERSE_CORE_TABS_).map(schemaTab_); }
 
-function schemaWritePhysical_(t, key) {
+// 書く計画：読んだときの行（before）と書く行（after）、変わった範囲。変わっていなければ null
+function schemaPlanPhysical_(t, key) {
   const width = t.width;
   const before = t.original, after = t.rows.map(function(r) { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
-  // 変わったところの最初と最後
   let first = 0;
   while (first < before.length && first < after.length && schemaRowsEqual_(before[first], after[first], width)) first++;
-  if (first === before.length && first === after.length) return false;
+  if (first === before.length && first === after.length) return null;
   let endBefore = before.length, endAfter = after.length;
   while (endBefore > first && endAfter > first && schemaRowsEqual_(before[endBefore - 1], after[endAfter - 1], width)) { endBefore--; endAfter--; }
-  // 手で変わっていないか（読んだときと今を比べる）
-  const sheet = t.sheet;
+  // 行数が同じなら変わった範囲だけ、違えば最初の変わり目から最後まで
+  const writeEnd = endBefore === endAfter && before.length === after.length ? endAfter : after.length;
+  return { t: t, key: key, before: before, after: after, first: first, writeEnd: writeEnd };
+}
+
+// 手で変わっていないか（読んだときと今を比べる）
+function schemaCheckUnchanged_(plan) {
+  const t = plan.t, width = t.width, before = plan.before, sheet = t.sheet;
   const lastRow = sheet.getLastRow();
   const now = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, width).getValues() : [];
   const sameLength = now.length === before.length || (now.length < before.length && before.slice(now.length).every(schemaRowBlank_));
   if (!sameLength || now.some(function(r, i) { return !schemaRowsEqual_(r, before[i] || [], width); }))
     throw new Error(t.name + ' が読んだあとに変わったため、保存をやめました。もう一度ためしてください。');
-  // 書く：行数が同じなら変わった範囲だけ、違えば最初の変わり目から最後まで
-  const writeEnd = endBefore === endAfter && before.length === after.length ? endAfter : after.length;
-  const block = after.slice(first, writeEnd);
+}
+
+// from の中身が入っている表を to にする（from から writeEnd までを書き、余った行を消し、書けたかを確かめる）
+function schemaApplyRows_(t, key, from, to, first, writeEnd) {
+  const width = t.width, sheet = t.sheet;
+  const block = to.slice(first, writeEnd);
   if (block.length) {
-    const range = sheet.getRange(first + 2, 1, block.length, width);
     (UNIVERSE_CORE_TEXT_COLUMNS_[key] || []).forEach(function(name) {
       const c = t.col[name];
       if (c != null) sheet.getRange(first + 2, c + 1, block.length, 1).setNumberFormat('@');
     });
-    range.setValues(block);
+    sheet.getRange(first + 2, 1, block.length, width).setValues(block);
   }
-  if (after.length < before.length) sheet.getRange(after.length + 2, 1, before.length - after.length, width).clearContent();
-  // 書けたか
-  const checkRows = Math.max(after.length, before.length);
+  if (to.length < from.length) sheet.getRange(to.length + 2, 1, from.length - to.length, width).clearContent();
+  const checkRows = Math.max(to.length, from.length);
   const check = checkRows ? sheet.getRange(2, 1, checkRows, width).getValues() : [];
   for (let i = 0; i < checkRows; i++) {
-    const want = after[i] || new Array(width).fill('');
+    const want = to[i] || new Array(width).fill('');
     if (!schemaRowsEqual_(check[i] || [], want, width)) throw new Error(t.name + ' の ' + (i + 2) + ' 行目が書いた通りになっていません。');
   }
-  t.original = after.map(function(r) { return r.slice(); });
-  return true;
 }
 
 // ---------------------------------------------------------------- Log の本（列名だけ訳す）

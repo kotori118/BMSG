@@ -4715,7 +4715,8 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     const getJson=function(url){return fetch(url,{cache:'no-cache'}).then(function(res){if(!res.ok)throw new Error(String(res.status));return res.json();});};
     getJson(base+'/manifest.json').then(function(manifest){
       if(!manifest.files||!manifest.files['anniversaries.json'])return null;
-      return getJson(base+'/anniversaries.json?v='+encodeURIComponent(manifest.version||''));
+      const dir=/^[a-z0-9_-]+$/i.test(String(manifest.dir||''))?manifest.dir+'/':'';
+      return getJson(base+'/'+dir+'anniversaries.json?v='+encodeURIComponent(manifest.version||''));
     }).then(function(json){
       if(!json)return;
       homeState.anniversaries=Array.isArray(json.items)?json.items:[];
@@ -10104,9 +10105,11 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     };
     getJson(base + '/manifest.json').then(function (manifest) {
       const v = encodeURIComponent(manifest.version || '');
-      const optional = function (name) { return (manifest.files || {})[name] ? getJson(base + '/' + name + '?v=' + v).catch(function (e) { console.warn(e); return null; }) : Promise.resolve(null); };
+      const dir = /^[a-z0-9_-]+$/i.test(String(manifest.dir || '')) ? manifest.dir + '/' : '';
+      const fileUrl = function (name) { return base + '/' + dir + name + '?v=' + v; };
+      const optional = function (name) { return (manifest.files || {})[name] ? getJson(fileUrl(name)).catch(function (e) { console.warn(e); return null; }) : Promise.resolve(null); };
       const names = BESTATS_FILES.concat(BESTATS_OPTIONAL_FILES);
-      return Promise.all(BESTATS_FILES.map(function (name) { return getJson(base + '/' + name + '?v=' + v); }).concat(BESTATS_OPTIONAL_FILES.map(optional))).then(function (list) {
+      return Promise.all(BESTATS_FILES.map(function (name) { return getJson(fileUrl(name)); }).concat(BESTATS_OPTIONAL_FILES.map(optional))).then(function (list) {
         const data = {};
         names.forEach(function (name, i) { data[name.replace('.json', '')] = list[i]; });
         beStatsState.manifest = manifest; if (data.youtube && data.youtube.videos) data.youtube.videos = data.youtube.videos.filter(function (v) { return !bsIsHiddenVideo(v); });

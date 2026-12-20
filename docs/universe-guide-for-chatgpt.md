@@ -48,7 +48,7 @@ Google Apps Script（GAS）   Cloudflare R2（JSON の置き場）
 | **BF_記録** | BE:FIRST の毎日の活動の記録（指標・動画・TV・ライブ）。人（Muse）が毎日手で入れる | 読むだけ（記録・分析のデータ作成） |
 
 - プログラムの正本は GitHub のリポジトリ「BMSG」。サイトの画面も GAS のコードもここにある。
-- main ブランチに入れると、自動でサイト（Cloudflare Pages）と GAS が更新される。
+- main ブランチに入れると、サイト（Cloudflare Pages）は毎回自動で更新される。GAS は `gas/` などが変わったときだけ自動で更新される（8章）。記録のデータは自動では作り直さない（毎日22時台の定期実行か、手で動かす）。
 
 ---
 
@@ -131,7 +131,7 @@ Google Apps Script（GAS）   Cloudflare R2（JSON の置き場）
 GAS は**サイトとスプレッドシートの間の窓口（JSON API）**。
 
 - 入口は `gas/Dispatcher.gs` の `doGet`／`doPost`。操作の一覧は `gas/ApiActions.gs`（**100個**。そのうち `read: true`＝読むだけの操作が45個、書く操作が55個）。
-- シートの ID とタブ名は `gas/pj/Config.gs` の `UNIVERSE_CONFIG` だけに書く。
+- シートの ID を書く場所は**2つ**：GAS は `gas/pj/Config.gs` の `UNIVERSE_CONFIG`、記録のデータ作り（GitHub Actions）は `scripts/bestats/config.mjs` の `SOURCES`。シートを作り直して ID が変わったら、**両方**を直す。タブ名は `Config.gs` だけ。
 - 主な仕事：
   - 読む：歌詞の一覧と本文、プロフィール、検索、トレカ、カバーの作品など
   - 書く：管理ページ（曲・メンバー・グループ・画像の登録や変更）、歌詞・歌割りの編集、ゲームの記録
@@ -139,7 +139,11 @@ GAS は**サイトとスプレッドシートの間の窓口（JSON API）**。
   - 毎月2日に3冊のバックアップを Google Drive にコピーする（`gas/pj/BackupApi.gs`。同じ月には2回作らない）
   - 毎日22時台に、GitHub に「記録のデータを作り直して」と頼む（`gas/pj/BeStatsDailyTrigger.gs`）
 - **読みかえの層（`gas/pj/SchemaLayer.gs`）**：コードの中では昔の英語の表の名前と列（06_Songs、02_Members、SongID、Singer など）で読み書きしている。シートとの間でこの層が日本語の新しい形へ読みかえる。
-  - 書き込みは1回の操作の最後にまとめて書く。読んだあとに誰かがシートを手で直していたら、上書きせずに保存をやめる。途中で失敗した操作は何も書かない。
+  - 書き込みはまとめて書く（1回の「保存」で、変わったタブだけを書く）。
+  - 1回の保存で複数のタブを書くとき：書く前に全部のタブを読み直し、どれか1つでも誰かが手で直していたら、**どのタブも書かずに**やめる。書いている途中で失敗したら、それまでに書いたタブを元に戻してからエラーを返す（元に戻せなかったタブは、エラーの文に名前が出る）。
+  - ただし、1つの操作の中で何回か保存する操作（曲の登録で ID を出してから書く、画像を Drive に置いてから表に書く など）は、前の回の保存はもう書かれている。こうした操作は、失敗したときに自分で元に戻す処理（catch の中の後片づけ）を持っている。**「失敗したら全部なかったことになる」とは限らない**。
+  - Log（変更履歴・ゲームの記録・ID 発行）は、その場で1行ずつ足す。元に戻す対象ではない。
+  - 失敗のあとに表がおかしいとき：①共通_変更履歴で何が書かれたかを見る ②毎月のバックアップ（Drive）の同じタブと比べて手で直す ③直す間は `WRITE_FREEZE` で書き込みを止める。
 - 速くするしくみ：読んだシートの中身はサーバーに10分保存する。シートを手で直すと、最長10分でサイトに出る。
 - 書き込み停止のスイッチ：`Config.gs` の `WRITE_FREEZE` を true にすると、サイトからの保存を全部断る（シートを整理する時だけ使う）。
 - 鍵（ログイン）はない。各操作がユーザーID を確かめるだけ。
@@ -235,6 +239,9 @@ GAS は `gas/` の中身がそのまま1つのプロジェクトになる（GitH
 
 - GitHub Actions の「BE:STATS data」が `scripts/bestats/build.mjs` を動かす。BF_記録と Universe DB を読み、JSON を作って Cloudflare R2 に置く。
 - サイトの「記録」「総合分析」は R2 の JSON だけを読む（GAS は使わない）。
+- **置き方（途中で止まっても混ざらない）**：R2 の中に置き場所を2つ（`a/` と `b/`）持ち、交互に使う。今の manifest.json が指していないほうに JSON を全部置き、**最後に** manifest.json を置きかえる（`dir` に置き場所が入る）。画面は manifest の `dir` の中を読むので、途中で止まっても前回のそろったデータが出る。（`dir` が無い manifest は、前のしくみで一番上に置いた JSON を読む。）
+- **置く前の確かめ**：今 R2 にある manifest.json と比べ、どれかのファイルの件数が半分未満に減った・`dataEnd` が戻った、のどれかなら置かない。今の manifest.json を読めないときも、比べられないので置かない。R2 が空の最初の1回だけ、Actions の「Run workflow」で `allow_no_previous` を入れて通す（中では環境変数 `BESTATS_ALLOW_NO_PREVIOUS=1`）（`scripts/bestats/lib/publish.mjs`）。
+- **失敗したとき**：Actions のログで理由を見る。データ（シート）がおかしければシートを直して動かし直す。件数が本当に減ったのなら、理由を確かめてから手で動かす。置き場所が途中までのときは、もう一度動かせば同じ置き場所に置き直してから切り替わる。
 - 毎日22時台に GAS が頼んで作り直す。手で動かすこともできる（作るだけの試し実行もある）。
 - **歌詞の本文は配信しない**（言葉の回数などの数だけ）。
 
@@ -242,7 +249,7 @@ GAS は `gas/` の中身がそのまま1つのプロジェクトになる（GitH
 
 | ファイル | 中身（形） |
 | :- | :- |
-| manifest.json | `{version, generatedAt, dataEnd, files:{ファイル名:{rows}}}` 作った日時と各ファイルの件数 |
+| manifest.json | `{version, generatedAt, dataEnd, dir, files:{ファイル名:{rows}}}` 作った日時・置き場所（a／b）・各ファイルの件数。R2 の一番上に置く |
 | metrics.json | `{metrics:[{id,name,media,unit}], daily:[{date, 指標ID:値, ...}]}` 毎日の数字 |
 | youtube.json | `{videos:[{videoId, date, title, type, genre, songId, songIds, tiktokId, url, platforms, members, hidden}], members}` 動画。type は普通の動画・ショートなど、platforms は tiktok／youtube、hidden は一覧に出さない動画 |
 | tv.json | `{programs:[{programId,name,station,category}], appearances:[{appearanceId,programId,date,songs}], matrix:[{programId,years}]}` TV 出演 |
@@ -270,9 +277,9 @@ GAS は `gas/` の中身がそのまま1つのプロジェクトになる（GitH
 3. **画面を直す**：`web/partials/` の部品を直す → `node scripts/build-web.mjs` で `web/index.html` を組み立てる（`web/index.html` は手で直さない）。
 4. **確かめる**（12章）：`npm test` が「# fail 0」、`npm run test:screens` が「問題 0 件」。見た目の変更は、スマホの幅（390px）で画面を撮って確かめる。
 5. **本番に出す（デプロイ）のは、持ち主が「デプロイ」と言ったときだけ**。`redesign` を main に入れると、
-   - サイト：Cloudflare Pages が `web/` をそのまま配信する（ビルドなし）
-   - GAS：`gas/` が変わったときだけ、GitHub Actions（deploy.yml）がテストのあと GAS に送って公開する
-   - 記録のデータ（scripts/bestats）を変えたときは、Actions の「BE:STATS data」を動かして作り直す
+   - サイト：main に入るたびに、Cloudflare Pages が `web/` をそのまま配信する（ビルドなし）
+   - GAS：`gas/**`・`tests/gas-sources.test.mjs`・`tests/fixtures/gas-import-report.json`・`package.json`・`package-lock.json`・`.github/workflows/deploy.yml` のどれかが変わったときだけ、GitHub Actions（deploy.yml）がテストのあと GAS に送って公開する。手で動かすこともできる
+   - 記録のデータ：main に入れても自動では作り直さない。scripts/bestats を変えたときは、Actions の「BE:STATS data」を手で動かす（毎日22時台の定期実行でも作り直される）
 6. コミットのメッセージは日本語で、何をなぜ変えたかを短く書く。
 
 ## 9. デザインの決まり（画面を直すとき）
@@ -355,7 +362,7 @@ GAS は `gas/` の中身がそのまま1つのプロジェクトになる（GitH
   2. `gas/ApiActions.gs` に `{ fn: 関数, read: true/false }` で足す（読むだけなら read: true）
   3. Log だけに書く操作（ゲームの記録など）は、`gas/Dispatcher.gs` の `UNIVERSE_LOG_ONLY_ACTIONS_` にも足す（足さないと、書くたびに Universe DB の保存がまとめて捨てられて遅くなる）
   4. 返す中身の形を変えたら、`web/js/gas-shim.js` の `CACHE_VERSION` を1つ上げる
-- シートのタブ名・ID は `gas/pj/Config.gs` の `UNIVERSE_CONFIG` だけに書く。コードの中では昔の英語の名前（`06_Songs`、`SongID` など）で読み書きし、`SchemaLayer.gs` が日本語のシートへ読みかえる。
+- シートのタブ名・ID は `gas/pj/Config.gs` の `UNIVERSE_CONFIG` に書く（シートの ID は `scripts/bestats/config.mjs` の `SOURCES` にもある。変えるときは両方）。コードの中では昔の英語の名前（`06_Songs`、`SongID` など）で読み書きし、`SchemaLayer.gs` が日本語のシートへ読みかえる。
 - 読む：Core は `readCoreSheetObjects_(UNIVERSE_CONFIG.SHEETS.名前)`（保存つき）。Log は `getLogSheet_(名前)` と `readSheetObjects_(sheet)`。
 - 新しい ID は決まった仕組みで出す（どれも Log の 共通_ID発行 に残る。自分で最大値＋1 を計算しない）：画像は `pj/IdRegistry.gs` の `reserveUniverseId_()`、曲・ゲスト・人・グループなどは `db/` の書き込み（`db/Code.gs` の番号の発行）。
 - Universe DB を変えたら、変更履歴（共通_変更履歴）に残す（管理の操作は `catalogAudit_` など既存の書き方に合わせる）。
@@ -405,4 +412,6 @@ npm run test:screens         # 全画面を開いて、エラーがないか（C
 - GAS が返す中身の形を変えたら、`web/js/gas-shim.js` の `CACHE_VERSION` を1つ上げる（上げないと、端末に残った古い結果が最大24時間使われる）。
 - シートの形を変えるときは、先にサイトの書き込みを止め、コード（SchemaLayer.gs と scripts/bestats）を合わせてから切り替える。
 - 古いバックアップは自動では消さない（消すときは持ち主の OK をとる）。
+- シートの ID は2か所（`gas/pj/Config.gs` と `scripts/bestats/config.mjs`）。変えるときは両方。
+- 失敗したときの戻し方：サイトの保存 → 5章（変更履歴・毎月のバックアップ・WRITE_FREEZE）。記録のデータ → 7章（置き場所 a／b と manifest、`BESTATS_ALLOW_NO_PREVIOUS`）。
 - 有料のプランは使わない（Cloudflare・GAS・GitHub とも無料の範囲）。

@@ -8,7 +8,9 @@
  * 必要な環境変数（GitHub の Secrets）：
  *   GOOGLE_SERVICE_ACCOUNT_JSON  サービスアカウントの鍵（JSON の中身そのまま）
  *   R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY  （--upload のときだけ）
- * 失敗したら何も上書きしない（manifest.json は一番最後に置くので、途中で止まっても前日の版が見える）。
+ * 失敗したら何も上書きしない。データは a・b の2つの置き場所を交互に使い、今の manifest が指していないほうに全部置いてから、
+ * 最後に manifest.json を置きかえて切り替える（途中で止まっても、画面は前回のそろったデータを読む。lib/publish.mjs）。
+ * 前回の manifest.json を読めないときは、件数を比べられないので置かない（最初の1回だけ BESTATS_ALLOW_NO_PREVIOUS=1）。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +19,7 @@ import {getAccessToken, readSheets, listSheetTitles} from './lib/sheets.mjs';
 import {kirokuTabs, coreTabs, tabsToRead, sheetsFrom} from './lib/sources.mjs';
 import {putObject} from './lib/sigv4.mjs';
 import {buildAll, checkBuild} from './lib/transform.mjs';
+import {nextDir, objectKey, compareWithCurrent} from './lib/publish.mjs';
 
 const args = new Set(process.argv.slice(2));
 const upload = args.has('--upload');
@@ -40,21 +43,13 @@ async function readAll(token) {
   return sheetsFrom({kiroku, core, kirokuPlan, corePlan, prefix});
 }
 
-// 今 R2 にある manifest と比べて、件数が極端に減っていたら止める（空のシートで上書きしてしまう事故を防ぐ）
-async function checkAgainstCurrent(manifest) {
-  let current;
+// 今 R2 にある manifest を読む。読めないときは null（ないのか、つながらないのかは区別しない。どちらも比べられない）
+async function readCurrentManifest() {
   try {
     const res = await fetch(`${process.env.R2_PUBLIC_URL || PUBLIC_URL}/manifest.json`, {cache: 'no-store'});
-    if (!res.ok) return [];
-    current = await res.json();
-  } catch { return []; }
-  const problems = [];
-  for (const [name, info] of Object.entries(current.files || {})) {
-    const now = manifest.files[name]?.rows ?? 0;
-    if (info.rows >= 10 && now < info.rows * 0.5) problems.push(`${name}: 前回 ${info.rows} 件 → 今回 ${now} 件（半分未満）`);
-  }
-  if (current.dataEnd && manifest.dataEnd && manifest.dataEnd < current.dataEnd) problems.push(`dataEnd が戻っている: ${current.dataEnd} → ${manifest.dataEnd}`);
-  return problems;
+    if (!res.ok) { console.warn(`前回の manifest.json: HTTP ${res.status}`); return null; }
+    return await res.json();
+  } catch (error) { console.warn(`前回の manifest.json を読めません: ${error.message}`); return null; }
 }
 
 async function main() {
@@ -81,16 +76,21 @@ async function main() {
 
   if (!upload) { console.log('--upload が無いので、R2 には送っていません。'); return; }
 
-  const guard = await checkAgainstCurrent(result.manifest);
-  if (guard.length) throw new Error(`前回と比べて不自然なので、上書きしません: ${guard.join(' / ')}`);
+  const current = await readCurrentManifest();
+  const guard = compareWithCurrent(current, result.manifest, {allowNoPrevious: process.env.BESTATS_ALLOW_NO_PREVIOUS === '1'});
+  if (guard.length) throw new Error(`前回と比べられない・不自然なので、上書きしません: ${guard.join(' / ')}`);
 
   const common = {accountId: need('R2_ACCOUNT_ID'), bucket: BUCKET, accessKeyId: need('R2_ACCESS_KEY_ID'), secretAccessKey: need('R2_SECRET_ACCESS_KEY'),
     contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300'};
-  // 先にデータ、最後に manifest（揃ってから切り替える）
-  for (const name of [...FILES, 'manifest.json']) {
-    await putObject({...common, key: name, body: bodies[name]});
-    console.log(`置きました: ${name}`);
+  // 今の manifest が指していないほうの置き場所にデータを全部置き、最後に manifest で切り替える
+  const dir = nextDir(current);
+  for (const name of FILES) {
+    await putObject({...common, key: objectKey(dir, name), body: bodies[name]});
+    console.log(`置きました: ${objectKey(dir, name)}`);
   }
+  const manifestBody = JSON.stringify({...result.manifest, dir}, null, 2) + '\n';
+  await putObject({...common, key: 'manifest.json', body: manifestBody, cacheControl: 'no-cache'});
+  console.log(`置きました: manifest.json（置き場所 ${dir} に切り替え）`);
   console.log('完了');
 }
 

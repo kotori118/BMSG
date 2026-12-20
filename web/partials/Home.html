@@ -36,7 +36,8 @@
     const getJson=function(url){return fetch(url,{cache:'no-cache'}).then(function(res){if(!res.ok)throw new Error(String(res.status));return res.json();});};
     getJson(base+'/manifest.json').then(function(manifest){
       if(!manifest.files||!manifest.files['anniversaries.json'])return null;
-      return getJson(base+'/anniversaries.json?v='+encodeURIComponent(manifest.version||''));
+      const dir=/^[a-z0-9_-]+$/i.test(String(manifest.dir||''))?manifest.dir+'/':'';
+      return getJson(base+'/'+dir+'anniversaries.json?v='+encodeURIComponent(manifest.version||''));
     }).then(function(json){
       if(!json)return;
       homeState.anniversaries=Array.isArray(json.items)?json.items:[];

@@ -122,6 +122,48 @@ test('読んだあとにシートが変わっていたら、保存をやめる',
   assert.equal(people.cells[1][1], 'ほかの人が直した');
 });
 
+// 2つの表（02_人 と 06_曲）を変える書き込みを用意する
+const editTwoTables = "(function(){var m=universeOpenCore_().getSheetByName('02_Members');var mh=m.getDataRange().getValues()[0];m.getRange(2,mh.indexOf('DisplayName')+1).setValue('名前X');var s=universeOpenCore_().getSheetByName('06_Songs');var sh=s.getDataRange().getValues()[0];s.getRange(2,sh.indexOf('Title')+1).setValue('曲名X');})()";
+const flushMessage = "(function(){try{universeFlushBooks_();return '';}catch(e){return e.message;}})()";
+const snapshot = (sheet) => JSON.stringify(sheet.cells);
+
+test('2つの表を書くとき、どちらかが手で変わっていたら、どちらも書かない', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editTwoTables, ctx);
+  const people = books[fx.CORE_ID].tab('02_人'), songs = books[fx.CORE_ID].tab('06_曲');
+  songs.cells[2][1] = 'ほかの人が直した';
+  const pw = people.writes, sw = songs.writes;
+  assert.match(run(flushMessage, ctx), /保存をやめました/);
+  assert.equal(people.writes, pw);
+  assert.equal(songs.writes, sw);
+});
+
+test('2つ目の表を書くのに失敗したら、1つ目の表を元に戻す', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editTwoTables, ctx);
+  const people = books[fx.CORE_ID].tab('02_人'), songs = books[fx.CORE_ID].tab('06_曲');
+  const before = { people: snapshot(people), songs: snapshot(songs) };
+  // 2回目の書き込み（2つ目の表）だけ失敗させる。元に戻す書き込みは通す
+  let calls = 0;
+  for (const sheet of [people, songs]) {
+    const real = sheet.getRange.bind(sheet);
+    sheet.getRange = (...a) => {
+      const range = real(...a);
+      const set = range.setValues.bind(range);
+      range.setValues = (v) => { calls++; if (calls === 2) throw new Error('書き込みの失敗（テスト）'); return set(v); };
+      return range;
+    };
+  }
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /書き込みの失敗（テスト）/);
+  assert.match(msg, /元に戻しました/);
+  assert.ok(calls >= 3, '1つ目の表を書いて、元に戻す書き込みもした');
+  assert.equal(snapshot(people), before.people);
+  assert.equal(snapshot(songs), before.songs);
+});
+
 test('途中でうまくいかなかった操作は、シートに何も残さない', () => {
   const books = modernBooks();
   const ctx = loadGas({ root, books, props });

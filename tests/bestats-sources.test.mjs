@@ -67,7 +67,8 @@ test('読むタブ：新しいタブがあればそれを、無ければ旧の�
   assert.deepEqual(tabsToRead(after, coreTabs(['06_曲', ...Object.keys(fx.newCoreTabs())]), ['動画']).kiroku.filter((t) => ['short', 'TikTok'].includes(t)), []);
 });
 
-const plain = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v === true ? 'TRUE' : v === false ? 'FALSE' : String(v ?? ''));
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const plain = (v) => (v instanceof Date ? ymd(v) : v === true ? 'TRUE' : v === false ? 'FALSE' : String(v ?? ''));
 const asText = (tabs) => Object.fromEntries(Object.entries(tabs).map(([k, rows]) => [k, rows.map((r) => r.map(plain))]));
 
 test('旧の形と新しい形のシートから、同じ配信データができる', () => {
