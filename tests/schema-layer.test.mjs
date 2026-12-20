@@ -322,7 +322,10 @@ test('いろいろな組み合わせ（自分が変える・足す・消す × �
     }, failAt);
     const msg = run(flushMessage, ctx);
     const label = `round ${round}: ${op} row=${row} failAt=${failAt} other=${other} ${target}: ${msg}`;
-    assert.match(msg, /元に戻しました/, label);
+    const removedMoved = op === 'delete' && other === 'remove' &&
+      base.findIndex(r => r[0] === target) > row - 2;
+    if (removedMoved) assert.ok(msg.includes('曲ID=' + target), label);
+    else assert.match(msg, /元に戻しました/, label);
     let want = base.map((r) => r.slice());
     if (other === 'insert') want.push(['8888', 'ほかの人の曲', 'G1', '', '', ''].slice(0, width));
     if (other === 'remove') want = want.filter((r) => r[0] !== target);
@@ -473,4 +476,40 @@ test('Log の名前と値の読みかえ：旧の名前で書くと、新しい�
   assert.ok(!row.includes('GUEST') && !row.includes('COMMITTED'));
   const people = books[fx.CORE_ID].tab('02_人').dump().find((r) => r[0] === 'M914');
   assert.equal(people[2], 'ゲスト');
+});
+
+for (const offset of [1, 2]) {
+  test('曲削除の末尾消去失敗：移動' + (offset === 1 ? '元' : '先') + 'の編集を残し重複 ID を知らせる', () => {
+    const books = modernBooks(), ctx = loadGas({root, books});
+    const songs = books[fx.CORE_ID].tab('06_曲'), n = songs.getLastRow();
+    const id = songs.cells[n - 1][0];
+    run("universeOpenCore_().getSheetByName('06_Songs').deleteRow(2)", ctx);
+    failAtCall(songs, 2, () => { songs.cells[n - offset][1] = 'manual'; });
+    const msg = run(flushMessage, ctx);
+    assert.ok(msg.includes('06_曲 の 曲ID=' + id));
+    assert.doesNotMatch(msg, /元に戻しました/);
+    const copies = songs.cells.filter(r => r[0] === id);
+    assert.equal(copies.length, 2);
+    assert.equal(copies.filter(r => r[1] === 'manual').length, 1);
+  });
+}
+test('未着手の別グループに同一行が追加されても整理しない', () => {
+  const books = modernBooks(), ctx = loadGas({root, books});
+  const songs = books[fx.CORE_ID].tab('06_曲');
+  run(editThreeTitles, ctx);
+  const copy = songs.cells[5].slice();
+  failAtCall(songs, 1, () => songs.cells.push(copy));
+  run(flushMessage, ctx);
+  assert.equal(songs.cells.filter(r => r[0] === copy[0]).length, 2);
+  assert.equal(songs.writes, 0);
+});
+test('削除後に移動した曲が消えたときは勝手に追加せず欠落を知らせる', () => {
+  const books = modernBooks(), ctx = loadGas({root, books});
+  const songs = books[fx.CORE_ID].tab('06_曲'), id = songs.cells[2][0];
+  run("universeOpenCore_().getSheetByName('06_Songs').deleteRow(2);universeOpenCore_().getSheetByName('08_LyricsParts').getRange(2,universeOpenCore_().getSheetByName('08_LyricsParts').getDataRange().getValues()[0].indexOf('Lyrics')+1).setValue('X')",ctx);
+  const parts = books[fx.CORE_ID].tab('10_歌唱パート');
+  failSecondWrite([songs,parts],()=>songs.cells.splice(1,1),3);
+  const msg = run(flushMessage,ctx);
+  assert.ok(msg.includes('曲ID=' + id), msg);
+  assert.ok(!songs.cells.some(r=>r[0]===id));
 });

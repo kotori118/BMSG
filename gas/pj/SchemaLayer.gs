@@ -1157,17 +1157,52 @@ function schemaRollbackPlan_(plan) {
     });
   });
   // 行をずらして書いている途中で止まると、同じ行が並ぶ。読んだとき・書く予定より多く並んでいる同じ行は、1つにする
-  const sig = function(r) { const x = []; for (let i = 0; i < width; i++) x.push(schemaCellKey_(r[i])); return x.join('\u241e'); };
-  const counts = function(rows) { const m = {}; rows.forEach(function(r) { const g = sig(r); m[g] = (m[g] || 0) + 1; }); return m; };
-  const inBefore = counts(before), inAfter = counts(after), kept = {};
-  let result = [];
-  now.forEach(function(r) {
-    if (schemaRowBlank_(r)) { result.push(r.slice()); return; }
-    const g = sig(r), limit = Math.max(inBefore[g] || 0, inAfter[g] || 0, 1);
-    if ((kept[g] || 0) >= limit) return;
-    kept[g] = (kept[g] || 0) + 1;
-    result.push(r.slice());
+  // 物理的な移動も追う。行数の変化に巻き込まれていない ID は整理しない。
+  const shifted = Object.create(null);
+  Object.keys(attempted).forEach(function(index) {
+    const i = Number(index);
+    const oldKey = before[i] ? schemaRowKey_(t, before[i]) : null;
+    const newKey = after[i] ? schemaRowKey_(t, after[i]) : null;
+    if (oldKey === newKey) return;
+    if (oldKey !== null) shifted[oldKey] = true;
+    if (newKey !== null) shifted[newKey] = true;
   });
+
+  // 末尾の消去に失敗した時だけ、確認済みの移動先と消去予定の元行の重なりを扱う。
+  // 異なる値の行はどちらも残す。無関係な同一行や未着手の行は消さない。
+  const extra = Object.create(null);
+  if (plan.clear) {
+    for (let i = plan.clear[0]; i < plan.clear[1]; i++) {
+      if (!attempted[i] || confirmed[i]) continue;
+      const k = schemaRowKey_(t, before[i]);
+      if (k === null || !shifted[k] || !Ag[k]) continue;
+      if (after.some(function(r, j) { return confirmed[j] && same(r, before[i]); })) {
+        (extra[k] = extra[k] || []).push(before[i]);
+      }
+    }
+  }
+  let result = now.map(function(r) { return r.slice(); });
+  Object.keys(extra).forEach(function(k) {
+    const indices = [];
+    result.forEach(function(r, i) { if (schemaRowKey_(t, r) === k) indices.push(i); });
+    const surplus = indices.length - Ag[k].length;
+    if (surplus <= 0 || surplus > extra[k].length) return;
+    const remove = indices.slice(-surplus);
+    if (!remove.every(function(i, j) {
+      return same(result[i], extra[k][j]) &&
+        indices.slice(0, -surplus).some(function(pos) { return same(result[pos], result[i]); });
+    })) return;
+    remove.reverse().forEach(function(i) { result.splice(i, 1); });
+  });
+  const checkMoved = function(rows) {
+    const groups = schemaGroupRows_(t, rows);
+    Object.keys(shifted).forEach(function(k) {
+      if (changed.indexOf(k) >= 0 || out.conflicts.indexOf(k) >= 0) return;
+      const expected = (Bg[k] || []).length;
+      if ((groups[k] || []).length !== expected) out.conflicts.push(k);
+    });
+  };
+  checkMoved(result);
   changed.forEach(function(k) {
     const rows = Object.keys(planned[k] || {}).map(Number);
     const tried = rows.filter(function(i) { return attempted[i]; });
@@ -1197,15 +1232,31 @@ function schemaRollbackPlan_(plan) {
   });
   while (result.length && schemaRowBlank_(result[result.length - 1])) result.pop();
   const label = function(k) { return schemaKeyLabel_(t, k); };
-  out.conflicts = out.conflicts.map(label); out.unknown = out.unknown.map(label);
+  const finish = function() { out.conflicts = out.conflicts.map(label); out.unknown = out.unknown.map(label); return out; };
   // 今のシートと違う行だけを書く。書く直前に、読んだときから変わっていないか確かめる
   const fix = schemaPlanPhysical_({ width: width, original: now, rows: result }, t.key);
-  if (!fix) return out;
+  if (!fix) return finish();
   try { schemaCheckUnchanged_({ t: t, before: now }); }
-  catch (e) { out.notes.push('元に戻している間にも表が直されたので、戻していません'); return out; }
+  catch (e) { out.notes.push('元に戻している間にも表が直されたので、戻していません'); return finish(); }
   fix.t = t;
-  schemaApplyPlan_(fix);
-  return out;
+  try { schemaApplyPlan_(fix); }
+  catch (error) {
+    out.notes.push('元に戻す書き込みが失敗。確認対象: ' +
+      Object.keys(planned).filter(function(k) {
+        return Object.keys(planned[k]).some(function(i) { return attempted[i]; });
+      }).map(label).join(' ／ '));
+    return finish();
+  }
+  const n = sheet.getLastRow() - 1;
+  const verified = n > 0 ? sheet.getRange(2, 1, n, width).getValues() : [];
+  checkMoved(verified);
+  const finalGroups = schemaGroupRows_(t, verified);
+  changed.forEach(function(k) {
+    if (out.conflicts.includes(k) || out.unknown.includes(k)) return;
+    if (!Object.keys(planned[k] || {}).some(function(i) { return attempted[i]; })) return;
+    if (!sameList(finalGroups[k] || [], Bg[k] || [])) out.conflicts.push(k);
+  });
+  return finish();
 }
 
 // ---------------------------------------------------------------- Log の本（列名だけ訳す）
