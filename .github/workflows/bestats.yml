@@ -12,10 +12,6 @@ on:
         description: '作るだけで、R2 には送らない（最初の確認用）'
         type: boolean
         default: true
-      schema_check:
-        description: 'シートの切り替え前の点検だけをする（旧のタブと新_のタブを比べる。読むだけで、作らない・送らない）'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -37,14 +33,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Schema check (read only)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.schema_check }}
-        env:
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-        run: node scripts/schema-check.mjs
-
       - name: Build and upload
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.schema_check) }}
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}

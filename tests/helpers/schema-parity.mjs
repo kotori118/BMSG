@@ -1,5 +1,5 @@
 // 旧の形と新しい形で、同じ操作をしたときにサイトの返す値と、シートに残る中身（旧の形で見たもの）が同じかを比べる。
-// テスト（お手本のデータ）と、本番のデータでの点検（scripts/schema-check.mjs）の両方で使う。
+// テスト（お手本のデータ）で使う。
 import vm from 'node:vm';
 import { loadGas } from './fake-gas.mjs';
 
