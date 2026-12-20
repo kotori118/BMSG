@@ -1,7 +1,7 @@
-// BE:STATS：シートの形（旧・新しい形）のどちらから読んでも、同じ配信データになるか
+// BE:STATS：BF_記録（今の形）と Core の読み方。BF_記録は今の形だけを読み、合わないときは配信を止める
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {splitVideos, matrixFromYearStates, showsFromNew, kirokuTabs, coreTabs, tabsToRead, sheetsFrom, TIKTOK_URL} from '../scripts/bestats/lib/sources.mjs';
+import {splitVideos, matrixFromYearStates, showsFromNew, coreTabs, tabsToRead, sheetsFrom, KIROKU_TABS, TIKTOK_URL} from '../scripts/bestats/lib/sources.mjs';
 import {buildAll} from '../scripts/bestats/lib/transform.mjs';
 import * as fx from './fixtures/schema-books.mjs';
 
@@ -54,52 +54,57 @@ test('新しい形の公演一覧は、公演種別が「フェス」のもの�
   assert.deepEqual(rows.map((r) => r[7]), ['区分', '昼公演', '']);
 });
 
-test('読むタブ：新しいタブがあればそれを、無ければ旧のタブを読む', () => {
-  const oldTitles = ['指標_日次', '動画', 'short', 'TikTok', 'マトリクス', '公演一覧'];
-  assert.deepEqual(kirokuTabs(oldTitles), {same: kirokuTabs([]).same, video: '動画', oldShort: 'short', oldTiktok: 'TikTok', matrix: 'マトリクス', shows: '公演一覧'});
-  const trial = kirokuTabs([...oldTitles, '新_動画', '新_番組の年別状態', '新_公演一覧'], '新_');
-  assert.deepEqual([trial.video, trial.matrix, trial.shows], ['新_動画', '新_番組の年別状態', '新_公演一覧']);
+test('読むタブ：BF_記録は今の形のタブだけ。Core は形を見て決める', () => {
+  const titles = [...KIROKU_TABS, '座席履歴', 'short', 'TikTok', 'マトリクス'];
+  const plan = tabsToRead(coreTabs(Object.keys(fx.newCoreTabs())), titles);
+  assert.deepEqual(plan.kiroku, KIROKU_TABS);
   assert.equal(coreTabs(['06_Songs']).format, 'legacy');
   assert.equal(coreTabs(Object.keys(fx.newCoreTabs())).format, 'new');
   assert.equal(coreTabs(Object.keys(fx.newCoreTabs('新_')), '新_').format, 'new');
   assert.throws(() => coreTabs(['06_曲']), /切り替えの途中/);
-  const after = kirokuTabs(['動画', '番組の年別状態', '公演一覧']);
-  assert.deepEqual(tabsToRead(after, coreTabs(['06_曲', ...Object.keys(fx.newCoreTabs())]), ['動画']).kiroku.filter((t) => ['short', 'TikTok'].includes(t)), []);
 });
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const plain = (v) => (v instanceof Date ? ymd(v) : v === true ? 'TRUE' : v === false ? 'FALSE' : String(v ?? ''));
 const asText = (tabs) => Object.fromEntries(Object.entries(tabs).map(([k, rows]) => [k, rows.map((r) => r.map(plain))]));
 
-test('旧の形と新しい形のシートから、同じ配信データができる', () => {
+const newK = {...same, '動画': newVideo, '番組の年別状態': newStates, '公演一覧': newShows};
+
+test('今の形の BF_記録から、前からの表の形と同じ配信データができる（Core は旧・新しい形のどちらでも同じ）', () => {
   const now = new Date('2026-12-19T00:00:00Z');
-  const oldK = {...same, '動画': oldNormal, short: oldShort, TikTok: oldTiktok, 'マトリクス': oldMatrix, '公演一覧': oldShows};
-  const oldTitles = Object.keys(oldK);
-  const legacy = sheetsFrom({kiroku: oldK, core: asText(fx.oldCoreTabs()), kirokuPlan: kirokuTabs(oldTitles), corePlan: coreTabs(Object.keys(fx.oldCoreTabs()))});
-  const newK = {...same, '動画': newVideo, '番組の年別状態': newStates, '公演一覧': newShows};
   const coreNew = asText(fx.newCoreTabs());
-  const modern = sheetsFrom({kiroku: newK, core: coreNew, kirokuPlan: kirokuTabs(Object.keys(newK)), corePlan: coreTabs(Object.keys(coreNew))});
-  assert.deepEqual(modern.warnings, []);
+  const modern = sheetsFrom({kiroku: newK, core: coreNew, corePlan: coreTabs(Object.keys(coreNew))});
   assert.deepEqual(modern.problems, []);
-  assert.deepEqual(legacy.problems, []);
-  const a = buildAll(legacy.sheets, now), b = buildAll(modern.sheets, now);
+  assert.deepEqual(modern.warnings, []);
+  const oldCore = sheetsFrom({kiroku: newK, core: asText(fx.oldCoreTabs()), corePlan: coreTabs(Object.keys(fx.oldCoreTabs()))});
+  assert.deepEqual(oldCore.problems, []);
+  // 前からの表の形（動画・short・TikTok・マトリクス・旧の公演一覧）を、手で作ったもの
+  const expected = {...oldCore.sheets, youtubeNormal: oldNormal, youtubeShorts: oldShort, youtubeTiktok: oldTiktok, tvMatrix: oldMatrix, liveShows: oldShows};
+  const a = buildAll(expected, now), b = buildAll(modern.sheets, now);
   assert.ok(a.files['youtube.json'].videos.length === 4 && a.files['live.json'].fes.length === 1);
   assert.deepEqual(b.files, a.files);
   assert.deepEqual(b.warnings, a.warnings);
 });
 
-test('シートの形が新しい形にも旧の形にも合わないときは、配信を止める', () => {
+test('BF_記録の形が今の形と合わないとき（旧の形・列がない・知らない値）は、配信を止める', () => {
   const coreNew = asText(fx.newCoreTabs());
   const corePlan = coreTabs(Object.keys(coreNew));
-  const run = (k) => sheetsFrom({kiroku: k, core: coreNew, kirokuPlan: kirokuTabs(Object.keys(k)), corePlan}).problems;
-  const good = {...same, '動画': newVideo, '番組の年別状態': newStates, '公演一覧': newShows};
-  assert.deepEqual(run(good), []);
+  const run = (k) => sheetsFrom({kiroku: k, core: coreNew, corePlan}).problems.join(' / ');
+  assert.equal(run(newK), '');
+  // 旧の形（動画に媒体の列がなく、short・TikTok・マトリクスのタブ）
+  const {['番組の年別状態']: _s, ...noStates} = newK;
+  const oldForm = {...noStates, '動画': oldNormal, short: oldShort, TikTok: oldTiktok, 'マトリクス': oldMatrix, '公演一覧': oldShows};
+  assert.match(run(oldForm), /「番組の年別状態」タブがない/);
+  assert.match(run(oldForm), /「動画」に列がない: 媒体/);
+  assert.match(run(oldForm), /「公演一覧」に列がない: .*公演種別/);
+  // 列の名前が変わった
   const renamed = newVideo.map((r, i) => (i === 0 ? r.map((h) => (h === '媒体' ? 'メディア' : h)) : r));
-  assert.match(run({...good, '動画': renamed}).join(), /旧の short・TikTok タブもない/);
-  assert.match(run({...good, '動画': [...newVideo, ['x1', 'Instagram', 't', '2021-12-01', 'MV']]}).join(), /Instagram/);
-  const noKind = newShows.map((r) => r.filter((_, i) => i !== 6));
-  assert.match(run({...good, '公演一覧': noKind}).join(), /公演種別/);
-  assert.match(run({...good, '番組の年別状態': [...newStates, ['PG009', '2022', 'なぞ']]}).join(), /なぞ/);
-  const {['番組の年別状態']: _drop, ...noStates} = good;
-  assert.match(run(noStates).join(), /マトリクス/);
+  assert.match(run({...newK, '動画': renamed}), /媒体/);
+  // 知らない値
+  assert.match(run({...newK, '動画': [...newVideo, ['x1', 'Instagram', 't', '2021-12-01', 'MV']]}), /Instagram/);
+  assert.match(run({...newK, '番組の年別状態': [...newStates, ['PG009', '2022', 'なぞ']]}), /なぞ/);
+  assert.match(run({...newK, '公演一覧': [...newShows, ['EVT009', '2023-01-01', '', '', '', 'X', 'ライブ', '', 'V', '東京都', '']]}), /知らない公演種別: ライブ/);
+  // タブがない
+  const {['公演別セトリ']: _d, ...noSetlist} = newK;
+  assert.match(run(noSetlist), /公演別セトリ/);
 });

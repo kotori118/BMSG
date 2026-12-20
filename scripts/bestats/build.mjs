@@ -10,16 +10,17 @@
  *   R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY  （--upload のときだけ）
  * 失敗したら何も上書きしない。データは a・b の2つの置き場所を交互に使い、今の manifest が指していないほうに全部置いてから、
  * 最後に manifest.json を置きかえて切り替える（途中で止まっても、画面は前回のそろったデータを読む。lib/publish.mjs）。
- * 前回の manifest.json を読めないときは、件数を比べられないので置かない（最初の1回だけ BESTATS_ALLOW_NO_PREVIOUS=1）。
+ * 置いたファイルは読み直して確かめてから切り替える。前回の manifest.json がつながらない・形がおかしいときは置かない。
+ * R2 に無いと確かめられたとき（HTTP 404）だけ、最初の1回として BESTATS_ALLOW_NO_PREVIOUS=1 で通す。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {SOURCES, BUCKET, PUBLIC_URL, FILES, PHRASE_TRIAL} from './config.mjs';
 import {getAccessToken, readSheets, listSheetTitles} from './lib/sheets.mjs';
-import {kirokuTabs, coreTabs, tabsToRead, sheetsFrom} from './lib/sources.mjs';
+import {coreTabs, tabsToRead, sheetsFrom} from './lib/sources.mjs';
 import {putObject} from './lib/sigv4.mjs';
 import {buildAll, checkBuild} from './lib/transform.mjs';
-import {nextDir, objectKey, compareWithCurrent} from './lib/publish.mjs';
+import {nextDir, objectKey, compareWithCurrent, readCurrentManifest, verifyUploaded} from './lib/publish.mjs';
 
 const args = new Set(process.argv.slice(2));
 const upload = args.has('--upload');
@@ -31,25 +32,15 @@ function need(name) {
   return v;
 }
 
-// シートの形（旧・新しい形）を見てから読む。BESTATS_NEW_PREFIX=新_ のときは、切り替え前の新しいタブ（「新_」つき）で作る
+// BF_記録は今の形だけを読む。Core は形（旧・新しい形）を見てから読む。BESTATS_NEW_PREFIX=新_ のときは、Core の切り替え前の新しいタブで作る
 async function readAll(token) {
   const prefix = process.env.BESTATS_NEW_PREFIX || '';
   const [kTitles, cTitles] = await Promise.all([listSheetTitles(token, SOURCES.kiroku.id), listSheetTitles(token, SOURCES.songs.id)]);
-  const kirokuPlan = kirokuTabs(kTitles, prefix);
   const corePlan = coreTabs(cTitles, prefix);
-  const want = tabsToRead(kirokuPlan, corePlan, kTitles);
+  const want = tabsToRead(corePlan, kTitles);
   const [kiroku, core] = await Promise.all([readSheets(token, SOURCES.kiroku.id, want.kiroku), readSheets(token, SOURCES.songs.id, want.core)]);
-  console.log(`読んだ形: BF_記録 動画=${kirokuPlan.video} 番組=${kirokuPlan.matrix} 公演=${kirokuPlan.shows} / Core=${corePlan.format}${prefix ? `（${prefix}）` : ''}`);
-  return sheetsFrom({kiroku, core, kirokuPlan, corePlan, prefix});
-}
-
-// 今 R2 にある manifest を読む。読めないときは null（ないのか、つながらないのかは区別しない。どちらも比べられない）
-async function readCurrentManifest() {
-  try {
-    const res = await fetch(`${process.env.R2_PUBLIC_URL || PUBLIC_URL}/manifest.json`, {cache: 'no-store'});
-    if (!res.ok) { console.warn(`前回の manifest.json: HTTP ${res.status}`); return null; }
-    return await res.json();
-  } catch (error) { console.warn(`前回の manifest.json を読めません: ${error.message}`); return null; }
+  console.log(`読んだ形: BF_記録 ${want.kiroku.length} タブ / Core=${corePlan.format}${prefix ? `（${prefix}）` : ''}`);
+  return sheetsFrom({kiroku, core, corePlan, prefix});
 }
 
 async function main() {
@@ -77,21 +68,29 @@ async function main() {
 
   if (!upload) { console.log('--upload が無いので、R2 には送っていません。'); return; }
 
-  const current = await readCurrentManifest();
-  const guard = compareWithCurrent(current, result.manifest, {allowNoPrevious: process.env.BESTATS_ALLOW_NO_PREVIOUS === '1'});
-  if (guard.length) throw new Error(`前回と比べられない・不自然なので、上書きしません: ${guard.join(' / ')}`);
+  const publicUrl = process.env.R2_PUBLIC_URL || PUBLIC_URL;
+  const current = await readCurrentManifest(`${publicUrl}/manifest.json`, {files: FILES});
+  console.log(`前回の manifest.json: ${current.status === 'ok' ? `置き場所 ${current.manifest.dir || '（一番上）'}・最終日 ${current.manifest.dataEnd}` : current.status === 'missing' ? 'R2 に無い' : current.reason}`);
+  // 今の manifest が指していないほうの置き場所にデータを全部置き、読み直して確かめてから、最後に manifest で切り替える
+  const dir = nextDir(current.manifest);
+  const manifest = {...result.manifest, dir};
+  const guard = compareWithCurrent(current, manifest, {allowNoPrevious: process.env.BESTATS_ALLOW_NO_PREVIOUS === '1', files: FILES});
+  if (guard.length) throw new Error(`上書きしません（今のデータはそのまま）: ${guard.join(' / ')}`);
 
   const common = {accountId: need('R2_ACCOUNT_ID'), bucket: BUCKET, accessKeyId: need('R2_ACCESS_KEY_ID'), secretAccessKey: need('R2_SECRET_ACCESS_KEY'),
     contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=300'};
-  // 今の manifest が指していないほうの置き場所にデータを全部置き、最後に manifest で切り替える
-  const dir = nextDir(current);
   for (const name of FILES) {
-    await putObject({...common, key: objectKey(dir, name), body: bodies[name]});
-    console.log(`置きました: ${objectKey(dir, name)}`);
+    const key = objectKey(dir, name);
+    await putObject({...common, key, body: bodies[name]});
+    const bad = await verifyUploaded(`${publicUrl}/${key}`, bodies[name]);
+    if (bad) throw new Error(`${key} を${bad}ので、切り替えません（画面は前回のデータのまま）`);
+    console.log(`置いて確かめました: ${key}`);
   }
-  const manifestBody = JSON.stringify({...result.manifest, dir}, null, 2) + '\n';
+  const manifestBody = JSON.stringify(manifest, null, 2) + '\n';
   await putObject({...common, key: 'manifest.json', body: manifestBody, cacheControl: 'no-cache'});
-  console.log(`置きました: manifest.json（置き場所 ${dir} に切り替え）`);
+  const bad = await verifyUploaded(`${publicUrl}/manifest.json`, manifestBody);
+  if (bad) throw new Error(`manifest.json を${bad}（置き場所 ${dir} のデータはそろっています。もう一度動かしてください）`);
+  console.log(`置いて確かめました: manifest.json（置き場所 ${dir} に切り替え）`);
   console.log('完了');
 }
 

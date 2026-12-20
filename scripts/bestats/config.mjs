@@ -1,6 +1,6 @@
 // BE:STATS の配信：読む正本のシートと、置き先（R2）の設定。
 // 活動の記録は BF_記録、曲とメンバーは Universe DB（Core）。シート名・列名を変えたときは、lib/sources.mjs と transform.mjs を直す。
-// 読むタブは lib/sources.mjs が、ブックにあるタブを見て決める（旧の形・新しい形のどちらでも読む）
+// 読むタブは lib/sources.mjs が決める（BF_記録は今の形だけ。Core はブックにあるタブを見て旧・新しい形を決める）
 export const SOURCES = {
   // 毎日手で入れる活動の記録（指標・動画・TV・ライブ）。2026-12 に4つの DB から1つにまとめた
   kiroku: {id: '1COEhyVsl34l8y1i5xf-DqoOk7i10FldKNGnOizvLckI', label: 'BF_記録'},

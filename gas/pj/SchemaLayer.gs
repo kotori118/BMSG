@@ -9,7 +9,11 @@
  *   書き込みはまず仮の表にためて、処理が成功したときにまとめて新しい形へ書き戻す（universeFlushBooks_）。
  *   失敗したときは、まだ書いていない分を捨てる（universeDiscardBooks_）。
  *   書き戻す前に、変わった表を全部、読んだときから手で変わっていないか確かめ、1つでも変わっていたら何も書かずにやめる。
- *   書いたあとに読み直して確かめ、途中の表で失敗したら、それまでに書いた表を元に戻す（1回の書き戻しで一部だけ残らない）。
+ *   書くのは変わった行だけ（行を足した・消したときは最初の変わり目から最後まで）。2つ目からの表は書く直前にもう一度確かめる。
+ *   書いたあとに読み直して確かめ、途中の表で失敗したら、それまでに書いた表を元に戻す。
+ *   元に戻すのは自分が書いた行だけで、今もその行が自分の書いた値のままのときだけ。ほかで直された行は触らず、エラーの文に行番号を出す。
+ *   ※ Google のシートには、複数のタブをまとめて1回で書くしくみ（取り消せる書き込み）がない。確かめてから書いても、
+ *     書いているほんの短い間に手で直されると、その行はこちらの値になることがある（変更履歴で分かる）。
  *   ※ 1つの操作が途中で universeSaveNow_ を呼んで何回かに分けて書くときは、その回ごとに上の通り。
  *     前の回に書いた分は、その操作の中の元に戻す処理（UniverseService などの rollback）で戻す。
  * - Log DB：列名と表の名前が変わっただけなので、列名（と ID発行の種類・状態の値）だけ訳して、そのまま読み書きする。
@@ -961,19 +965,24 @@ class UniverseCoreBook {
     const done = [];
     try {
       plans.forEach(function(plan) {
+        // 書く直前にもう一度確かめる（先の表を書いているあいだに、この表が手で直されていないか）
+        if (done.length) schemaCheckUnchanged_(plan);
         done.push(plan);
-        schemaApplyRows_(plan.t, plan.key, plan.before, plan.after, plan.first, plan.writeEnd);
+        schemaApplyPlan_(plan);
       });
     } catch (error) {
-      const failed = [];
+      // 書いた表を元に戻す。戻すのは自分が書いた行だけで、今の値が自分の書いた値のままの行だけ（ほかの人の直しは消さない）
+      const notes = [];
       done.reverse().forEach(function(plan) {
-        try { schemaApplyRows_(plan.t, plan.key, plan.after, plan.before, 0, plan.before.length); }
-        catch (e) { failed.push(plan.t.name); }
+        try {
+          const conflicts = schemaRollbackPlan_(plan);
+          if (conflicts.length) notes.push(plan.t.name + ' の ' + conflicts.join('・') + ' 行目（ほかで直されていたので、そのままにしました）');
+        } catch (e) { notes.push(plan.t.name + '（元に戻す書き込みが失敗: ' + ((e && e.message) || e) + '）'); }
       });
       this.reset_();
       const message = (error && error.message) || String(error);
-      throw new Error(message + (failed.length
-        ? '（元に戻せなかった表: ' + failed.join('、') + '。月次バックアップか変更履歴から直してください）'
+      throw new Error(message + (notes.length
+        ? '（元に戻せなかったところ: ' + notes.join(' / ') + '。共通_変更履歴と月次バックアップで確かめて、手で直してください）'
         : '（ほかの表に書いた分は元に戻しました）'));
     }
     const written = plans.map(function(plan) { plan.t.original = plan.after.map(function(r) { return r.slice(); }); return plan.t.name; });
@@ -989,18 +998,34 @@ class UniverseCoreBook {
 
 function schemaCorePhysicalNames_() { return Object.keys(UNIVERSE_CORE_TABS_).map(schemaTab_); }
 
-// 書く計画：読んだときの行（before）と書く行（after）、変わった範囲。変わっていなければ null
+// 書く計画：読んだときの行（before）と書く行（after）、書く行のまとまり（runs）と消す行。変わっていなければ null
+//   行数が同じとき：変わった行だけを書く（変わっていない行は触らない）
+//   行数が違うとき（足した・消した）：最初の変わり目から最後までを書き、余った行を消す
 function schemaPlanPhysical_(t, key) {
   const width = t.width;
   const before = t.original, after = t.rows.map(function(r) { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
   let first = 0;
   while (first < before.length && first < after.length && schemaRowsEqual_(before[first], after[first], width)) first++;
   if (first === before.length && first === after.length) return null;
-  let endBefore = before.length, endAfter = after.length;
-  while (endBefore > first && endAfter > first && schemaRowsEqual_(before[endBefore - 1], after[endAfter - 1], width)) { endBefore--; endAfter--; }
-  // 行数が同じなら変わった範囲だけ、違えば最初の変わり目から最後まで
-  const writeEnd = endBefore === endAfter && before.length === after.length ? endAfter : after.length;
-  return { t: t, key: key, before: before, after: after, first: first, writeEnd: writeEnd };
+  const runs = [];
+  if (before.length === after.length) {
+    let start = -1;
+    for (let i = first; i <= after.length; i++) {
+      const changed = i < after.length && !schemaRowsEqual_(before[i], after[i], width);
+      if (changed && start < 0) start = i;
+      if (!changed && start >= 0) { runs.push([start, i]); start = -1; }
+    }
+  } else if (first < after.length) runs.push([first, after.length]);
+  const clear = after.length < before.length ? [after.length, before.length] : null;
+  return { t: t, key: key, before: before, after: after, first: first, runs: runs, clear: clear };
+}
+
+// 自分が書く（書いた）行の番号（0 から。2行目＝0）
+function schemaPlanRows_(plan) {
+  const rows = [];
+  plan.runs.forEach(function(run) { for (let i = run[0]; i < run[1]; i++) rows.push(i); });
+  if (plan.clear) for (let i = plan.clear[0]; i < plan.clear[1]; i++) rows.push(i);
+  return rows;
 }
 
 // 手で変わっていないか（読んだときと今を比べる）
@@ -1013,24 +1038,69 @@ function schemaCheckUnchanged_(plan) {
     throw new Error(t.name + ' が読んだあとに変わったため、保存をやめました。もう一度ためしてください。');
 }
 
-// from の中身が入っている表を to にする（from から writeEnd までを書き、余った行を消し、書けたかを確かめる）
-function schemaApplyRows_(t, key, from, to, first, writeEnd) {
+// rows（0 からの行番号）に values を書く。続いている行はまとめて1回で書く
+function schemaWriteRows_(t, key, rows, valueAt) {
   const width = t.width, sheet = t.sheet;
-  const block = to.slice(first, writeEnd);
-  if (block.length) {
+  let i = 0;
+  while (i < rows.length) {
+    let j = i;
+    while (j + 1 < rows.length && rows[j + 1] === rows[j] + 1) j++;
+    const start = rows[i], block = [];
+    for (let k = i; k <= j; k++) block.push(valueAt(rows[k]));
     (UNIVERSE_CORE_TEXT_COLUMNS_[key] || []).forEach(function(name) {
       const c = t.col[name];
-      if (c != null) sheet.getRange(first + 2, c + 1, block.length, 1).setNumberFormat('@');
+      if (c != null) sheet.getRange(start + 2, c + 1, block.length, 1).setNumberFormat('@');
     });
-    sheet.getRange(first + 2, 1, block.length, width).setValues(block);
+    sheet.getRange(start + 2, 1, block.length, width).setValues(block);
+    i = j + 1;
   }
-  if (to.length < from.length) sheet.getRange(to.length + 2, 1, from.length - to.length, width).clearContent();
-  const checkRows = Math.max(to.length, from.length);
-  const check = checkRows ? sheet.getRange(2, 1, checkRows, width).getValues() : [];
-  for (let i = 0; i < checkRows; i++) {
-    const want = to[i] || new Array(width).fill('');
-    if (!schemaRowsEqual_(check[i] || [], want, width)) throw new Error(t.name + ' の ' + (i + 2) + ' 行目が書いた通りになっていません。');
-  }
+}
+
+// rows が want(i) のとおりになっているか
+function schemaVerifyRows_(t, rows, want) {
+  if (!rows.length) return;
+  const width = t.width, lo = rows[0], hi = rows[rows.length - 1];
+  const now = t.sheet.getRange(lo + 2, 1, hi - lo + 1, width).getValues();
+  rows.forEach(function(i) {
+    if (!schemaRowsEqual_(now[i - lo] || [], want(i), width)) throw new Error(t.name + ' の ' + (i + 2) + ' 行目が書いた通りになっていません。');
+  });
+}
+
+function schemaBlankRow_(width) { return new Array(width).fill(''); }
+
+// 計画どおりに書く（変わった行だけ）。書けたかも確かめる
+function schemaApplyPlan_(plan) {
+  const t = plan.t, width = t.width, after = plan.after;
+  const rows = schemaPlanRows_(plan);
+  const target = function(i) { return i < after.length ? after[i] : schemaBlankRow_(width); };
+  plan.runs.forEach(function(run) {
+    const list = []; for (let i = run[0]; i < run[1]; i++) list.push(i);
+    schemaWriteRows_(t, plan.key, list, target);
+  });
+  if (plan.clear) t.sheet.getRange(plan.clear[0] + 2, 1, plan.clear[1] - plan.clear[0], width).clearContent();
+  schemaVerifyRows_(t, rows, target);
+}
+
+// 書いた表を元に戻す。自分が書いた行のうち、今も自分が書いた値のままの行だけを読んだときの値へ戻す。
+// ほかで直されていた行は触らず、その行番号（シートの行）を返す
+function schemaRollbackPlan_(plan) {
+  const t = plan.t, width = t.width, before = plan.before, after = plan.after;
+  const rows = schemaPlanRows_(plan);
+  if (!rows.length) return [];
+  const lo = rows[0], hi = rows[rows.length - 1];
+  const now = t.sheet.getRange(lo + 2, 1, hi - lo + 1, width).getValues();
+  const wrote = function(i) { return i < after.length ? after[i] : schemaBlankRow_(width); };
+  const original = function(i) { return i < before.length ? before[i] : schemaBlankRow_(width); };
+  const restore = [], conflicts = [];
+  rows.forEach(function(i) {
+    const cur = now[i - lo] || [];
+    if (schemaRowsEqual_(cur, original(i), width)) return; // もう元のまま（書く前に失敗した行など）
+    if (schemaRowsEqual_(cur, wrote(i), width)) restore.push(i);
+    else conflicts.push(i + 2);
+  });
+  schemaWriteRows_(t, plan.key, restore, original);
+  schemaVerifyRows_(t, restore, original);
+  return conflicts;
 }
 
 // ---------------------------------------------------------------- Log の本（列名だけ訳す）

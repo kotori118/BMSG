@@ -164,6 +164,72 @@ test('2つ目の表を書くのに失敗したら、1つ目の表を元に戻す
   assert.equal(snapshot(songs), before.songs);
 });
 
+// 2回目の setValues で失敗させる。失敗の前に hook を呼ぶ（ほかの人が直したことにする）
+const failSecondWrite = (sheets, hook) => {
+  let calls = 0;
+  for (const sheet of sheets) {
+    const real = sheet.getRange.bind(sheet);
+    sheet.getRange = (...a) => {
+      const range = real(...a);
+      const set = range.setValues.bind(range);
+      range.setValues = (v) => { calls++; if (calls === 2) { if (hook) hook(); throw new Error('書き込みの失敗（テスト）'); } return set(v); };
+      return range;
+    };
+  }
+  return () => calls;
+};
+
+test('元に戻すとき、自分が書いたあとにほかで直された行は上書きしない', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editTwoTables, ctx);
+  const people = books[fx.CORE_ID].tab('02_人'), songs = books[fx.CORE_ID].tab('06_曲');
+  const original = people.cells.map((r) => r.slice());
+  let edited = -1;
+  failSecondWrite([people, songs], () => {
+    // 自分が書いた行（名前X の行）を、ほかの人がさらに直した
+    edited = people.cells.findIndex((r) => r.includes('名前X'));
+    people.cells[edited] = people.cells[edited].map((v) => (v === '名前X' ? 'ほかの人の直し' : v));
+  });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /元に戻せなかったところ/);
+  assert.match(msg, new RegExp(`${edited + 1} 行目`));
+  assert.ok(people.cells[edited].includes('ほかの人の直し'), 'ほかの人の直しは残る');
+  people.cells.forEach((r, i) => { if (i !== edited) assert.deepEqual(r.slice(0, original[i].length), original[i]); });
+});
+
+test('元に戻すとき、自分が書いていない行は触らない（その間のほかの人の直しも残る）', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editTwoTables, ctx);
+  const people = books[fx.CORE_ID].tab('02_人'), songs = books[fx.CORE_ID].tab('06_曲');
+  const last = people.getLastRow() - 1;
+  failSecondWrite([people, songs], () => { people.cells[last][1] = '別の行の直し'; });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /元に戻しました/);
+  assert.equal(people.cells[last][1], '別の行の直し');
+  assert.ok(!people.cells.some((r) => r.includes('名前X')), '自分が書いた分は戻っている');
+});
+
+test('行を足したあとに失敗したら、足した行を消して戻す', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  const core = books[fx.CORE_ID];
+  const songs = core.tab('06_曲'), parts = core.tab('10_歌唱パート');
+  const rowsBefore = songs.getLastRow();
+  const partsBefore = JSON.stringify(parts.cells.slice(0, parts.getLastRow()));
+  // 曲の表に1行足し（先に書かれる）、歌詞の表も変える（あとに書かれる。ここで失敗させる）
+  run("(function(){var s=universeOpenCore_().getSheetByName('06_Songs');var h=s.getDataRange().getValues()[0];var row=s.getRange(2,1,1,h.length).getValues()[0].slice();row[h.indexOf('SongID')]='9999';row[h.indexOf('Title')]='足した曲';s.appendRow(row);var p=universeOpenCore_().getSheetByName('08_LyricsParts');var ph=p.getDataRange().getValues()[0];p.getRange(2,ph.indexOf('Lyrics')+1).setValue('歌詞X');})()", ctx);
+  let songsWritten = false;
+  failSecondWrite([songs, parts], () => { songsWritten = songs.cells.some((r) => r.includes('足した曲')); });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /書き込みの失敗（テスト）/);
+  assert.match(msg, /元に戻しました/);
+  assert.ok(songsWritten, '曲の表に行を足したあとで失敗した');
+  assert.equal(songs.getLastRow(), rowsBefore);
+  assert.equal(JSON.stringify(parts.cells.slice(0, parts.getLastRow())), partsBefore);
+});
+
 test('途中でうまくいかなかった操作は、シートに何も残さない', () => {
   const books = modernBooks();
   const ctx = loadGas({ root, books, props });
