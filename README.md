@@ -17,6 +17,7 @@ BMSG Universe の移行先リポジトリ。フロントを Cloudflare Pages、�
 | `web/` | フロント（Cloudflare Pages の出力ディレクトリ）。`index.html` は生成物 |
 | `web/partials/` | 画面の部品（正本）。ここを直して `web/index.html` を組み立てる |
 | `web/js/gas-shim.js` | `google.script` の代替。画面のコードは変えずに JSON API を呼ぶ（手で管理） |
+| `web/js/vendor/` | 外の部品をサイトと一緒に置く（グラフの Chart.js 4.4.7。外のサイトが止まってもグラフが出るように）。版を上げるときは `node_modules/chart.js/dist/chart.umd.js` を写し、ファイル名と `web/src/index.template.html` を合わせる |
 | `web/config.js` | API の URL（`/exec` で終わる Apps Script の URL）。デプロイ後に設定（手で管理） |
 | `scripts/build-web.mjs` | `web/index.html` を組み立てる |
 | `scripts/css-rules.mjs` | CSS の持ち方の検査（`npm test` で実行） |
@@ -32,14 +33,15 @@ BMSG Universe の移行先リポジトリ。フロントを Cloudflare Pages、�
 
 ### シートの形（2026-12 の作り直し）
 
-- Core・Log のタブは日本語の新しい形（Core は 01_アーティスト〜12_画像、Log は 共通_ユーザー など）に移る。コードは前からの名前の表（06_Songs など）のまま書き、シートとの間で `gas/pj/SchemaLayer.gs` が読みかえる。
+- 2026-12-19 に本番を新しい形へ切り替えた。旧のタブは「旧_」つき、切り替え前の控えは「…_切り替え前」として残してある（様子を見てから、シートの側で消す）。
+- Core・Log のタブは日本語の新しい形（Core は 01_アーティスト〜12_画像、Log は 共通_ユーザー など）。このREADMEやコードに出てくる 06_Songs・02_Members などは、コードの中の表の名前（シートのタブの名前ではない）。コードは前からの名前の表（06_Songs など）のまま書き、シートとの間で `gas/pj/SchemaLayer.gs` が読みかえる。
   - Core：新しいタブから前の形の表を作って渡し、書き込みは1回の操作の最後にまとめて新しいタブへ書く。読んだあとに誰かがシートを直していたら保存をやめる。失敗した操作は何も書かない。ID と日付の列は文字の書式で書く。
   - Log：タブと列の名前、ID発行の言葉（GUEST↔ゲスト など）だけを読みかえる。
   - ブックごとに、新しいタブがそろっていれば新しい形、1つも無ければ旧の形のまま動く。途中（一部だけある）なら止める。切り替える前の控えからは、新しい形へは戻せない。
   - 新しく登録するゲストの ID は M をつける（M916 から）。
 - BE:STATS のデータ作成（`scripts/bestats/lib/sources.mjs`）も、BF_記録の 動画（媒体 YouTube／TikTok）・番組の年別状態・公演一覧（公演種別）と、Core の新しいタブを、前と同じ形にそろえて読む。
-- 切り替えの前の点検：Actions の「BE:STATS data」を `schema_check` にして動かすと、`scripts/schema-check.mjs` が旧のタブと「新_」つきのタブを比べる（読むだけ。値はログに出さず、場所と形だけ）。テストは `tests/schema-layer.test.mjs`・`tests/bestats-sources.test.mjs`。
-- 切り替えの手順：シートの側で「新_」を外す → サイトの書き込み停止を外してデプロイ → 確かめてから旧のタブを消す。
+- 旧と新の点検：Actions の「BE:STATS data」を `schema_check` にして動かすと、`scripts/schema-check.mjs` が「旧_」つきの旧のタブと新しいタブを比べる（読むだけ。値はログに出さず、場所と形だけ）。切り替えのあとに新しいタブへ足した行は「新だけの行」として出る。テストは `tests/schema-layer.test.mjs`・`tests/bestats-sources.test.mjs`。
+- 旧のタブを消したら、`scripts/schema-check.mjs` と `bestats.yml` の `schema_check` も消す。
 
 ## API
 
@@ -109,13 +111,13 @@ node tests/browser/screens.mjs <出力先> data lab   # 実データで画面を
   - 曲で見る所は 全曲／表題曲／表題曲以外 で絞れる。曲名や点を押すと記録の曲のページへ。並べるだけで、関係（原因）は書かない。
 - データは Cloudflare R2 の JSON（`manifest.json` と 8 つのファイル）だけを読む。置き場の URL は `web/config.js` の `BMSG_BESTATS_URL`。GAS は使わない。
 - 画面の確認用に、`?page=bestats&sample=1` で `web/bestats-sample/`（作り物のデータ）を読む。作り方は `node scripts/make-bestats-sample.mjs`。
-- 配信側：`.github/workflows/bestats.yml` が `scripts/bestats/build.mjs` を動かし、正本のスプレッドシート（BF_記録と、Core DB の 06_Songs・02_Members・07・08・10・12_Releases）から JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。毎日の実行は GAS の時間トリガー（`gas/pj/BeStatsDailyTrigger.gs`、22 時台）が GitHub に頼む。GitHub の予定実行は遅れたり飛ばされたりするので使わない。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
+- 配信側：`.github/workflows/bestats.yml` が `scripts/bestats/build.mjs` を動かし、正本のスプレッドシート（BF_記録の 動画・番組の年別状態・公演一覧 などと、Core DB の新しいタブ。コードの中では 06_Songs・02_Members・07・08・10・12_Releases の形に読みかえる）から JSON を作って R2 に置く（変換は `scripts/bestats/lib/transform.mjs`、テストは `tests/bestats-build.test.mjs`）。毎日の実行は GAS の時間トリガー（`gas/pj/BeStatsDailyTrigger.gs`、22 時台）が GitHub に頼む。GitHub の予定実行は遅れたり飛ばされたりするので使わない。手動実行は Actions 画面の「Run workflow」（`dry_run` で作るだけ）。最初のセットアップ（Google のサービスアカウント、R2 のトークン、GitHub の Secrets）は `docs/bestats-setup.md`。
 - 画面をまたいで使う部品（グラフ・出来事・開閉する行・動画の一覧・1曲のページ）は `BeStatsShared.html`。
 - 楽曲：一覧（歌割りの帯、並べ替え＝披露・露出の多い順／発売の新しい順／歌割りのバランスの良い順、形態＝表題曲・シングル・アルバム・デジタル、曲名検索、制作者で絞る）。1曲のページ：順位つきの数字・歌割り（曲の型・割合の帯・パートの順番・歌い出し／歌い終わり・Shorts のメンバータグ）・この曲のあゆみ・年ごとの露出・作詞／作曲／振付（押すとその人の曲の一覧）・同じ CD の曲・記録の一覧・歌詞ページへ。
 - メンバー：1人を選ぶと、歌唱・センターの平均割合、歌い出し／歌い終わりの曲数、曲ごとの割合の推移（点線＝6人同じ。点を押すと曲へ）、割合の高い曲、よく一緒になる相手（受け渡し＝渡した・もらった／掛け合い／Shorts で一緒を切り替え）、年ごとの Shorts タグ、記録、よく歌う言葉、本人が制作に関わった曲、プロフィールへ（`bsMemberSummary`）。
 - 活動：TV出演・ライブ披露・動画（投稿本数 / ジャンル / ハッシュタグ）。番組別は棒つき。出演・セトリ・披露曲の曲名を押すと楽曲のページへ。
 - YouTube の補足：動画の楽曲ID の欄が「1065 / 1064」のように複数のときは、配信で分けて `songIds` にし、それぞれの曲に数える。メンバーは Core DB 02_Members の BE:FIRST（G1）の 6 人で、名簿にない名前や、`scripts/bestats/config.mjs` の `HIDDEN_*` に当たる動画は配信の時点で除く（画面側でも除く）。
-- ショート：YouTube シートの `TikTok` を主にする。TikTok の行に「YouTube動画ID」があれば同じ動画として1本にまとめ（題名・日付・曲は TikTok、曲が空なら YouTube の分）、TikTok に無い `short` の行は「YouTube だけ」として足す（`buildYoutube`）。題名に隠す名前が入っている動画（HIDDEN_TITLE_WORDS）も数には入れるが、配信の題名からは名前を消して `hidden: true` を付ける。画面の一覧（押すとリンクが開く所）には出さない。1本ごとに `platforms`（tiktok / youtube）と `members`（題名の #SOTA も「SOTA & JUNON w/ …」の # なしの名前も）を付ける。画面のメンバーの数（関係図・相手・年ごとの本数・1曲のページ・ハッシュタグのメンバー）は `members` で数える。動画の一覧は TikTok にあれば TikTok を開く。
+- ショート：BF_記録「動画」の媒体 TikTok を主にする（旧の形の `TikTok`・`short` タブにあたる。分類が …Short の YouTube は short として読む）。TikTok の行に「YouTube動画ID」があれば同じ動画として1本にまとめ（題名・日付・曲は TikTok、曲が空なら YouTube の分）、TikTok に無い `short` の行は「YouTube だけ」として足す（`buildYoutube`）。題名に隠す名前が入っている動画（HIDDEN_TITLE_WORDS）も数には入れるが、配信の題名からは名前を消して `hidden: true` を付ける。画面の一覧（押すとリンクが開く所）には出さない。1本ごとに `platforms`（tiktok / youtube）と `members`（題名の #SOTA も「SOTA & JUNON w/ …」の # なしの名前も）を付ける。画面のメンバーの数（関係図・相手・年ごとの本数・1曲のページ・ハッシュタグのメンバー）は `members` で数える。動画の一覧は TikTok にあれば TikTok を開く。
 - 前のパート分析（`page=analysis`）と、記録の前のホーム・つながりは 2026-12-03 に外した。古い URL は、メンバー・曲を指定したものは記録のそのページ、それ以外は総合分析の歌割りへ移る（`Router.html`）。プロフィールと歌詞ページの「記録」ボタン、検索のメンバー結果も記録へ行く。GAS の `getAnalysisBootstrap` も外した（デプロイ後に反映）。
 - 「今日は何の日」は Universe 全体のホームに出す：配信の `anniversaries.json`（リリース・曲ごとの MV 公開・TV 初披露・ライブ初披露の日）から、今日と同じ月日で 1 年以上たったものだけ。無い日は何も出さない。楽曲の「曲とのつながりチェック」：曲が付いていない動画、曲名の分からない曲ID、披露曲なしの出演、セットリストの無い公演、動画が無い曲（シートの直し漏れ探し）。
 - 歌割り（`parts.json`）：Core DB の 07_SongCredits・08_LyricsParts・10_PerformanceMetrics から、BE:FIRST の曲ごとに 6 人の歌唱秒数・センター秒数、歌詞の行ごとに歌った人の ID（99＝ALL。ハモリ `_up`/`_down` は入れ、`_sub` は入れない。6 人以外は `GUEST` で、表示だけして分析には入れない）、作詞・作曲・振付（「その他」は除く）、テーマ別の言葉（`config.mjs` の `PHRASE_THEMES`。英語は単語の頭から探す）を歌った回数。試し実行のログに言葉ごとの回数が出る（`PHRASE_TRIAL` は数えるだけで配信しない）。**歌詞の本文は配信しない。** 0 曲でも配信は止めない（注意を出す）。画面の計算は `BeStatsCalc.html` の `bsEvenness`（均等度：100＝6人同じ。画面には型＝80以上バランス型・60以上特化型・それ未満超特化型として出す）・`bsSongParts`・`bsPartPairs`（パス・掛け合い）・`bsReleasePeriods`・`bsCreators`・`bsShareGap`。

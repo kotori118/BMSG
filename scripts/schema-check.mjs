@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * シートの切り替えの前の点検（読むだけ。何も書かない・何も送らない）。
- * 本物のシートで、旧のタブと「新_」つきの新しいタブを読み、次を比べて結果の数だけを出す（値そのものはログに出さない）。
+ * シートの旧の形と新しい形の点検（読むだけ。何も書かない・何も送らない）。
+ * 本物のシートで、旧のタブ（切り替えのあとは「旧_」つき）と新しいタブを読み、次を比べて結果の数だけを出す（値そのものはログに出さない）。
+ * 旧のタブを消したら、このスクリプトも消す。
  *   1. Universe Core：新しいタブから作った旧の名前の表（サイトと同じ読みかえ）と、旧のタブ
  *   2. Log：旧のタブと、名前と言葉を読みかえた新しいタブ（サービスアカウントが読めるときだけ）
  *   3. BE:STATS：旧のタブから作った配信データと、新しいタブから作った配信データ
  *
  *   GOOGLE_SERVICE_ACCOUNT_JSON=... node scripts/schema-check.mjs
+ *   名前の前につく字：SCHEMA_CHECK_OLD_PREFIX（旧のタブ、ふだんは「旧_」）・SCHEMA_CHECK_PREFIX（新しいタブ、ふだんは無し）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +20,8 @@ import {corePhysicalTabs, legacyTablesFromNew} from './bestats/lib/core-tables.m
 import {kirokuTabs, coreTabs, tabsToRead, sheetsFrom} from './bestats/lib/sources.mjs';
 import {buildAll} from './bestats/lib/transform.mjs';
 
-const PREFIX = process.env.SCHEMA_CHECK_PREFIX || '新_';
+const PREFIX = process.env.SCHEMA_CHECK_PREFIX ?? '';
+const OLD = process.env.SCHEMA_CHECK_OLD_PREFIX ?? '旧_';
 const LOG_ID = '10vDKc_Q431iMDTTqB2A16i-Yp28oXSInoKiJXZtonRQ';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 新しいタブには入れていない人（数えない・比べない）
@@ -111,12 +114,12 @@ async function checkCore(token) {
   const missing = newTabs.filter((t) => !titles.includes(t));
   if (missing.length) throw new Error(`Core に新しいタブがありません: ${missing.join('、')}`);
   const [oldValues, newValues] = await Promise.all([
-    readSheets(token, SOURCES.songs.id, logical.filter((n) => titles.includes(n))),
+    readSheets(token, SOURCES.songs.id, logical.filter((n) => titles.includes(OLD + n)).map((n) => OLD + n)),
     readSheets(token, SOURCES.songs.id, newTabs),
   ]);
   const converted = legacyTablesFromNew(newValues, logical, PREFIX);
   const out = {};
-  for (const n of logical) out[n] = oldValues[n] ? compareTable(oldValues[n], converted[n], headerRows[n]) : {error: '旧のタブが無い'};
+  for (const n of logical) out[n] = oldValues[OLD + n] ? compareTable(oldValues[OLD + n], converted[n], headerRows[n]) : {error: '旧のタブが無い'};
   return report('Universe Core（旧のタブ ↔ 新しいタブを読みかえたもの）', out);
 }
 
@@ -126,8 +129,8 @@ async function checkLog(token) {
   const maps = vm.runInContext('JSON.parse(JSON.stringify(UNIVERSE_LOG_VALUE_MAPS_))', ctx);
   let titles;
   try { titles = await listSheetTitles(token, LOG_ID); } catch (e) { console.log(`\n== Log\n  読めない（サービスアカウントに共有されていない？）: ${e.message.slice(0, 80)}`); return 0; }
-  const pairs = Object.entries(tabs).filter(([o, [n]]) => titles.includes(o) && titles.includes(PREFIX + n));
-  const oldValues = await readSheets(token, LOG_ID, pairs.map(([o]) => o));
+  const pairs = Object.entries(tabs).filter(([o, [n]]) => titles.includes(OLD + o) && titles.includes(PREFIX + n));
+  const oldValues = await readSheets(token, LOG_ID, pairs.map(([o]) => OLD + o));
   const newValues = await readSheets(token, LOG_ID, pairs.map(([, [n]]) => PREFIX + n));
   const out = {};
   for (const [o, [n, cols]] of pairs) {
@@ -136,9 +139,9 @@ async function checkLog(token) {
     const rows = newValues[PREFIX + n] || [];
     const head = (rows[0] || []).map((h) => rename[String(h).trim()] || String(h).trim());
     const body = rows.slice(1).map((r) => r.map((v, j) => (back[head[j]] && back[head[j]][v] !== undefined ? back[head[j]][v] : v)));
-    out[`${o} ↔ ${n}`] = compareTable(oldValues[o], [head, ...body]);
+    out[`${o} ↔ ${n}`] = compareTable(oldValues[OLD + o], [head, ...body]);
   }
-  const absent = Object.entries(tabs).filter(([o, [n]]) => !(titles.includes(o) && titles.includes(PREFIX + n))).map(([o]) => o);
+  const absent = Object.entries(tabs).filter(([o, [n]]) => !(titles.includes(OLD + o) && titles.includes(PREFIX + n))).map(([o]) => o);
   if (absent.length) console.log(`\n(Log で片方しかないタブ: ${absent.join('、')})`);
   return report('Log（旧のタブ ↔ 名前と言葉を読みかえた新しいタブ）', out);
 }
@@ -156,16 +159,28 @@ function diffJson(a, b, p = '', out = []) {
 
 async function checkBestats(token) {
   const [kTitles, cTitles] = await Promise.all([listSheetTitles(token, SOURCES.kiroku.id), listSheetTitles(token, SOURCES.songs.id)]);
-  const build = async (prefix, onlyOld) => {
-    const titles = onlyOld ? kTitles.filter((t) => !t.startsWith(PREFIX)) : kTitles;
-    const kp = kirokuTabs(titles, prefix);
-    const cp = onlyOld ? coreTabs(cTitles.filter((t) => !t.startsWith(PREFIX))) : coreTabs(cTitles, prefix);
-    const want = tabsToRead(kp, cp, titles);
-    const [kiroku, core] = await Promise.all([readSheets(token, SOURCES.kiroku.id, want.kiroku), readSheets(token, SOURCES.songs.id, want.core)]);
-    const s = sheetsFrom({kiroku, core, kirokuPlan: kp, corePlan: cp, prefix});
+  // 旧の形：旧のタブ（「旧_」つきがあればそれ、無ければ同じ名前のまま使っているタブ）を、旧の名前で読む
+  const buildOld = async () => {
+    const physical = (titles, t) => (titles.includes(OLD + t) ? OLD + t : t);
+    const kVirtual = [...new Set([...kTitles.filter((t) => t.startsWith(OLD)).map((t) => t.slice(OLD.length)), ...kTitles])];
+    const kp = kirokuTabs([], ''), cp = coreTabs([]);
+    const want = tabsToRead(kp, cp, kVirtual);
+    const read = async (id, titles, names) => {
+      const v = await readSheets(token, id, names.map((t) => physical(titles, t)));
+      return Object.fromEntries(names.map((t) => [t, v[physical(titles, t)]]));
+    };
+    const [kiroku, core] = await Promise.all([read(SOURCES.kiroku.id, kTitles, want.kiroku), read(SOURCES.songs.id, cTitles, want.core)]);
+    const s = sheetsFrom({kiroku, core, kirokuPlan: kp, corePlan: cp, prefix: ''});
     return {plan: `動画=${kp.video} 番組=${kp.matrix} 公演=${kp.shows} Core=${cp.format}`, warnings: s.warnings, result: buildAll(s.sheets, new Date('2026-01-01T00:00:00Z'))};
   };
-  const a = await build('', true), b = await build(PREFIX, false);
+  const buildNew = async () => {
+    const kp = kirokuTabs(kTitles, PREFIX), cp = coreTabs(cTitles, PREFIX);
+    const want = tabsToRead(kp, cp, kTitles);
+    const [kiroku, core] = await Promise.all([readSheets(token, SOURCES.kiroku.id, want.kiroku), readSheets(token, SOURCES.songs.id, want.core)]);
+    const s = sheetsFrom({kiroku, core, kirokuPlan: kp, corePlan: cp, prefix: PREFIX});
+    return {plan: `動画=${kp.video} 番組=${kp.matrix} 公演=${kp.shows} Core=${cp.format}`, warnings: s.warnings, result: buildAll(s.sheets, new Date('2026-01-01T00:00:00Z'))};
+  };
+  const a = await buildOld(), b = await buildNew();
   console.log(`\n== BE:STATS の配信データ（旧: ${a.plan} ↔ 新: ${b.plan}）`);
   let bad = 0;
   for (const name of Object.keys(a.result.files)) {
