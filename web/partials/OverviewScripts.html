@@ -22,7 +22,7 @@
     const sample = params.sample === '1' || params.sample === 1;
     if (OVERVIEW_TABS.indexOf(params.tab) >= 0) overviewState.tab = params.tab;
     beStatsState.sample = sample;
-    if (!(beStatsState.data && beStatsState.dataSample === sample) && !beStatsState.loading) loadBeStatsData_();
+    if (!(beStatsState.data && beStatsState.dataSample === sample) && !(beStatsState.loading && beStatsState.loadingSample === sample)) loadBeStatsData_();
     renderOverviewView();
   }
 

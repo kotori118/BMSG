@@ -82,26 +82,50 @@ export function coreTabs(titles, prefix = '') {
   throw new Error(`Universe Core のシートが切り替えの途中です（ない: ${want.filter((t) => !titles.includes(t)).join('、')}）`);
 }
 
-/** 読んだ値 → buildAll に渡す表。kiroku・core は {タブ名: 値} */
+// 新しい形のタブに要る列（どれか無ければ、形が変わったとみなして配信を止める）
+const NEW_VIDEO_COLUMNS = ['動画ID', '媒体', 'タイトル', '公開日', '分類'];
+const NEW_SHOW_COLUMNS = ['公演ID', '公演日', '公演種別', '公演名'];
+const YEAR_STATE_COLUMNS = ['番組ID', '年', '状態'];
+const OLD_SHOW_COLUMNS = ['公演ID', '単独／フェス', '公演日'];
+const missing = (values, cols) => cols.filter((c) => !header(values).includes(c));
+
+/**
+ * 読んだ値 → buildAll に渡す表。kiroku・core は {タブ名: 値}
+ * problems：シートの形が新しい形にも旧の形にも合わない・知らない媒体や状態がある（あれば配信しない）
+ */
 export function sheetsFrom({kiroku, core, kirokuPlan, corePlan, prefix = ''}) {
-  const warnings = [];
+  const warnings = [], problems = [];
   const videoValues = kiroku[kirokuPlan.video];
   let normal, shorts, tiktok;
-  if (isNewVideoTab(videoValues)) {
+  if (!videoValues) problems.push(`BF_記録に「${kirokuPlan.video}」タブがない`);
+  else if (isNewVideoTab(videoValues)) {
+    const lack = missing(videoValues, NEW_VIDEO_COLUMNS);
+    if (lack.length) problems.push(`動画タブに列がない: ${lack.join('、')}`);
     const v = splitVideos(videoValues);
     ({normal, shorts, tiktok} = v);
-    if (v.unknownMedia.length) warnings.push(`動画の媒体が YouTube・TikTok 以外の行は入れていない: ${v.unknownMedia.join(', ')}`);
+    if (v.unknownMedia.length) problems.push(`動画の媒体が YouTube・TikTok 以外: ${v.unknownMedia.join(', ')}`);
   } else {
     normal = videoValues; shorts = kiroku[kirokuPlan.oldShort]; tiktok = kiroku[kirokuPlan.oldTiktok];
+    if (!shorts || !tiktok) problems.push('動画タブに「媒体」の列がなく、旧の short・TikTok タブもない（形が分からない）');
   }
   let tvMatrix = kiroku[kirokuPlan.matrix];
-  if (kirokuPlan.matrix !== 'マトリクス') {
+  if (!tvMatrix) problems.push(`BF_記録に「${kirokuPlan.matrix}」タブがない`);
+  else if (kirokuPlan.matrix !== 'マトリクス') {
+    const lack = missing(tvMatrix, YEAR_STATE_COLUMNS);
+    if (lack.length) problems.push(`番組の年別状態に列がない: ${lack.join('、')}`);
     const m = matrixFromYearStates(tvMatrix);
     tvMatrix = m.values;
-    if (m.unknownStates.length) warnings.push(`番組の年別状態に知らない言葉: ${m.unknownStates.join(', ')}`);
+    if (m.unknownStates.length) problems.push(`番組の年別状態に知らない言葉: ${m.unknownStates.join(', ')}`);
   }
   const showValues = kiroku[kirokuPlan.shows];
-  const liveShows = isNewShowTab(showValues) ? showsFromNew(showValues) : showValues;
+  let liveShows = showValues;
+  if (!showValues) problems.push(`BF_記録に「${kirokuPlan.shows}」タブがない`);
+  else if (isNewShowTab(showValues)) {
+    const lack = missing(showValues, NEW_SHOW_COLUMNS);
+    if (lack.length) problems.push(`公演一覧に列がない: ${lack.join('、')}`);
+    liveShows = showsFromNew(showValues);
+  } else if (missing(showValues, OLD_SHOW_COLUMNS).length) problems.push('公演一覧に「公演種別」の列がなく、旧の「単独／フェス」の列もない（形が分からない）');
+  for (const name of KIROKU_SAME) if (!kiroku[name]) problems.push(`BF_記録に「${name}」タブがない`);
   const c = corePlan.format === 'new' ? legacyTablesFromNew(core, CORE_LEGACY, prefix) : core;
   return {
     sheets: {
@@ -111,6 +135,7 @@ export function sheetsFrom({kiroku, core, kirokuPlan, corePlan, prefix = ''}) {
       releases: c['12_Releases'], songs: c['06_Songs'], members: c['02_Members'], credits: c['07_SongCredits'], lyrics: c['08_LyricsParts'], performance: c['10_PerformanceMetrics'],
     },
     warnings,
+    problems,
   };
 }
 

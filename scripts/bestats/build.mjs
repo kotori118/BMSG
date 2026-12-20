@@ -55,7 +55,8 @@ async function readCurrentManifest() {
 async function main() {
   const serviceAccount = JSON.parse(need('GOOGLE_SERVICE_ACCOUNT_JSON'));
   const token = await getAccessToken(serviceAccount);
-  const {sheets, warnings} = await readAll(token);
+  const {sheets, warnings, problems: sheetProblems} = await readAll(token);
+  if (sheetProblems.length) throw new Error(`シートの形が合わないので配信しません: ${sheetProblems.join(' / ')}`);
   const result = buildAll(sheets);
   for (const w of [...warnings, ...result.warnings]) console.warn(`注意: ${w}`);
 

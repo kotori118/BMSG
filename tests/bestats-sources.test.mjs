@@ -80,8 +80,26 @@ test('旧の形と新しい形のシートから、同じ配信データがで�
   const coreNew = asText(fx.newCoreTabs());
   const modern = sheetsFrom({kiroku: newK, core: coreNew, kirokuPlan: kirokuTabs(Object.keys(newK)), corePlan: coreTabs(Object.keys(coreNew))});
   assert.deepEqual(modern.warnings, []);
+  assert.deepEqual(modern.problems, []);
+  assert.deepEqual(legacy.problems, []);
   const a = buildAll(legacy.sheets, now), b = buildAll(modern.sheets, now);
   assert.ok(a.files['youtube.json'].videos.length === 4 && a.files['live.json'].fes.length === 1);
   assert.deepEqual(b.files, a.files);
   assert.deepEqual(b.warnings, a.warnings);
+});
+
+test('シートの形が新しい形にも旧の形にも合わないときは、配信を止める', () => {
+  const coreNew = asText(fx.newCoreTabs());
+  const corePlan = coreTabs(Object.keys(coreNew));
+  const run = (k) => sheetsFrom({kiroku: k, core: coreNew, kirokuPlan: kirokuTabs(Object.keys(k)), corePlan}).problems;
+  const good = {...same, '動画': newVideo, '番組の年別状態': newStates, '公演一覧': newShows};
+  assert.deepEqual(run(good), []);
+  const renamed = newVideo.map((r, i) => (i === 0 ? r.map((h) => (h === '媒体' ? 'メディア' : h)) : r));
+  assert.match(run({...good, '動画': renamed}).join(), /旧の short・TikTok タブもない/);
+  assert.match(run({...good, '動画': [...newVideo, ['x1', 'Instagram', 't', '2021-12-01', 'MV']]}).join(), /Instagram/);
+  const noKind = newShows.map((r) => r.filter((_, i) => i !== 6));
+  assert.match(run({...good, '公演一覧': noKind}).join(), /公演種別/);
+  assert.match(run({...good, '番組の年別状態': [...newStates, ['PG009', '2022', 'なぞ']]}).join(), /なぞ/);
+  const {['番組の年別状態']: _drop, ...noStates} = good;
+  assert.match(run(noStates).join(), /マトリクス/);
 });

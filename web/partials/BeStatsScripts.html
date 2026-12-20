@@ -30,6 +30,7 @@
     if (params.member) bsMembersState_().id = String(params.member);
     renderBeStatsView();
     if (beStatsState.data && beStatsState.dataSample === beStatsState.sample) return;
+    if (beStatsState.loading && beStatsState.loadingSample === beStatsState.sample) return;
     loadBeStatsData_();
   }
 
@@ -46,6 +47,10 @@
   // manifest を読み、その version を付けて各ファイルを読む（古い保存を避けるため）。1つでも失敗したら、全体を「読み込めません」にする。
   function loadBeStatsData_() {
     const base = beStatsBaseUrl_();
+    // 読み込み中に見本／本物が切り替わったら、前の読み込みの結果は捨てる（混ざらないように）
+    const sample = beStatsState.sample;
+    const seq = (beStatsState.loadSeq || 0) + 1;
+    beStatsState.loadSeq = seq; beStatsState.loadingSample = sample;
     beStatsState.loading = true; beStatsState.error = ''; beStatsState.data = null;
     renderBeStatsView();
     const getJson = function (url) {
@@ -60,16 +65,19 @@
       const fileUrl = function (name) { return base + '/' + dir + name + '?v=' + v; };
       const optional = function (name) { return (manifest.files || {})[name] ? getJson(fileUrl(name)).catch(function (e) { console.warn(e); return null; }) : Promise.resolve(null); };
       const names = BESTATS_FILES.concat(BESTATS_OPTIONAL_FILES);
+      if (seq !== beStatsState.loadSeq) return null;
       return Promise.all(BESTATS_FILES.map(function (name) { return getJson(fileUrl(name)); }).concat(BESTATS_OPTIONAL_FILES.map(optional))).then(function (list) {
+        if (seq !== beStatsState.loadSeq) return;
         const data = {};
         names.forEach(function (name, i) { data[name.replace('.json', '')] = list[i]; });
         beStatsState.manifest = manifest; if (data.youtube && data.youtube.videos) data.youtube.videos = data.youtube.videos.filter(function (v) { return !bsIsHiddenVideo(v); });
-      beStatsState.data = data; beStatsState.dataSample = beStatsState.sample; beStatsState.exposures = null; beStatsState.songRanks = null; beStatsState.tvTitles = null; beStatsState.partInfo = null;
+      beStatsState.data = data; beStatsState.dataSample = sample; beStatsState.exposures = null; beStatsState.songRanks = null; beStatsState.tvTitles = null; beStatsState.partInfo = null;
       });
     }).catch(function (error) {
       console.error(error);
-      beStatsState.error = 'データを読み込めませんでした。';
+      if (seq === beStatsState.loadSeq) beStatsState.error = 'データを読み込めませんでした。';
     }).then(function () {
+      if (seq !== beStatsState.loadSeq) return;
       beStatsState.loading = false;
       if (currentRoute === 'bestats') renderBeStatsView();
       else if (currentRoute === 'overview') renderOverviewView();

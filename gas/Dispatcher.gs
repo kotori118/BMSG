@@ -39,8 +39,10 @@ function doPost(e) {
 
 function universeApiHandle_(method, e) {
   let wroteLog = false; // 書き込みの操作を始めたら true（途中で失敗しても、Log の保存した読み取りは捨てる）
+  let actionName = '';
   try {
     const request = universeApiParseRequest_(method, e);
+    actionName = request.action;
     if (!request.action) return { ok: true, data: { service: UNIVERSE_API_SERVICE_ } };
     const actions = universeApiActions_();
     if (!Object.prototype.hasOwnProperty.call(actions, request.action)) {
@@ -65,6 +67,8 @@ function universeApiHandle_(method, e) {
   } catch (error) {
     universeDiscardBooks_();
     if (wroteLog) invalidateLogReadCache_();
+    // 失敗しても、途中の保存（universeSaveNow_）や元に戻した分でシートが変わっていることがあるので、Core の保存した読み取りも捨てる
+    if (wroteLog && !UNIVERSE_LOG_ONLY_ACTIONS_[actionName]) invalidateCoreReadCache_();
     const code = error && error.universeApiCode;
     if (!code) console.error(error);
     return { ok: false, error: { code: code || 'ACTION_FAILED', message: String((error && error.message) || error) } };

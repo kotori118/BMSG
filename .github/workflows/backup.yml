@@ -1,6 +1,6 @@
 name: Monthly backup
 
-# 毎月2日 3:00（日本時間）に、Core DB と Log DB を Drive の「バックアップ」へコピーする。
+# 毎月2日 3:00（日本時間）に、Core DB・Log DB・BF_記録の3冊を Drive の「バックアップ」へコピーする。
 # 呼ぶのは GAS の API（runMonthlyBackup）。同じ月にすでにあれば何もしない。
 # 手動で動かすときは、GitHub の Actions 画面から「Run workflow」。
 on:
