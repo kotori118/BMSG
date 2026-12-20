@@ -1,7 +1,11 @@
 # BMSG Universe 説明書（AI に読ませる用）
 
-この資料は、ファンサイト「BMSG Universe」の全体を、ほかの AI（ChatGPT など）が理解するためのもの。
-スプレッドシートの形、何をどこで管理しているか、仕組み、守るルールをまとめる。2026-12-20 時点。
+この資料は、ファンサイト「BMSG Universe」の全体を、ほかの AI（ChatGPT など）が理解して、**サイトとスプレッドシートを直せるようになる**ためのもの。
+スプレッドシートの形、何をどこで管理しているか、仕組み、コードとデザインの決まり、直すときの手順をまとめる。2026-12-20 時点。
+
+- 1〜7章：今どうなっているか（シート・GAS・サイト・JSON）
+- 8〜12章：直すときの決まりと手順（デザイン・CSS・コード・シート・確かめ方）
+- デザインの細かい値と部品の一覧は、リポジトリの `docs/design/universe-design-system.md` が正本。サイトを直すときは、それも一緒に読む。
 
 ---
 
@@ -12,7 +16,7 @@
 2. **事実の置き場所を混ぜない**：変わらない事実は Universe DB、遊んだ結果と運営の記録は Log、毎日手で入れる活動の記録は BF_記録（下の 1 章）。
 3. **データを消すときは、必ず持ち主の OK をとる**。毎月の自動バックアップがある。
 4. **数字や事実は2つ以上の情報源で確かめてから入れる**。
-5. 画面のデザイン：白黒（モノクロ）、共通の部品（ui-*）だけで作る、1画面に置く項目は3〜4つまで、画面に説明の文は出さない。
+5. 画面のデザイン：白黒（モノクロ）、共通の部品（ui-*）だけで作る、1画面に置く項目は3〜4つまで、画面に説明の文は出さない。デザインを新しく決めるとき（並べ方・見せ方を変える）は、作る前に持ち主に聞く。細かい決まりは 9・10 章。
 6. 鍵（APIキー・トークン）をチャットや資料に貼らない。スプレッドシートは閲覧者としてだけ共有する。
 
 ---
@@ -203,7 +207,142 @@ GAS は**サイトとスプレッドシートの間の窓口（JSON API）**。
 
 ---
 
-## 8. 運用の決まり
+## 8. 直すときの流れ
+
+1. **何を直すか決める**：画面だけか、GAS（データの読み書き）もか、シートの形もか。
+2. **作業はブランチ `redesign` で**。main には直接入れない。
+3. **画面を直す**：`web/partials/` の部品を直す → `node scripts/build-web.mjs` で `web/index.html` を組み立てる（`web/index.html` は手で直さない）。
+4. **確かめる**（12章）：`npm test` が「# fail 0」、`npm run test:screens` が「問題 0 件」。見た目の変更は、スマホの幅（390px）で画面を撮って確かめる。
+5. **本番に出す（デプロイ）のは、持ち主が「デプロイ」と言ったときだけ**。`redesign` を main に入れると、
+   - サイト：Cloudflare Pages が `web/` をそのまま配信する（ビルドなし）
+   - GAS：`gas/` が変わったときだけ、GitHub Actions（deploy.yml）がテストのあと GAS に送って公開する
+   - 記録のデータ（scripts/bestats）を変えたときは、Actions の「BE:STATS data」を動かして作り直す
+6. コミットのメッセージは日本語で、何をなぜ変えたかを短く書く。
+
+## 9. デザインの決まり（画面を直すとき）
+
+### 9.1 色
+- 白・灰・黒だけ。色は直接書かない（`#fff` や `rgba()` は書かない）。全部 `UniverseTokens.html` の変数（`--ui-bg`・`--ui-panel`・`--ui-line`・`--ui-text`・`--ui-text-sub`・`--ui-danger` など）を使う。
+- 画面の地は2種類だけ：黒基調（`v2`）と白基調（`v2-light`：歌詞・カラオケ）。部品は同じで、変数の値だけが変わる。
+- メンバーカラーは、線・点・帯・名前の文字だけに使う。部品には `--accent`、文字は `ui-member-text` に `--member-color` で渡す。
+- 赤（`--ui-danger`）は削除・不正解・残りわずかだけ。
+
+### 9.2 文字（フォント）
+- 読み込むフォントは4つだけ：**Inter**（英字の見出し・数字）、**Noto Sans JP**（日本語）、Manrope と Zen Kaku Gothic New（日本語の予備）。ほかのフォントは足さない（足すと表示が遅くなる）。
+- 書体は変数で指定する：`--ui-font`（本文）、`--ui-font-display`（英字の大見出し）、`--ui-font-num`（数字）。
+
+### 9.3 文字の大きさ（この6段階だけ）
+| 変数 | 大きさ | 使い道 |
+| :- | :- | :- |
+| `--ui-fs-display` | 56〜96px（画面幅に合わせる） | HOME・DATA・LAB の大見出し（部品 `ui-display`） |
+| `--ui-fs-title` | 22px | 曲名などの主役。ほかの画面の画面名は `ui-title` |
+| `--ui-fs-heading` | 17px | タイル・行の名前（`ui-heading`） |
+| `--ui-fs-body` | 15px | 本文・ボタンの文字 |
+| `--ui-fs-body-sm` | 13px | 補足 |
+| `--ui-fs-label` | 11px | 小さな英字のラベル（大文字・字間 .2em） |
+
+- 字間も変数だけ（`--ui-ls-display`・`--ui-ls-heading`・`--ui-ls-body`・`--ui-ls-label`・`--ui-ls-button`）。
+- 同じ役割の見出しは同じ部品にする。例：HOME・DATA・LAB は入口の画面なので、3つとも `<h1 class="category-title"><span class="ui-display">…</span></h1>`。LYRICS・PROFILE などの中の画面は `ui-title`。
+- 英字は大見出しと小ラベルだけ。画面の名前・見出し・ボタンは日本語。「LOADING」「ERROR」「RETRY」は使わない。
+
+### 9.4 形・ボタン
+- 角丸は 6px だけ。間隔は 4・8・12・16・20・24・32px のどれか。画面の左右の余白は 16px。
+- ボタンは高さ 48px（小さいボタンは `ui-btn-compact` の 40px）。種類は 枠（`ui-btn`）・塗り（`ui-btn-solid`）・削除（`ui-btn-danger`）。
+- 戻るボタンは `ui-back`（矢印と BACK）の1種類だけ。1画面に1つ。
+- 写真は枠いっぱいに出す。写真がないときは何も出さない（頭文字などを代わりに出さない）。
+
+### 9.5 読み込み中（スケルトン）
+- 中身の形が分かるとき（一覧・カード・見出し・写真）は **スケルトン**：本物と同じ部品に `ui-skeleton` をつけて、同じ形・同じ本数の帯を出す。
+  - 番号つきの行は `renderUniverseIndexSkeleton(本数)`、行の一覧は `renderUniverseRowsSkeleton(本数)`、カードの並びは `renderUniverseCardsSkeleton(枚数)`。
+- 形が分からない短い待ち（保存中など）だけ `renderUniverseLoading('保存中…')`（くるくると日本語の文）。
+- 文字だけの「読み込み中」は出さない。
+- 読み込みに失敗したときは `renderUniverseRecoveryState(文, もう一度の処理)`。画面ごとに作らない。
+
+### 9.6 画面の中身
+- 1画面に置く項目は3〜4つまで。超えるときはタブや切り替えで分ける。
+- 画面に説明の文を出さない（使い方の説明、注意書きなど）。
+- 数字や分析は「並べるだけ」。原因や関係を言い切る文は書かない。
+
+## 10. CSS の決まり（npm test が毎回検査する）
+
+| ファイル | 書くもの | 書かないもの |
+| :- | :- | :- |
+| `UniverseTokens.html` | 値（色・書体・文字の大きさ・角丸・高さ） | 部品 |
+| `Styles.html` | 画面の枠（上のバー・下のメニュー・左のメニュー・検索・設定・通知） | 画面ごとのもの |
+| `UniverseTheme.html` | 部品（`ui-*`。ボタン・入力欄・見出し・面・一覧・タブ・窓・スケルトンなど） | 画面の名前のついたクラス |
+| 画面ごとの CSS（`KaraokeStyles.html` など） | **並べ方だけ**：display・grid・flex・gap・幅・高さ・余白・位置・重なり・動き | 色・背景・枠線・角丸・文字（書体・大きさ・太さ・字間）・影 |
+| `<style data-content>` | 中身の見た目（トレカ・ポーカーの絵柄、レア度の色、ソングガチャの演出）。Card・Poker・Cover・SongGacha だけ | ボタン・入力欄 |
+
+- **上書き禁止**：同じセレクタの同じ性質を二度書かない。直すときは元の行を直す（画面幅の `@media` の中だけは例外）。
+- **`!important` は使わない**（例外は `Styles.html` の `[hidden]` と、動きを減らす設定の2か所だけ）。部品より強くしたいときは `.ui-btn.karaoke-start` のように部品のクラスと重ねる。
+- 画面の HTML には部品の名前をつける：`class="ui-btn ui-btn-solid karaoke-start"`。`karaoke-start` は位置・幅だけに使う。
+- 見た目が足りないときは、画面の CSS ではなく `UniverseTheme.html` に部品として足し、`docs/design/universe-design-system.md` の部品の一覧（16章）にも書く。
+- 隠すときは HTML の `hidden` 属性を使う（CSS で `display:none` を足さない）。
+- 動き（animation）は `@media (prefers-reduced-motion: no-preference)` の中に書く。
+- **ボタンを動かすときに `transform` を使わない**：ボタンは押すと `transform: scale(.985)` で少し縮む決まりなので、`transform: translateX(-50%)` などで位置を決めると、押した瞬間に位置がずれて押せなくなる。真ん中に置くのは `left:0; right:0; margin:0 auto; width:fit-content`、少し動かすのは `translate`（別の性質）を使う。
+- 検査を手元で見る：`node scripts/css-rules.mjs`。
+
+## 11. コードの決まり
+
+### 11.1 画面（web/partials）
+- 関数は全部の部品で1つの名前空間を使う。同じ名前の関数を2つ作らない（画面ごとの頭文字をつける：`lyx`・`karaoke`・`bs`・`slm` など）。
+- GAS は `google.script.run.withSuccessHandler(…).withFailureHandler(…).操作の名前(引数)` で呼ぶ（`gas-shim.js` が JSON API に変える）。
+- 画面に出す文字は必ず変換する（`escapeHtml`・`escapeLyrics` など）。データの文字をそのまま `innerHTML` に入れない。
+- 端末に保存するのは `universeStoreGet_`／`universeStoreSet_` を使う（保存が使えない端末でも止まらないように）。`localStorage` を直接使わない。
+- グループの判定は名前でなく ID で：画面は `isUniverseBeFirst()`・`isUniverseAllstars()`・`isUniverseUnitGroup()`（`AppHelpers.html`）。ID を画面のあちこちに書かない。
+- 選ぶ画面（歌詞・トレカ・カバー・クイズ）に出すのは G のグループと BMSG ALLSTARS。ユニットの曲は ALLSTARS の中に入れる。
+- 同じメンバーを並べるときは番号順（人ID 順）。
+
+### 11.2 GAS（gas/）
+- 新しい操作を足すとき：
+  1. `gas/pj/` に関数を書く
+  2. `gas/ApiActions.gs` に `{ fn: 関数, read: true/false }` で足す（読むだけなら read: true）
+  3. Log だけに書く操作（ゲームの記録など）は、`gas/Dispatcher.gs` の `UNIVERSE_LOG_ONLY_ACTIONS_` にも足す（足さないと、書くたびに Universe DB の保存がまとめて捨てられて遅くなる）
+  4. 返す中身の形を変えたら、`web/js/gas-shim.js` の `CACHE_VERSION` を1つ上げる
+- シートのタブ名・ID は `gas/pj/Config.gs` の `UNIVERSE_CONFIG` だけに書く。コードの中では昔の英語の名前（`06_Songs`、`SongID` など）で読み書きし、`SchemaLayer.gs` が日本語のシートへ読みかえる。
+- 読む：Core は `readCoreSheetObjects_(UNIVERSE_CONFIG.SHEETS.名前)`（保存つき）。Log は `getLogSheet_(名前)` と `readSheetObjects_(sheet)`。
+- 新しい ID は `reserveUniverseId_()` で発行する（Log の 共通_ID発行 に残る。自分で最大値＋1 を計算しない）。
+- Universe DB を変えたら、変更履歴（共通_変更履歴）に残す（管理の操作は `catalogAudit_` など既存の書き方に合わせる）。
+- 同時に書かれても壊れないよう、書く操作は鍵（LockService）の中で行う（既存の `with…Lock_` に合わせる）。
+- ユーザーID（U001〜U003）を受け取る操作は、最初に正しいユーザーか確かめる。
+
+### 11.3 記録のデータ（scripts/bestats）
+- シートの読み方は `scripts/bestats/lib/sources.mjs`、JSON の作り方は `lib/transform.mjs`、設定（指標・隠す名前・言葉のテーマ）は `config.mjs`。
+- JSON の形を変えたら、画面側（`BeStats*.html`・`Overview*.html`）とテスト（`tests/bestats-build.test.mjs`）も直す。
+
+## 12. シートを直すときの決まり
+
+### 12.1 手で値を入れる・直すとき
+- ID・日付の列は「書式なしテキスト」のまま。日付は `2026-12-20` の形（`2026/12/20` にしない）。
+- ID は決まった形（2章）で、番号を飛ばさず続ける。同じ ID を2回使わない。サイトの管理ページから登録すると、GAS が正しく ID を出すので、できるだけ管理ページを使う。
+- 曲は必ず曲ID（06_曲）で書く。曲名で書かない。
+- 行の途中に空の行を入れない。
+- 状態を消すときは行を消さずに「アーカイブ」にする（ほかの表から参照されているため）。
+- 手で直すと、最長10分でサイトに出る（すぐ出したいときは、管理ページで何か保存すると保存がまとめて作り直される）。
+- 2つ以上の情報源で確かめてから入れる。
+
+### 12.2 シートの形（タブ・列）を変えるとき
+1. 持ち主の OK をとる。
+2. サイトの書き込みを止める：`gas/pj/Config.gs` の `WRITE_FREEZE: true` にしてデプロイ。
+3. コードを合わせる：
+   - Core・Log：`gas/pj/SchemaLayer.gs`（タブ名・列名・読みかえ）
+   - 記録のデータ：`scripts/bestats/lib/sources.mjs`・`core-tables.mjs`
+   - テスト：`tests/schema-layer.test.mjs`・`tests/bestats-sources.test.mjs` と、お手本のデータ `tests/fixtures/schema-books.mjs`
+4. 新しいタブを作って値を写し、古いタブは消さずに名前を変えて残す。
+5. コードを出して、書き込み停止を外す（`WRITE_FREEZE: false`）。画面がいつもどおり出るか確かめる。
+6. しばらく問題がなければ、持ち主の OK をとって古いタブを消す。
+- 列は名前で探しているので、列の並びを入れかえても動く。列の名前を変えるときは、必ずコードも直す。
+- タブは「全部そろっていれば新しい形、1つもなければ旧の形」で判定する。一部だけ作るとサイトが止まる（切り替えの途中とみなす）。
+
+### 12.3 確かめ方（テスト）
+```sh
+node scripts/build-web.mjs   # 画面を組み立てる（画面を直したら必ず）
+npm test                     # GAS・画面・CSS の決まり・シートの読みかえ・記録のデータ。「# fail 0」なら合格
+npm run test:screens         # 全画面を開いて、エラーがないか（Chromium が必要）。「問題 0 件」なら合格
+```
+- テストを消したり、通らないテストを飛ばしたりしない。テストが落ちたら、直すのはコードのほう（テストの決まりが古くなったときだけテストを直し、理由を書く）。
+
+## 13. 運用の決まり（まとめ）
 
 - 画面を直したら `node scripts/build-web.mjs` → `npm test` → `npm run test:screens` で確かめてから入れる。
 - 本番に出す（デプロイ）のは、持ち主が「デプロイ」と言ったときだけ。
