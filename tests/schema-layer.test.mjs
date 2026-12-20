@@ -164,15 +164,15 @@ test('2つ目の表を書くのに失敗したら、1つ目の表を元に戻す
   assert.equal(snapshot(songs), before.songs);
 });
 
-// 2回目の setValues で失敗させる。失敗の前に hook を呼ぶ（ほかの人が直したことにする）
-const failSecondWrite = (sheets, hook) => {
+// failAt 回目（ふつうは2回目）の setValues で失敗させる。失敗の前に hook を呼ぶ（ほかの人が直したことにする）
+const failSecondWrite = (sheets, hook, failAt = 2) => {
   let calls = 0;
   for (const sheet of sheets) {
     const real = sheet.getRange.bind(sheet);
     sheet.getRange = (...a) => {
       const range = real(...a);
       const set = range.setValues.bind(range);
-      range.setValues = (v) => { calls++; if (calls === 2) { if (hook) hook(); throw new Error('書き込みの失敗（テスト）'); } return set(v); };
+      range.setValues = (v) => { calls++; if (calls === failAt) { if (hook) hook(); throw new Error('書き込みの失敗（テスト）'); } return set(v); };
       return range;
     };
   }
@@ -193,7 +193,7 @@ test('元に戻すとき、自分が書いたあとにほかで直された行�
   });
   const msg = run(flushMessage, ctx);
   assert.match(msg, /元に戻せなかったところ/);
-  assert.match(msg, new RegExp(`${edited + 1} 行目`));
+  assert.match(msg, /人ID=/);
   assert.ok(people.cells[edited].includes('ほかの人の直し'), 'ほかの人の直しは残る');
   people.cells.forEach((r, i) => { if (i !== edited) assert.deepEqual(r.slice(0, original[i].length), original[i]); });
 });
@@ -228,6 +228,111 @@ test('行を足したあとに失敗したら、足した行を消して戻す',
   assert.ok(songsWritten, '曲の表に行を足したあとで失敗した');
   assert.equal(songs.getLastRow(), rowsBefore);
   assert.equal(JSON.stringify(parts.cells.slice(0, parts.getLastRow())), partsBefore);
+});
+
+test('元に戻すのは ID で照合する：その間にほかの人が上に行を足した・消しても、取り違えない', () => {
+  for (const change of ['insert', 'delete']) {
+    const books = modernBooks();
+    const ctx = loadGas({ root, books });
+    run(editTwoTables, ctx);
+    const people = books[fx.CORE_ID].tab('02_人'), songs = books[fx.CORE_ID].tab('06_曲');
+    const width = people.cells[0].length;
+    let other;
+    failSecondWrite([people, songs], () => {
+      if (change === 'insert') { other = ['P999', 'ほかの人が足した人', '', '', '', '']; people.cells.splice(1, 0, other.slice(0, width)); }
+      else { other = people.cells[people.getLastRow() - 1]; people.cells.splice(people.getLastRow() - 1, 1); }
+    });
+    const msg = run(flushMessage, ctx);
+    assert.match(msg, /元に戻しました/, change);
+    const rows = people.cells.slice(1, people.getLastRow());
+    assert.ok(!rows.some((r) => r.includes('名前X')), `${change}: 自分が書いた分は戻っている`);
+    const ids = rows.map((r) => r[0]);
+    assert.equal(new Set(ids).size, ids.length, `${change}: 行が重なっていない`);
+    if (change === 'insert') assert.ok(ids.includes('P999'), 'ほかの人が足した行は残る');
+    else assert.ok(!ids.includes(other[0]), 'ほかの人が消した行は消えたまま');
+  }
+});
+
+test('自分が消した行は、失敗したら元の位置に戻す（表の途中まで書いて止まっても、ほかの人が足した行は残す）', () => {
+  // failAt=2：曲の表を行をずらして書いたあと、余った行を消すところで失敗（同じ行が2つ並んだまま）
+  // failAt=3：曲の表は書き終わり、歌詞の表で失敗。その間にほかの人が曲を1行足した
+  for (const failAt of [2, 3]) {
+    const books = modernBooks();
+    const ctx = loadGas({ root, books });
+    const core = books[fx.CORE_ID];
+    const songs = core.tab('06_曲'), parts = core.tab('10_歌唱パート');
+    const before = songs.cells.slice(1, songs.getLastRow()).map((r) => r.slice());
+    run("(function(){var s=universeOpenCore_().getSheetByName('06_Songs');s.deleteRow(2);var p=universeOpenCore_().getSheetByName('08_LyricsParts');var ph=p.getDataRange().getValues()[0];p.getRange(2,ph.indexOf('Lyrics')+1).setValue('歌詞X');})()", ctx);
+    failSecondWrite([songs, parts], failAt === 3 ? () => { songs.cells.push(['9998', 'ほかの人の曲', 'G1', '', '', '']); } : null, failAt);
+    const msg = run(flushMessage, ctx);
+    assert.match(msg, /元に戻しました/, `failAt=${failAt}: ${msg}`);
+    const after = songs.cells.slice(1, songs.getLastRow()).filter((r) => r.some((v) => v !== '')).map((r) => r.slice(0, before[0].length));
+    assert.deepEqual(after.slice(0, before.length), before, `failAt=${failAt}`);
+    assert.equal(after.length, before.length + (failAt === 3 ? 1 : 0), `failAt=${failAt}: 欠けも重なりもない`);
+    if (failAt === 3) assert.equal(after[after.length - 1][0], '9998');
+  }
+});
+
+test('同じ ID で中身の違う行が並んで照合できないときは、その表を戻さずに知らせる', () => {
+  const books = modernBooks();
+  const ctx = loadGas({ root, books });
+  run(editTwoTables, ctx);
+  const people = books[fx.CORE_ID].tab('02_人'), songs = books[fx.CORE_ID].tab('06_曲');
+  let snap;
+  failSecondWrite([people, songs], () => {
+    const r = people.cells[1].slice(); r[1] = 'ちがう名前'; people.cells.push(r);
+    snap = JSON.stringify(people.cells);
+  });
+  const msg = run(flushMessage, ctx);
+  assert.match(msg, /ID で照合できないので戻していません/);
+  assert.equal(JSON.stringify(people.cells), snap, '表には触っていない');
+});
+
+test('いろいろな組み合わせ（自分が変える・足す・消す × 失敗する場所 × その間のほかの人の足し・消し・直し）でも、欠けも重なりもなく戻す', () => {
+  let seed = 7;
+  const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const ops = {
+    edit: "var s=universeOpenCore_().getSheetByName('06_Songs');var h=s.getDataRange().getValues()[0];s.getRange(ROW,h.indexOf('Title')+1).setValue('曲名X');",
+    append: "var s=universeOpenCore_().getSheetByName('06_Songs');var h=s.getDataRange().getValues()[0];var row=s.getRange(2,1,1,h.length).getValues()[0].slice();row[h.indexOf('SongID')]='9999';row[h.indexOf('Title')]='足した曲';s.appendRow(row);",
+    delete: "var s=universeOpenCore_().getSheetByName('06_Songs');s.deleteRow(ROW);",
+  };
+  for (let round = 0; round < 60; round++) {
+    const books = modernBooks();
+    const ctx = loadGas({ root, books });
+    const core = books[fx.CORE_ID];
+    const songs = core.tab('06_曲'), parts = core.tab('10_歌唱パート');
+    const width = songs.cells[0].length;
+    const base = songs.cells.slice(1, songs.getLastRow()).map((r) => r.slice(0, width));
+    const op = Object.keys(ops)[rand(3)], row = 2 + rand(base.length), failAt = 2 + rand(2);
+    const mine = op === 'append' ? '9999' : base[row - 2][0];
+    run(`(function(){${ops[op].replace('ROW', row)}var p=universeOpenCore_().getSheetByName('08_LyricsParts');var ph=p.getDataRange().getValues()[0];p.getRange(2,ph.indexOf('Lyrics')+1).setValue('歌詞X');})()`, ctx);
+    // ほかの人の変更：自分が触っていない曲だけ
+    const other = ['insert', 'remove', 'rename'][rand(3)];
+    const others = base.filter((r) => r[0] !== mine);
+    const target = others[rand(others.length)][0];
+    const pos = 1 + rand(base.length);
+    failSecondWrite([songs, parts], () => {
+      const rows = songs.cells;
+      if (other === 'insert') rows.splice(pos, 0, ['8888', 'ほかの人の曲', 'G1', '', '', ''].slice(0, width));
+      else {
+        const hits = rows.map((r, i) => (r[0] === target ? i : -1)).filter((i) => i >= 0);
+        if (other === 'remove') for (const i of hits.reverse()) rows.splice(i, 1);
+        else for (const i of hits) rows[i][1] = 'ほかの人の直し';
+      }
+    }, failAt);
+    const msg = run(flushMessage, ctx);
+    const label = `round ${round}: ${op} row=${row} failAt=${failAt} other=${other} ${target}: ${msg}`;
+    assert.match(msg, /元に戻しました/, label);
+    let want = base.map((r) => r.slice());
+    if (other === 'insert') want.push(['8888', 'ほかの人の曲', 'G1', '', '', ''].slice(0, width));
+    if (other === 'remove') want = want.filter((r) => r[0] !== target);
+    if (other === 'rename') want.forEach((r) => { if (r[0] === target) r[1] = 'ほかの人の直し'; });
+    const got = songs.cells.slice(1, songs.getLastRow()).filter((r) => r.some((v) => v !== '')).map((r) => r.slice(0, width));
+    const ids = got.map((r) => r[0]);
+    assert.equal(new Set(ids).size, ids.length, `重なり ${label}`);
+    const sort = (rows) => rows.map((r) => JSON.stringify(r)).sort();
+    assert.deepEqual(sort(got), sort(want), `欠け・残り ${label}`);
+  }
 });
 
 test('途中でうまくいかなかった操作は、シートに何も残さない', () => {

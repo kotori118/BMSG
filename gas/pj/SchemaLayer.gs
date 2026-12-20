@@ -11,7 +11,8 @@
  *   書き戻す前に、変わった表を全部、読んだときから手で変わっていないか確かめ、1つでも変わっていたら何も書かずにやめる。
  *   書くのは変わった行だけ（行を足した・消したときは最初の変わり目から最後まで）。2つ目からの表は書く直前にもう一度確かめる。
  *   書いたあとに読み直して確かめ、途中の表で失敗したら、それまでに書いた表を元に戻す。
- *   元に戻すのは自分が書いた行だけで、今もその行が自分の書いた値のままのときだけ。ほかで直された行は触らず、エラーの文に行番号を出す。
+ *   元に戻すときは、行番号ではなく ID（UNIVERSE_CORE_ROW_KEYS_）で行を照合する。自分が変えた ID の行だけを、今も自分が書いた値の
+ *   ままのときだけ戻す。ほかで直された行は触らず、エラーの文にその ID を出す。
  *   ※ Google のシートには、複数のタブをまとめて1回で書くしくみ（取り消せる書き込み）がない。確かめてから書いても、
  *     書いているほんの短い間に手で直されると、その行はこちらの値になることがある（変更履歴で分かる）。
  *   ※ 1つの操作が途中で universeSaveNow_ を呼んで何回かに分けて書くときは、その回ごとに上の通り。
@@ -52,6 +53,14 @@ const UNIVERSE_CORE_TEXT_COLUMNS_ = Object.freeze({
   PROFILE_VALUES: ['人ID', '項目ID'], SONGS: ['曲ID', 'アーティストID', '配信日'], CDS: ['CD ID', '発売日'],
   TRACKS: ['曲ID', 'CD ID'], CREDITS: ['曲ID'], PARTS: ['曲ID', '歌唱者ID'], SECONDS: ['曲ID', '人ID'],
   IMAGES: ['画像ID', '対象ID', 'DriveファイルID']
+});
+
+// 行を見分ける列（ID）。元に戻すときは、行番号ではなくこの値で行を照合する（行の足し・消しで番号がずれても取り違えない）
+const UNIVERSE_CORE_ROW_KEYS_ = Object.freeze({
+  ARTISTS: ['アーティストID'], PEOPLE: ['人ID'], MEMBERSHIP: ['アーティストID', '人ID'], FIELDS: ['項目ID'],
+  PROFILE_VALUES: ['人ID', '項目ID', '表示順', '値'], SONGS: ['曲ID'], CDS: ['CD ID'], TRACKS: ['曲ID', 'CD ID'],
+  CREDITS: ['曲ID', '役割', '名前', '表示順'], PARTS: ['曲ID', 'パート順', '歌唱者ID', '役割', '状態'],
+  SECONDS: ['曲ID', '人ID'], IMAGES: ['画像ID']
 });
 
 const UNIVERSE_STATUS_TO_SHEET_ = Object.freeze({ ACTIVE: '有効', ARCHIVED: 'アーカイブ' });
@@ -976,7 +985,7 @@ class UniverseCoreBook {
       done.reverse().forEach(function(plan) {
         try {
           const conflicts = schemaRollbackPlan_(plan);
-          if (conflicts.length) notes.push(plan.t.name + ' の ' + conflicts.join('・') + ' 行目（ほかで直されていたので、そのままにしました）');
+          if (conflicts.length) notes.push(plan.t.name + ' の ' + conflicts.join(' ／ ') + '（ほかで直されていたので、そのままにしました）');
         } catch (e) { notes.push(plan.t.name + '（元に戻す書き込みが失敗: ' + ((e && e.message) || e) + '）'); }
       });
       this.reset_();
@@ -1081,26 +1090,93 @@ function schemaApplyPlan_(plan) {
   schemaVerifyRows_(t, rows, target);
 }
 
-// 書いた表を元に戻す。自分が書いた行のうち、今も自分が書いた値のままの行だけを読んだときの値へ戻す。
-// ほかで直されていた行は触らず、その行番号（シートの行）を返す
+// 行の ID（UNIVERSE_CORE_ROW_KEYS_ の列をつないだもの）。空の行は null
+function schemaRowKey_(t, row) {
+  if (schemaRowBlank_(row)) return null;
+  return UNIVERSE_CORE_ROW_KEYS_[t.key].map(function(name) { return schemaCellKey_(row[t.col[name]]); }).join('\u241f');
+}
+
+// ID → 行の表。同じ ID が2つ以上あれば null（照合できない）
+function schemaRowsByKey_(t, rows) {
+  const map = {};
+  for (let i = 0; i < rows.length; i++) {
+    const k = schemaRowKey_(t, rows[i]);
+    if (k === null) continue;
+    if (Object.prototype.hasOwnProperty.call(map, k)) return null;
+    map[k] = { row: rows[i], index: i };
+  }
+  return map;
+}
+
+// ID を人が読める形に（エラーの文に出す）
+function schemaKeyLabel_(t, k) {
+  const parts = k.split('\u241f');
+  return UNIVERSE_CORE_ROW_KEYS_[t.key].map(function(name, i) { return name + '=' + (parts[i] || '（空）'); }).join('・');
+}
+
+// 書いた表を元に戻す。今のシートを読み、自分が変えた ID の行だけを、今も自分が書いた値のままなら読んだときの値へ戻す。
+//   自分が変えた行：値を戻す ／ 自分が足した行：消す ／ 自分が消した行：今も無ければ、元の並びの位置に戻す
+//   ほかで直された行（今の値が、自分が書いた値とも読んだときの値とも違う）は触らず、その ID を返す
+//   同じ ID の行が2つ以上あって照合できないときは、その表は戻さずに知らせる
 function schemaRollbackPlan_(plan) {
-  const t = plan.t, width = t.width, before = plan.before, after = plan.after;
-  const rows = schemaPlanRows_(plan);
-  if (!rows.length) return [];
-  const lo = rows[0], hi = rows[rows.length - 1];
-  const now = t.sheet.getRange(lo + 2, 1, hi - lo + 1, width).getValues();
-  const wrote = function(i) { return i < after.length ? after[i] : schemaBlankRow_(width); };
-  const original = function(i) { return i < before.length ? before[i] : schemaBlankRow_(width); };
-  const restore = [], conflicts = [];
-  rows.forEach(function(i) {
-    const cur = now[i - lo] || [];
-    if (schemaRowsEqual_(cur, original(i), width)) return; // もう元のまま（書く前に失敗した行など）
-    if (schemaRowsEqual_(cur, wrote(i), width)) restore.push(i);
-    else conflicts.push(i + 2);
+  const t = plan.t, width = t.width, sheet = t.sheet;
+  const lastRow = sheet.getLastRow();
+  const now = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, width).getValues() : [];
+  const B = schemaRowsByKey_(t, plan.before), A = schemaRowsByKey_(t, plan.after);
+  // 今のシート：同じ ID で中身も同じ行が並ぶのは、行をずらして書いている途中で止まったあと。1つだけ残す。中身が違えば照合できない
+  const N = {}, dupDrop = {};
+  let ambiguous = !B || !A;
+  now.forEach(function(r, i) {
+    const k = schemaRowKey_(t, r);
+    if (k === null || ambiguous) return;
+    if (!Object.prototype.hasOwnProperty.call(N, k)) { N[k] = { row: r, index: i }; return; }
+    if (schemaRowsEqual_(N[k].row, r, width)) dupDrop[i] = true; else ambiguous = true;
   });
-  schemaWriteRows_(t, plan.key, restore, original);
-  schemaVerifyRows_(t, restore, original);
-  return conflicts;
+  if (ambiguous) return ['同じ ID で中身の違う行が2つ以上あり、ID で照合できないので戻していません'];
+  const same = function(x, y) { return schemaRowsEqual_(x, y, width); };
+  const has = function(map, k) { return Object.prototype.hasOwnProperty.call(map, k); };
+  const keys = [];
+  Object.keys(B).forEach(function(k) { if (!has(A, k) || !same(B[k].row, A[k].row)) keys.push(k); });
+  Object.keys(A).forEach(function(k) { if (!has(B, k)) keys.push(k); });
+  const result = now.map(function(r) { return r.slice(); });
+  const drop = Object.assign({}, dupDrop), conflicts = [], restoreDeleted = [];
+  keys.forEach(function(k) {
+    const inB = has(B, k), inA = has(A, k), cur = has(N, k) ? N[k] : null;
+    if (inB && inA) {                       // 自分が値を変えた行
+      if (!cur) conflicts.push(k);
+      else if (same(cur.row, A[k].row)) result[cur.index] = B[k].row.slice();
+      else if (!same(cur.row, B[k].row)) conflicts.push(k);
+    } else if (inA) {                       // 自分が足した行
+      if (!cur) return;
+      if (same(cur.row, A[k].row)) drop[cur.index] = true; else conflicts.push(k);
+    } else {                                // 自分が消した行
+      if (!cur) restoreDeleted.push(k);
+      else if (!same(cur.row, B[k].row)) conflicts.push(k);
+    }
+  });
+  let rows = [];
+  result.forEach(function(r, i) { if (!drop[i]) rows.push(r); });
+  // 消した行は、元の並びで直前にあった行のうしろへ戻す
+  restoreDeleted.sort(function(x, y) { return B[x].index - B[y].index; }).forEach(function(k) {
+    let at = 0;
+    for (let i = B[k].index - 1; i >= 0; i--) {
+      const pk = schemaRowKey_(t, plan.before[i]);
+      if (pk === null) continue;
+      const pos = rows.findIndex(function(r) { return schemaRowKey_(t, r) === pk; });
+      if (pos >= 0) { at = pos + 1; break; }
+    }
+    rows.splice(at, 0, B[k].row.slice());
+  });
+  const labels = conflicts.map(function(k) { return schemaKeyLabel_(t, k); });
+  // 今のシートと違う行だけを書く（行数が変わるときは最初の違いから最後まで）。書く直前に、読んだときから変わっていないか確かめる
+  const fix = schemaPlanPhysical_({ width: width, original: now, rows: rows }, t.key);
+  if (!fix) return labels;
+  // 中身の同じ重なりを消すだけでも書く（fix は rows と now の違いから作るので、重なりを消した分も入る）
+  try { schemaCheckUnchanged_({ t: t, before: now }); }
+  catch (e) { return labels.concat(['元に戻している間にも表が直されたので、戻していません']); }
+  fix.t = t;
+  schemaApplyPlan_(fix);
+  return labels;
 }
 
 // ---------------------------------------------------------------- Log の本（列名だけ訳す）
