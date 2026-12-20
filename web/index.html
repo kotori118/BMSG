@@ -1563,10 +1563,10 @@
 </style>
 <style data-content>
   /* 中身の見た目（カードの絵柄・レア度の枠色）。ボタン・入力欄はここに書かない */
-  .poker-slot { position: relative; min-width: 0; aspect-ratio: 7 / 10; padding: 0; border: 0; border-radius: var(--ui-radius); background: transparent; perspective: 900px; transform-style: preserve-3d; transition: transform .2s ease, opacity .2s ease; }
-  .poker-slot.is-sort { transform: translateY(-10px); }
-  .poker-slot.is-exchange { transform: translateY(10px); opacity: .48; }
-  .poker-slot:focus-visible { outline: 2px solid var(--poker-cyan); outline-offset: 3px; }
+  .poker-slot { position: relative; min-width: 0; aspect-ratio: 7 / 10; padding: 0; border: 0; border-radius: var(--ui-radius); background: transparent; perspective: 900px; transform-style: preserve-3d; transition: translate .2s ease, transform .2s ease, opacity .2s ease; }
+  .poker-slot.is-sort { translate: 0 -10px; }
+  .poker-slot.is-exchange { translate: 0 10px; opacity: .48; }
+  .poker-slot:focus-visible { outline: 2px solid var(--ui-text); outline-offset: 3px; }
 
   /* カード：裏と表の2面を回してめくる */
   .poker-card { position: absolute; inset: 0; border-radius: 11px; border: 1px solid rgba(156,236,255,.18); background: radial-gradient(circle at 50% 22%, rgba(156,236,255,.12), transparent 42%), #090d14; box-shadow: 0 12px 24px rgba(0,0,0,.34); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform: rotateY(0deg); transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
@@ -2334,17 +2334,16 @@
       renderImageManagementBootstrap(imageManagementState.bootstrap);
       return;
     }
-    imageManagementState.busy=true;setImageManagementLoading(true);
+    imageManagementState.busy=true;
     managementRunner_()
       .withSuccessHandler(function(data){ imageManagementState.busy=false;imageManagementState.bootstrap=data; renderImageManagementBootstrap(data); })
-      .withFailureHandler(function(error){ imageManagementState.busy=false;showImageManagementError(readImageManagementError(error)); setImageManagementLoading(false); })
+      .withFailureHandler(function(error){ imageManagementState.busy=false;showImageManagementError(readImageManagementError(error)); })
       .getImageManagementBootstrap();
   }
 
   function renderImageManagementBootstrap(data) {
     const group = document.getElementById('imageManagementGroup');
     group.innerHTML = '<option value="">選択してください</option>' + (data.groups||[]).map(function(item){return '<option value="'+escapeImageManagementHtml(item.name)+'">'+escapeImageManagementHtml(item.name)+'</option>';}).join('');
-    setImageManagementLoading(false);
     document.getElementById('imageManagementForm').hidden = false;
     changeImageManagementGroup();
     renderGroupPhotoOptions((data.groupPhotoTargets||[]).map(function(name){return {name:name};}));
@@ -2361,10 +2360,6 @@
     show('imageGroupPhotoSection', group);
   }
 
-  function setImageManagementLoading(loading) {
-    const node=document.getElementById('imageManagementLoading');
-    if(node) node.hidden=!loading;
-  }
 
   function changeImageManagementGroup() {
     const groupName=document.getElementById('imageManagementGroup').value;
@@ -2612,9 +2607,7 @@
   }
 
   function setProfileManagementLoading(loading){
-    const loadingNode=document.getElementById('profileManagementLoading');
     const body=document.getElementById('profileManagementBody');
-    if(loadingNode)loadingNode.hidden=!loading;
     if(body)body.hidden=loading;
   }
 
@@ -2681,21 +2674,17 @@
   function loadProfileManagementMember_(memberId){
     clearProfileManagementError();
     const token=++profileManagementState.loadToken;
-    const loading=document.getElementById('profileManagementMemberLoading');
     const form=document.getElementById('profileManagementForm');
-    if(loading)loading.hidden=false;
     if(form)form.hidden=true;
     managementRunner_()
       .withSuccessHandler(function(data){
         if(token!==profileManagementState.loadToken||memberId!==profileManagementState.memberId)return;
         profileManagementState.values=data&&data.values?data.values:{};
         managementMutationDone_();profileManagementState.busy=false;managementState.dirty=false;document.querySelectorAll('#profileManagementOverlay select').forEach(function(el){el.disabled=false;});setProfileManagementBaseline_();
-        if(loading)loading.hidden=true;
         renderProfileManagementForm();
       })
       .withFailureHandler(function(error){
         if(token!==profileManagementState.loadToken)return;
-        if(loading)loading.hidden=true;
         showProfileManagementError(readProfileManagementError(error));
       })
       .getProfileManagementMember(memberId);
@@ -2822,9 +2811,7 @@
 
   function hideProfileManagementForm_(){
     const form=document.getElementById('profileManagementForm');
-    const loading=document.getElementById('profileManagementMemberLoading');
     if(form)form.hidden=true;
-    if(loading)loading.hidden=true;
   }
 
   function showProfileManagementError(message){const node=document.getElementById('profileManagementError');if(!node)return;node.textContent=message||'処理に失敗しました。';node.hidden=false;}
@@ -4076,8 +4063,18 @@
     { id: 'U003', name: 'りおたん' }
   ]);
 
+  // 端末への保存。使えない端末（保存をブロックしている等）では、開いている間だけ覚える
+  const universeMemoryStore_ = {};
+  function universeStoreGet_(key) {
+    try { return localStorage.getItem(key); } catch (e) { return Object.prototype.hasOwnProperty.call(universeMemoryStore_, key) ? universeMemoryStore_[key] : null; }
+  }
+  function universeStoreSet_(key, value) {
+    universeMemoryStore_[key] = String(value);
+    try { localStorage.setItem(key, value); } catch (e) { /* 開いている間だけ覚える */ }
+  }
+
   function readUniverseUserId() {
-    const savedId = String(localStorage.getItem('bmsgUniverseUserId') || '').trim();
+    const savedId = String(universeStoreGet_('bmsgUniverseUserId') || '').trim();
     return UNIVERSE_USERS.some(function(user) { return user.id === savedId; }) ? savedId : '';
   }
 
@@ -4090,7 +4087,7 @@
     return UNIVERSE_USERS.find(function(user) { return user.id === savedId; }) || null;
   }
 
-  function isLyricsEditMode() { return localStorage.getItem('bmsgLyricsEditMode') === 'true'; }
+  function isLyricsEditMode() { return universeStoreGet_('bmsgLyricsEditMode') === 'true'; }
   function syncLyricsEditMode() {
     const status = document.getElementById('lyricsEditModeStatus');
     if (status) { status.textContent = isLyricsEditMode() ? 'ON' : 'OFF'; status.classList.toggle('active', isLyricsEditMode()); }
@@ -4098,7 +4095,7 @@
   function toggleLyricsEditMode() {
     const turningOff=isLyricsEditMode();
     if(turningOff&&typeof lyricsState!=='undefined'&&lyricsState.song&&typeof confirmDiscardLyricsChanges_==='function'&&!confirmDiscardLyricsChanges_()){syncLyricsEditMode();return;}
-    localStorage.setItem('bmsgLyricsEditMode', turningOff ? 'false' : 'true');
+    universeStoreSet_('bmsgLyricsEditMode', turningOff ? 'false' : 'true');
     syncLyricsEditMode();
     if (typeof lyricsState !== 'undefined' && lyricsState.song && typeof renderLyricsSong === 'function') renderLyricsSong();
   }
@@ -4156,7 +4153,7 @@
     const previousId = readUniverseUserId();
     if(previousId!==user.id&&currentRoute==='manage'&&!managementCanLeave_())return;
     if(previousId!==user.id&&typeof currentRoute!=='undefined'&&currentRoute==='lyrics'&&typeof lyricsState!=='undefined'&&lyricsState.song&&typeof confirmDiscardLyricsChanges_==='function'&&!confirmDiscardLyricsChanges_()){syncUserChooser();return;}
-    localStorage.setItem('bmsgUniverseUserId', user.id);
+    universeStoreSet_('bmsgUniverseUserId', user.id);
     if(previousId!==user.id&&typeof setKaraokeLatestShortcutState_==='function')setKaraokeLatestShortcutState_(null,[]);
     syncSettingsUserName();
     syncUserChooser();
@@ -6364,9 +6361,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
   function syncKaraokeLatestShortcut_(){
     const route=typeof currentRoute!=='undefined'?currentRoute:'';
     const karaokeButton=document.getElementById('karaokePageLatestShortcut');
-    const lyricsButton=document.getElementById('lyricsLatestShortcut');
     if(karaokeButton)karaokeButton.hidden=!(route==='karaoke'&&karaokeLatestShortcutState.roomId);
-    if(lyricsButton)lyricsButton.hidden=!(route==='lyrics'&&karaokeLatestShortcutState.roomId);
   }
   function openKaraokeLatestShortcut(){
     if(!karaokeLatestShortcutState.roomId)return;

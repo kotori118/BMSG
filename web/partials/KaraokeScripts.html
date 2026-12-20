@@ -10,9 +10,7 @@
   function syncKaraokeLatestShortcut_(){
     const route=typeof currentRoute!=='undefined'?currentRoute:'';
     const karaokeButton=document.getElementById('karaokePageLatestShortcut');
-    const lyricsButton=document.getElementById('lyricsLatestShortcut');
     if(karaokeButton)karaokeButton.hidden=!(route==='karaoke'&&karaokeLatestShortcutState.roomId);
-    if(lyricsButton)lyricsButton.hidden=!(route==='lyrics'&&karaokeLatestShortcutState.roomId);
   }
   function openKaraokeLatestShortcut(){
     if(!karaokeLatestShortcutState.roomId)return;

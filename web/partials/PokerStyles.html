@@ -61,10 +61,10 @@
 </style>
 <style data-content>
   /* 中身の見た目（カードの絵柄・レア度の枠色）。ボタン・入力欄はここに書かない */
-  .poker-slot { position: relative; min-width: 0; aspect-ratio: 7 / 10; padding: 0; border: 0; border-radius: var(--ui-radius); background: transparent; perspective: 900px; transform-style: preserve-3d; transition: transform .2s ease, opacity .2s ease; }
-  .poker-slot.is-sort { transform: translateY(-10px); }
-  .poker-slot.is-exchange { transform: translateY(10px); opacity: .48; }
-  .poker-slot:focus-visible { outline: 2px solid var(--poker-cyan); outline-offset: 3px; }
+  .poker-slot { position: relative; min-width: 0; aspect-ratio: 7 / 10; padding: 0; border: 0; border-radius: var(--ui-radius); background: transparent; perspective: 900px; transform-style: preserve-3d; transition: translate .2s ease, transform .2s ease, opacity .2s ease; }
+  .poker-slot.is-sort { translate: 0 -10px; }
+  .poker-slot.is-exchange { translate: 0 10px; opacity: .48; }
+  .poker-slot:focus-visible { outline: 2px solid var(--ui-text); outline-offset: 3px; }
 
   /* カード：裏と表の2面を回してめくる */
   .poker-card { position: absolute; inset: 0; border-radius: 11px; border: 1px solid rgba(156,236,255,.18); background: radial-gradient(circle at 50% 22%, rgba(156,236,255,.12), transparent 42%), #090d14; box-shadow: 0 12px 24px rgba(0,0,0,.34); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform: rotateY(0deg); transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }

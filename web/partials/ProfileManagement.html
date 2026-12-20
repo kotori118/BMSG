@@ -75,9 +75,7 @@
   }
 
   function setProfileManagementLoading(loading){
-    const loadingNode=document.getElementById('profileManagementLoading');
     const body=document.getElementById('profileManagementBody');
-    if(loadingNode)loadingNode.hidden=!loading;
     if(body)body.hidden=loading;
   }
 
@@ -144,21 +142,17 @@
   function loadProfileManagementMember_(memberId){
     clearProfileManagementError();
     const token=++profileManagementState.loadToken;
-    const loading=document.getElementById('profileManagementMemberLoading');
     const form=document.getElementById('profileManagementForm');
-    if(loading)loading.hidden=false;
     if(form)form.hidden=true;
     managementRunner_()
       .withSuccessHandler(function(data){
         if(token!==profileManagementState.loadToken||memberId!==profileManagementState.memberId)return;
         profileManagementState.values=data&&data.values?data.values:{};
         managementMutationDone_();profileManagementState.busy=false;managementState.dirty=false;document.querySelectorAll('#profileManagementOverlay select').forEach(function(el){el.disabled=false;});setProfileManagementBaseline_();
-        if(loading)loading.hidden=true;
         renderProfileManagementForm();
       })
       .withFailureHandler(function(error){
         if(token!==profileManagementState.loadToken)return;
-        if(loading)loading.hidden=true;
         showProfileManagementError(readProfileManagementError(error));
       })
       .getProfileManagementMember(memberId);
@@ -285,9 +279,7 @@
 
   function hideProfileManagementForm_(){
     const form=document.getElementById('profileManagementForm');
-    const loading=document.getElementById('profileManagementMemberLoading');
     if(form)form.hidden=true;
-    if(loading)loading.hidden=true;
   }
 
   function showProfileManagementError(message){const node=document.getElementById('profileManagementError');if(!node)return;node.textContent=message||'処理に失敗しました。';node.hidden=false;}

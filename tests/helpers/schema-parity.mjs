@@ -60,8 +60,10 @@ export const WRITE_SCENARIOS = (u, ids) => [
 function peek(ctx, expr) { return vm.runInContext(expr, ctx); }
 
 // 1つの形で、筋書きを順に動かす。返り値：{results:[...], state:{表の名前: 値}}
+// 旧の形と新しい形で同じ「いま」を使う（秒をまたぐと記録の日時がずれて、比べられないため）
+const SCENARIO_NOW = Date.now();
 export function runScenario({ root, makeBooks, prefix, steps, logicalNames, props }) {
-  const ctx = loadGas({ root, books: makeBooks(), prefix, props });
+  const ctx = loadGas({ root, books: makeBooks(), prefix, props, now: SCENARIO_NOW });
   const results = steps.map((step) => {
     if (typeof step === 'function') { ctx.__newExecution(); step = step(ctx); ctx.__newExecution(); }
     const [action, ...args] = step;

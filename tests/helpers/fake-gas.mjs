@@ -162,7 +162,7 @@ class MemoryProps {
 const emptyIterator = () => ({ hasNext: () => false, next: () => { throw new Error('empty'); } });
 
 // gas/ の全部の .gs を1つの場所に読み込む。books は {スプレッドシートID: FakeSpreadsheet}
-export function loadGas({ root, books, prefix = '', writeFreeze = false, props = {} } = {}) {
+export function loadGas({ root, books, prefix = '', writeFreeze = false, props = {}, now = null } = {}) {
   let uuid = 0;
   const cache = new MemoryCache();
   const ctx = {
@@ -199,6 +199,18 @@ export function loadGas({ root, books, prefix = '', writeFreeze = false, props =
     },
   };
   vm.createContext(ctx);
+  // now を渡したら、読み込んだコードの「いま」をその時刻に止め、くじも決まった並びにする（2回動かして比べるとき、ずれないように）
+  if (now != null) {
+    vm.runInContext(`(function (n) {
+      const Real = Date;
+      function Fixed(...a) { if (!new.target) return new Real(n).toString(); return a.length ? new Real(...a) : new Real(n); }
+      Fixed.prototype = Real.prototype; Fixed.now = () => n; Fixed.UTC = Real.UTC; Fixed.parse = Real.parse;
+      Date = Fixed;
+      // くじ（Math.random）も毎回同じ並びにする
+      let seed = 12345;
+      Math.random = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    })(${Number(now)})`, ctx);
+  }
   // 日付は、読み込んだコードの側の Date で返す（instanceof Date が効くように）
   const DateCtor = vm.runInContext('Date', ctx);
   Object.values(books).forEach((b) => { b.DateCtor = DateCtor; });

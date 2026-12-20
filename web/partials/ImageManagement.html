@@ -133,17 +133,16 @@
       renderImageManagementBootstrap(imageManagementState.bootstrap);
       return;
     }
-    imageManagementState.busy=true;setImageManagementLoading(true);
+    imageManagementState.busy=true;
     managementRunner_()
       .withSuccessHandler(function(data){ imageManagementState.busy=false;imageManagementState.bootstrap=data; renderImageManagementBootstrap(data); })
-      .withFailureHandler(function(error){ imageManagementState.busy=false;showImageManagementError(readImageManagementError(error)); setImageManagementLoading(false); })
+      .withFailureHandler(function(error){ imageManagementState.busy=false;showImageManagementError(readImageManagementError(error)); })
       .getImageManagementBootstrap();
   }
 
   function renderImageManagementBootstrap(data) {
     const group = document.getElementById('imageManagementGroup');
     group.innerHTML = '<option value="">選択してください</option>' + (data.groups||[]).map(function(item){return '<option value="'+escapeImageManagementHtml(item.name)+'">'+escapeImageManagementHtml(item.name)+'</option>';}).join('');
-    setImageManagementLoading(false);
     document.getElementById('imageManagementForm').hidden = false;
     changeImageManagementGroup();
     renderGroupPhotoOptions((data.groupPhotoTargets||[]).map(function(name){return {name:name};}));
@@ -160,10 +159,6 @@
     show('imageGroupPhotoSection', group);
   }
 
-  function setImageManagementLoading(loading) {
-    const node=document.getElementById('imageManagementLoading');
-    if(node) node.hidden=!loading;
-  }
 
   function changeImageManagementGroup() {
     const groupName=document.getElementById('imageManagementGroup').value;
