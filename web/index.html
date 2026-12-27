@@ -273,6 +273,18 @@
     -webkit-backdrop-filter: blur(14px);
   }
   body.nav-hidden .bottom-nav { display: none; }
+  @media (display-mode: standalone) {
+    body.nav-hidden .page-wrap {
+      padding-bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 24px);
+    }
+    body:not(.nav-hidden) .page-wrap {
+      padding-bottom: calc(var(--ui-nav-h) + 46px + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav {
+      height: calc(var(--ui-nav-h) + 12px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    }
+  }
   .nav-btn {
     min-width: 44px;
     min-height: 44px;
