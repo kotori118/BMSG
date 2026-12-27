@@ -137,6 +137,15 @@
   body.nav-hidden .page-content {
     padding-bottom: var(--app-end-gap, 0px);
   }
+  /* Keep the last lyrics action clear of the home gesture even in browser mode. */
+  @media (max-width: 600px) {
+    body.nav-hidden .page-content:has(#lyricsView .lyx-actions.is-bottom) {
+      padding-bottom: 0;
+    }
+    #lyricsView .lyx-actions.is-bottom {
+      padding-bottom: 36px;
+    }
+  }
   body:not(.nav-hidden) .page-wrap {
     padding-bottom: calc(var(--ui-nav-h) + 34px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
   }
