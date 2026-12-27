@@ -39,7 +39,7 @@
     else{pageContent.innerHTML=renderPlaceholder(route);}
     if(typeof initUniverseCrossLinks==='function')initUniverseCrossLinks(route,routeParams||{});
     if(typeof syncKaraokeLatestShortcut_==='function')syncKaraokeLatestShortcut_();
-    document.title=meta.title+' | BMSG UNIVERSE'; scrollAppToTop('smooth');
+    document.title = route === 'home' ? 'BMSG UNIVERSE' : meta.title + ' | BMSG UNIVERSE'; scrollAppToTop('smooth');
   }
 
   function lyricsSaveNavigationLocked_(){

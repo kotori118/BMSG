@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BMSG UNIVERSE</title>
+  <meta name="apple-mobile-web-app-title" content="BMSG UNIVERSE">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <script src="config.js"></script>
   <script src="js/gas-shim.js"></script>
@@ -11882,7 +11884,7 @@ poker: '<defs><mask id="ip-f" maskUnits="userSpaceOnUse" x="0" y="0" width="24" 
     else{pageContent.innerHTML=renderPlaceholder(route);}
     if(typeof initUniverseCrossLinks==='function')initUniverseCrossLinks(route,routeParams||{});
     if(typeof syncKaraokeLatestShortcut_==='function')syncKaraokeLatestShortcut_();
-    document.title=meta.title+' | BMSG UNIVERSE'; scrollAppToTop('smooth');
+    document.title = route === 'home' ? 'BMSG UNIVERSE' : meta.title + ' | BMSG UNIVERSE'; scrollAppToTop('smooth');
   }
 
   function lyricsSaveNavigationLocked_(){
