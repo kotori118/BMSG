@@ -69,6 +69,10 @@
     --ui-pad: 16px;
     --ui-page-max: 980px;
     --ui-nav-h: 72px;
+    --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --ui-end-gap: 36px;
+    --ui-nav-extra: 0px;
+    --ui-nav-total: calc(var(--ui-nav-h) + var(--ui-safe-bottom) + var(--ui-nav-extra));
     --ui-top-pad: 96px;
     --ui-bar-h: max(82px, calc(env(safe-area-inset-top) + 70px));
     --ui-ease: cubic-bezier(.22, .8, .28, 1);
@@ -123,4 +127,8 @@
     --ui-series-4: #b5b5b5;
     --ui-series-5: #f09090;
   }
+  @media (display-mode: standalone) {
+    :root { --ui-nav-extra: 12px; }
+  }
+  html.ios-standalone { --ui-nav-extra: 12px; }
 </style>

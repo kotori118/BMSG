@@ -49,11 +49,12 @@
     overflow-y: auto;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
-    padding: max(24px, env(safe-area-inset-top)) clamp(16px, 4vw, 34px) calc(var(--ui-nav-h) + 34px + env(safe-area-inset-bottom));
+    padding: max(24px, env(safe-area-inset-top)) clamp(16px, 4vw, 34px) var(--ui-nav-total);
     color: var(--ui-text);
   }
-  body.nav-hidden .page-wrap { padding-bottom: max(30px, env(safe-area-inset-bottom)); }
-  .page-content { min-height: calc(100dvh - var(--ui-nav-h) - 58px); }
+  /* 外枠は下部メニューまたは端末の操作領域、本文は最後の操作の下の余白を担当する。 */
+  body.nav-hidden .page-wrap { padding-bottom: max(30px, var(--ui-safe-bottom)); }
+  .page-content { min-height: 100%; padding-bottom: var(--ui-end-gap); }
   .view { animation: ui-view-in 260ms var(--ui-ease); }
   @keyframes ui-view-in { from { opacity: .55; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 
@@ -118,8 +119,8 @@
     bottom: 0;
     z-index: 20;
     width: min(100%, var(--ui-page-max));
-    height: calc(var(--ui-nav-h) + env(safe-area-inset-bottom));
-    padding: 8px clamp(14px, 4vw, 28px) calc(8px + env(safe-area-inset-bottom));
+    height: var(--ui-nav-total);
+    padding: 8px clamp(14px, 4vw, 28px) calc(8px + var(--ui-safe-bottom) + var(--ui-nav-extra));
     transform: translateX(-50%);
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -130,29 +131,6 @@
     -webkit-backdrop-filter: blur(14px);
   }
   body.nav-hidden .bottom-nav { display: none; }
-  @media (display-mode: standalone) {
-    :root { --app-end-gap: 24px; --app-nav-gap: 12px; }
-  }
-  html.ios-standalone { --app-end-gap: 24px; --app-nav-gap: 12px; }
-  body.nav-hidden .page-content {
-    padding-bottom: var(--app-end-gap, 0px);
-  }
-  /* Keep the last lyrics action clear of the home gesture even in browser mode. */
-  @media (max-width: 600px) {
-    body.nav-hidden .page-content:has(#lyricsView .lyx-actions.is-bottom) {
-      padding-bottom: 0;
-    }
-    #lyricsView .lyx-actions.is-bottom {
-      padding-bottom: 36px;
-    }
-  }
-  body:not(.nav-hidden) .page-wrap {
-    padding-bottom: calc(var(--ui-nav-h) + 34px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
-  }
-  .bottom-nav {
-    height: calc(var(--ui-nav-h) + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
-  }
   .nav-btn {
     min-width: 44px;
     min-height: 44px;
@@ -450,7 +428,7 @@
   .toast-region {
     position: fixed;
     left: 50%;
-    bottom: calc(var(--ui-nav-h) + 22px + env(safe-area-inset-bottom));
+    bottom: calc(var(--ui-nav-total) + 22px);
     z-index: 1400; /* 設定などの重ね画面より上 */
     width: min(calc(100% - 32px), 520px);
     transform: translateX(-50%);

@@ -85,6 +85,10 @@
     --ui-pad: 16px;
     --ui-page-max: 980px;
     --ui-nav-h: 72px;
+    --ui-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --ui-end-gap: 36px;
+    --ui-nav-extra: 0px;
+    --ui-nav-total: calc(var(--ui-nav-h) + var(--ui-safe-bottom) + var(--ui-nav-extra));
     --ui-top-pad: 96px;
     --ui-bar-h: max(82px, calc(env(safe-area-inset-top) + 70px));
     --ui-ease: cubic-bezier(.22, .8, .28, 1);
@@ -139,6 +143,10 @@
     --ui-series-4: #b5b5b5;
     --ui-series-5: #f09090;
   }
+  @media (display-mode: standalone) {
+    :root { --ui-nav-extra: 12px; }
+  }
+  html.ios-standalone { --ui-nav-extra: 12px; }
 </style>
 
 <!-- Styles.html -->
@@ -193,11 +201,12 @@
     overflow-y: auto;
     overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
-    padding: max(24px, env(safe-area-inset-top)) clamp(16px, 4vw, 34px) calc(var(--ui-nav-h) + 34px + env(safe-area-inset-bottom));
+    padding: max(24px, env(safe-area-inset-top)) clamp(16px, 4vw, 34px) var(--ui-nav-total);
     color: var(--ui-text);
   }
-  body.nav-hidden .page-wrap { padding-bottom: max(30px, env(safe-area-inset-bottom)); }
-  .page-content { min-height: calc(100dvh - var(--ui-nav-h) - 58px); }
+  /* 外枠は下部メニューまたは端末の操作領域、本文は最後の操作の下の余白を担当する。 */
+  body.nav-hidden .page-wrap { padding-bottom: max(30px, var(--ui-safe-bottom)); }
+  .page-content { min-height: 100%; padding-bottom: var(--ui-end-gap); }
   .view { animation: ui-view-in 260ms var(--ui-ease); }
   @keyframes ui-view-in { from { opacity: .55; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 
@@ -262,8 +271,8 @@
     bottom: 0;
     z-index: 20;
     width: min(100%, var(--ui-page-max));
-    height: calc(var(--ui-nav-h) + env(safe-area-inset-bottom));
-    padding: 8px clamp(14px, 4vw, 28px) calc(8px + env(safe-area-inset-bottom));
+    height: var(--ui-nav-total);
+    padding: 8px clamp(14px, 4vw, 28px) calc(8px + var(--ui-safe-bottom) + var(--ui-nav-extra));
     transform: translateX(-50%);
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -274,29 +283,6 @@
     -webkit-backdrop-filter: blur(14px);
   }
   body.nav-hidden .bottom-nav { display: none; }
-  @media (display-mode: standalone) {
-    :root { --app-end-gap: 24px; --app-nav-gap: 12px; }
-  }
-  html.ios-standalone { --app-end-gap: 24px; --app-nav-gap: 12px; }
-  body.nav-hidden .page-content {
-    padding-bottom: var(--app-end-gap, 0px);
-  }
-  /* Keep the last lyrics action clear of the home gesture even in browser mode. */
-  @media (max-width: 600px) {
-    body.nav-hidden .page-content:has(#lyricsView .lyx-actions.is-bottom) {
-      padding-bottom: 0;
-    }
-    #lyricsView .lyx-actions.is-bottom {
-      padding-bottom: 36px;
-    }
-  }
-  body:not(.nav-hidden) .page-wrap {
-    padding-bottom: calc(var(--ui-nav-h) + 34px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
-  }
-  .bottom-nav {
-    height: calc(var(--ui-nav-h) + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
-  }
   .nav-btn {
     min-width: 44px;
     min-height: 44px;
@@ -594,7 +580,7 @@
   .toast-region {
     position: fixed;
     left: 50%;
-    bottom: calc(var(--ui-nav-h) + 22px + env(safe-area-inset-bottom));
+    bottom: calc(var(--ui-nav-total) + 22px);
     z-index: 1400; /* 設定などの重ね画面より上 */
     width: min(calc(100% - 32px), 520px);
     transform: translateX(-50%);
@@ -876,13 +862,13 @@
   /* HOME・DATA・LAB（入口の3画面）の並べ方。見た目は部品 .ui-* */
 
   /* ---- HOME ---- */
-  .home { display: flex; flex-direction: column; padding: var(--ui-top-pad) 0 20px; }
+  .home { display: flex; flex-direction: column; padding-top: var(--ui-top-pad); }
   .home-title .line { display: block; }
   .home-intro .home-title .line { opacity: 0; animation: uiRise 260ms var(--ui-ease) forwards; }
   .home-intro .home-title .line:nth-child(1) { animation-delay: 180ms; }
-  .home-dynamic { display: grid; gap: 24px; margin-top: 22px; padding-bottom: 36px; }
+  .home-dynamic { display: grid; gap: 24px; margin-top: 22px; }
   /* 曲の枠とメンバーの枠は同じ高さ（高いほうに合わせる） */
-  .home-anniversary-host { padding-bottom: 36px; }
+  .home-anniversary-host { margin-top: 36px; }
   .home-anniversary-host:empty { display: none; }
   .home-anniversary { display: grid; gap: 10px; padding: 20px; }
   .home-anniversary-row { justify-content: flex-start; gap: 12px; padding-right: 4px; }
@@ -909,7 +895,7 @@
   .home-skeleton-action { width: 18%; height: 10px; margin-top: 24px; }
 
   /* ---- DATA・LAB ---- */
-  .category-page { min-height: calc(100dvh - var(--ui-nav-h) - 64px); padding: var(--ui-top-pad) 0 20px; }
+  .category-page { padding-top: var(--ui-top-pad); }
   .category-header { position: relative; display: grid; gap: 12px; margin-bottom: 22px; padding-bottom: 22px; }
   .category-title { display: grid; margin: 0; }
   .category-card-desc { display: none; }
@@ -932,7 +918,7 @@
 <!-- BeStatsStyles.html -->
 <style>
   /* BE:STATS（活動分析）の並べ方（見た目は部品 .ui-*） */
-  .bestats-page { padding: var(--ui-top-pad) 0 40px; min-width: 0; }
+  .bestats-page { padding-top: var(--ui-top-pad); min-width: 0; }
   .bestats-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding-bottom: 20px; }
   .bestats-local-nav { margin: 0 0 22px; }
   .bestats-panel { min-width: 0; max-width: 100%; min-height: 240px; }
@@ -1529,7 +1515,7 @@
 <!-- PokerStyles.html -->
 <style>
   /* ポーカーの並べ方。見た目は部品 .ui-*、カードの絵柄は下の data-content */
-  .poker-page { max-width: 980px; margin: 0 auto; padding-top: 74px; padding-bottom: 50px; }
+  .poker-page { max-width: 980px; margin: 0 auto; padding-top: 74px; }
   @media (max-width: 680px) { .poker-page { padding-top: 70px; } }
   .poker-header { display: flex; align-items: center; justify-content: flex-start; gap: 14px; margin-bottom: 24px; }
   .poker-header > div { min-width: 0; }
@@ -1625,7 +1611,7 @@
 <!-- QuizStyles.html -->
 <style>
   /* クイズの並べ方。見た目は部品 .ui-* */
-  .quiz-page{padding-top:78px;padding-bottom:20px}
+  .quiz-page{padding-top:78px}
   .quiz-app{display:grid;gap:16px;max-width:760px;margin:0 auto}
   .quiz-step-label,.quiz-room-label{margin:0}
   .quiz-muted{margin:8px 0 0;line-height:1.75}
@@ -1741,9 +1727,12 @@
 <!-- CoverStyles.html -->
 <style>
   /* カバーメーカーの並べ方。見た目は部品 .ui-*、担当の色だけ data-content */
-  .cover-page { min-width: 0; min-height: 100%; padding: 86px 0 96px; }
+  .cover-page { min-width: 0; min-height: 100%; padding-top: 86px; --cover-button-h: 50px; --cover-bar-pad: 10px; }
   @media (max-width: 600px) { .cover-page { padding-top: 82px; } }
-  @media (min-width: 780px) { .cover-page { padding-bottom: 36px; } }
+  /* 固定表示の保存バーがある時だけ、ボタンと上下の余白を確保する。 */
+  @media (max-width: 779.98px) {
+    .cover-page:has(.cover-save-bar) { padding-bottom: calc(var(--cover-button-h) + 2 * var(--cover-bar-pad)); }
+  }
   .app-shell:has(#pageContent > .cover-page) .utility-actions { z-index: 40; }
   .cover-app { max-width: 760px; margin: 0 auto; }
   .cover-header { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin: 0 0 28px; }
@@ -1785,9 +1774,9 @@
   .cover-view-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
   .cover-page.is-cover-saved-view .cover-view-actions { margin: 14px 0 18px; }
   .cover-view-actions .ui-btn { width: 100%; min-width: 0; min-height: 48px; }
-  .cover-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .cover-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: var(--cover-bar-pad) max(16px, env(safe-area-inset-right)) calc(var(--cover-bar-pad) + var(--ui-safe-bottom)) max(16px, env(safe-area-inset-left)); }
   .cover-save-inner { display: flex; justify-content: center; max-width: 760px; margin: 0 auto; }
-  .cover-save-inner .ui-btn { width: min(360px, 100%); min-height: 50px; }
+  .cover-save-inner .ui-btn { width: min(360px, 100%); min-height: var(--cover-button-h); }
 
   /* 担当を選ぶシート・割合・まとめて変更 */
   .cover-sheet { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; padding: 18px 12px 0; }
@@ -1843,7 +1832,7 @@
   .pt-timer-panel.is-running .pt-status-dot { --accent: var(--ui-text); }
   .pt-timer-panel.is-paused .pt-status-dot { --accent: var(--ui-line-strong); }
   .performance-timer-page{
-    min-height:100%;padding:72px 16px calc(88px + env(safe-area-inset-bottom));
+    min-height:100%;padding:72px 16px 0;
   }
   .performance-timer-header{max-width:760px;margin:0 auto 10px;display:flex;align-items:center;gap:12px;min-width:0}
   .performance-timer-title-wrap{min-width:0}
@@ -1899,7 +1888,7 @@
   .pt-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .pt-dialog-actions .ui-btn{min-height:48px}
   @media(max-width:560px){
-    .performance-timer-page{padding:68px 10px calc(84px + env(safe-area-inset-bottom))}
+    .performance-timer-page{padding:68px 10px 0}
     .performance-timer-header{margin-bottom:7px;gap:10px}
     .performance-timer-app{gap:6px}
     .pt-setup-panel{padding:8px}
@@ -1919,7 +1908,7 @@
 <!-- ManagementSystem.html -->
 <style>
   /* 管理画面の並べ方（見た目は部品 .ui-*） */
-  .management-page { min-width: 0; padding: var(--ui-top-pad) 0 calc(24px + env(safe-area-inset-bottom)); }
+  .management-page { min-width: 0; padding-top: var(--ui-top-pad); }
   .management-header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; padding-bottom: 20px; }
   .management-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; margin: 0 0 18px; }
   .management-breadcrumb .ui-btn { min-height: 32px; }

@@ -3,7 +3,7 @@
   .pt-timer-panel.is-running .pt-status-dot { --accent: var(--ui-text); }
   .pt-timer-panel.is-paused .pt-status-dot { --accent: var(--ui-line-strong); }
   .performance-timer-page{
-    min-height:100%;padding:72px 16px calc(88px + env(safe-area-inset-bottom));
+    min-height:100%;padding:72px 16px 0;
   }
   .performance-timer-header{max-width:760px;margin:0 auto 10px;display:flex;align-items:center;gap:12px;min-width:0}
   .performance-timer-title-wrap{min-width:0}
@@ -59,7 +59,7 @@
   .pt-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .pt-dialog-actions .ui-btn{min-height:48px}
   @media(max-width:560px){
-    .performance-timer-page{padding:68px 10px calc(84px + env(safe-area-inset-bottom))}
+    .performance-timer-page{padding:68px 10px 0}
     .performance-timer-header{margin-bottom:7px;gap:10px}
     .performance-timer-app{gap:6px}
     .pt-setup-panel{padding:8px}

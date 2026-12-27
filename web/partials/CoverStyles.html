@@ -1,8 +1,11 @@
 <style>
   /* カバーメーカーの並べ方。見た目は部品 .ui-*、担当の色だけ data-content */
-  .cover-page { min-width: 0; min-height: 100%; padding: 86px 0 96px; }
+  .cover-page { min-width: 0; min-height: 100%; padding-top: 86px; --cover-button-h: 50px; --cover-bar-pad: 10px; }
   @media (max-width: 600px) { .cover-page { padding-top: 82px; } }
-  @media (min-width: 780px) { .cover-page { padding-bottom: 36px; } }
+  /* 固定表示の保存バーがある時だけ、ボタンと上下の余白を確保する。 */
+  @media (max-width: 779.98px) {
+    .cover-page:has(.cover-save-bar) { padding-bottom: calc(var(--cover-button-h) + 2 * var(--cover-bar-pad)); }
+  }
   .app-shell:has(#pageContent > .cover-page) .utility-actions { z-index: 40; }
   .cover-app { max-width: 760px; margin: 0 auto; }
   .cover-header { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin: 0 0 28px; }
@@ -44,9 +47,9 @@
   .cover-view-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
   .cover-page.is-cover-saved-view .cover-view-actions { margin: 14px 0 18px; }
   .cover-view-actions .ui-btn { width: 100%; min-width: 0; min-height: 48px; }
-  .cover-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .cover-save-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: var(--cover-bar-pad) max(16px, env(safe-area-inset-right)) calc(var(--cover-bar-pad) + var(--ui-safe-bottom)) max(16px, env(safe-area-inset-left)); }
   .cover-save-inner { display: flex; justify-content: center; max-width: 760px; margin: 0 auto; }
-  .cover-save-inner .ui-btn { width: min(360px, 100%); min-height: 50px; }
+  .cover-save-inner .ui-btn { width: min(360px, 100%); min-height: var(--cover-button-h); }
 
   /* 担当を選ぶシート・割合・まとめて変更 */
   .cover-sheet { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; padding: 18px 12px 0; }
