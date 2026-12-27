@@ -6,6 +6,7 @@
   <title>BMSG UNIVERSE</title>
   <meta name="apple-mobile-web-app-title" content="BMSG UNIVERSE">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <script>if (navigator.standalone === true) document.documentElement.classList.add('ios-standalone');</script>
   <script src="config.js"></script>
   <script src="js/gas-shim.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -274,16 +275,18 @@
   }
   body.nav-hidden .bottom-nav { display: none; }
   @media (display-mode: standalone) {
-    body.nav-hidden .page-wrap {
-      padding-bottom: calc(max(30px, env(safe-area-inset-bottom, 0px)) + 24px);
-    }
-    body:not(.nav-hidden) .page-wrap {
-      padding-bottom: calc(var(--ui-nav-h) + 46px + env(safe-area-inset-bottom, 0px));
-    }
-    .bottom-nav {
-      height: calc(var(--ui-nav-h) + 12px + env(safe-area-inset-bottom, 0px));
-      padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-    }
+    :root { --app-end-gap: 24px; --app-nav-gap: 12px; }
+  }
+  html.ios-standalone { --app-end-gap: 24px; --app-nav-gap: 12px; }
+  body.nav-hidden .page-content {
+    padding-bottom: var(--app-end-gap, 0px);
+  }
+  body:not(.nav-hidden) .page-wrap {
+    padding-bottom: calc(var(--ui-nav-h) + 34px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
+  }
+  .bottom-nav {
+    height: calc(var(--ui-nav-h) + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px) + var(--app-nav-gap, 0px));
   }
   .nav-btn {
     min-width: 44px;
